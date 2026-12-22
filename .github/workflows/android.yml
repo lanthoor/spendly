@@ -35,12 +35,6 @@ jobs:
     - name: Set up Android SDK
       uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
 
-    - name: Install Android NDK
-      run: |
-        sdkmanager --install "ndk;${NDK_VERSION}"
-        echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
-        echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
-
     - name: Cache Gradle packages
       uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
       with:
@@ -54,6 +48,9 @@ jobs:
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
 
+    - name: Check architecture boundaries
+      run: ./gradlew checkArchitectureBoundaries
+
     - name: Run Unit Tests
       run: ./gradlew testDebugUnitTest
 
@@ -62,7 +59,6 @@ jobs:
 
   build:
     name: Build APK
-    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -102,9 +98,13 @@ jobs:
     - name: Build Debug APK
       run: ./gradlew assembleDebug
 
+    # Catches R8 and release lint problems before a release. Needs no signing key.
+    - name: Minify and lint the release build
+      if: github.event_name == 'push'
+      run: ./gradlew :app:minifyReleaseWithR8 :app:lintVitalRelease
+
   sonar:
     name: Sonar Scan
-    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -122,12 +122,6 @@ jobs:
     - name: Set up Android SDK
       uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
 
-    - name: Install Android NDK
-      run: |
-        sdkmanager --install "ndk;${NDK_VERSION}"
-        echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
-        echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
-
     - name: Cache Gradle packages
       uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
       with:
@@ -138,15 +132,15 @@ jobs:
         restore-keys: |
           ${{ runner.os }}-gradle-
 
+    - name: Grant execute permission for gradlew
+      run: chmod +x gradlew
+
     - name: Cache SonarQube packages
       uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
       with:
         path: ~/.sonar/cache
         key: ${{ runner.os }}-sonar
         restore-keys: ${{ runner.os }}-sonar
-
-    - name: Grant execute permission for gradlew
-      run: chmod +x gradlew
 
     - name: Generate Coverage Report
       run: ./gradlew jacocoTestReport
@@ -161,5 +155,5 @@ jobs:
           -Dsonar.organization=lanthoor
           -Dsonar.sources=app/src/main
           -Dsonar.tests=app/src/test,app/src/androidTest
-          -Dsonar.java.binaries=app/build/intermediates/javac/debug/classes,app/build/tmp/kotlin-classes/debug
+          -Dsonar.java.binaries=app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes,app/build/intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes
           -Dsonar.coverage.jacoco.xmlReportPaths=app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml

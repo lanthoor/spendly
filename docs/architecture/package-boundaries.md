@@ -88,8 +88,8 @@ Legacy compatibility shims from enum/extension migration have been removed.
 
 ## CI Integration
 
-- Workflow: `.github/workflows/architecture.yml`
-- Required check name: `Architecture Boundaries`
+- Workflow: `.github/workflows/android.yml`
+- Required check name: `Test & Lint` (step `Check architecture boundaries`)
 
 ## Ownership Notes
 
