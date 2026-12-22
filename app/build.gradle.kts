@@ -14,7 +14,11 @@ plugins {
 
 configure<ApplicationExtension> {
     namespace = "dev.lanthoor.spendly"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "dev.lanthoor.spendly"
