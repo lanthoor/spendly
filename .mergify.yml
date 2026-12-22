@@ -2,5 +2,7 @@ queue_rules:
   - name: spendly-queue
     update_method: rebase
     merge_bot_account: lanthoor
+    update_bot_account: mergify[bot]
+    draft_bot_account: mergify[bot]
 merge_queue:
   max_parallel_checks: 1
