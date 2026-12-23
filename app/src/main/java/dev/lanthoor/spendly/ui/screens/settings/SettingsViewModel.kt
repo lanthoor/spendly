@@ -3,120 +3,92 @@ package dev.lanthoor.spendly.ui.screens.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.lanthoor.spendly.domain.repository.PreferencesRepository
+import dev.lanthoor.spendly.core.model.preferences.AppColorScheme
 import dev.lanthoor.spendly.core.model.preferences.AppTheme
 import dev.lanthoor.spendly.core.model.preferences.LockTimeout
-import dev.lanthoor.spendly.core.model.preferences.YearType
+import dev.lanthoor.spendly.domain.repository.AccountRepository
+import dev.lanthoor.spendly.domain.repository.BudgetRepository
+import dev.lanthoor.spendly.domain.repository.ExpenseRepository
+import dev.lanthoor.spendly.domain.repository.PreferencesRepository
+import dev.lanthoor.spendly.domain.repository.RecurringTransactionRepository
+import dev.lanthoor.spendly.domain.usecase.budgets.BudgetListStateInput
+import dev.lanthoor.spendly.domain.usecase.budgets.BuildBudgetListStateUseCase
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.YearMonth
 import javax.inject.Inject
+
+private const val STOP_AFTER_MILLIS = 5_000L
+
+/** What the rows that open other screens say about them. */
+data class MoneySummary(
+    val accountCount: Int,
+    val budgetCount: Int,
+    /** Left of the budget for all spending, or null without one. */
+    val budgetLeft: Long?,
+    val recurringCount: Int
+)
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    private val preferencesRepository: PreferencesRepository
+    private val preferences: PreferencesRepository,
+    accountRepository: AccountRepository,
+    budgetRepository: BudgetRepository,
+    expenseRepository: ExpenseRepository,
+    recurringRepository: RecurringTransactionRepository,
+    private val buildBudgetList: BuildBudgetListStateUseCase
 ) : ViewModel() {
+    val theme: StateFlow<AppTheme> = preferences.getTheme().asState(AppTheme.SYSTEM)
+    val colorScheme: StateFlow<AppColorScheme> = preferences.getColorScheme().asState(AppColorScheme.DEFAULT)
+    val readsSms: StateFlow<Boolean> = preferences.getSmsAutoDetectionEnabled().asState(false)
+    val isLockOn: StateFlow<Boolean> = preferences.getAppLockEnabled().asState(false)
+    val lockTimeout: StateFlow<LockTimeout> = preferences.getLockTimeout().asState(LockTimeout.IMMEDIATELY)
 
-    /**
-     * Current theme preference, exposed as StateFlow for UI observation.
-     * Caches the last value with WhileSubscribed(5000) for 5-second timeout.
-     */
-    val theme: StateFlow<AppTheme> = preferencesRepository.getTheme()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = AppTheme.SYSTEM
+    /** Null until it is known. The rows then simply say less. */
+    val money: StateFlow<MoneySummary?> = combine(
+        accountRepository.getAllAccounts(),
+        budgetRepository.getAllBudgets(),
+        expenseRepository.getAllExpenses(),
+        recurringRepository.getAllRecurringTransactions()
+    ) { accounts, allBudgets, expenses, recurring ->
+        val month = YearMonth.now()
+        val budgets = buildBudgetList.execute(
+            BudgetListStateInput(allBudgets, expenses, emptyList(), month.monthValue, month.year)
+        ).budgets
+        val summary: MoneySummary? = MoneySummary(
+            accountCount = accounts.size,
+            budgetCount = budgets.size,
+            budgetLeft = budgets.find { it.budget.isOverallBudget() }?.let { it.budget.amount - it.currentSpent },
+            recurringCount = recurring.size
         )
+        summary
+    }.catch { emit(null) }.asState(null)
 
-    /**
-     * SMS auto-detection enabled state.
-     */
-    val smsAutoDetectionEnabled: StateFlow<Boolean> = preferencesRepository
-        .getSmsAutoDetectionEnabled()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = false
-        )
-
-    /**
-     * Year type preference for financial calculations.
-     */
-    val yearType: StateFlow<YearType> = preferencesRepository.getYearType()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = YearType.CALENDAR
-        )
-
-    /**
-     * App lock enabled state.
-     */
-    val appLockEnabled: StateFlow<Boolean> = preferencesRepository.getAppLockEnabled()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = false
-        )
-
-    /**
-     * Lock timeout preference.
-     */
-    val lockTimeout: StateFlow<LockTimeout> = preferencesRepository.getLockTimeout()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = LockTimeout.IMMEDIATELY
-        )
-
-    /**
-     * Update theme preference.
-     * @param newTheme The theme to set (LIGHT, DARK, or SYSTEM)
-     */
-    fun updateTheme(newTheme: AppTheme) {
-        viewModelScope.launch {
-            preferencesRepository.setTheme(newTheme)
-        }
+    fun setTheme(theme: AppTheme) {
+        viewModelScope.launch { preferences.setTheme(theme) }
     }
 
-    /**
-     * Update year type preference.
-     * @param newYearType The year type to set (CALENDAR or FINANCIAL)
-     */
-    fun updateYearType(newYearType: YearType) {
-        viewModelScope.launch {
-            preferencesRepository.setYearType(newYearType)
-        }
+    fun setColorScheme(scheme: AppColorScheme) {
+        viewModelScope.launch { preferences.setColorScheme(scheme) }
     }
 
-    /**
-     * Update SMS auto-detection enabled state.
-     * @param enabled Whether SMS auto-detection should be enabled
-     */
-    fun setSmsAutoDetectionEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            preferencesRepository.setSmsAutoDetectionEnabled(enabled)
-        }
+    fun setReadsSms(isOn: Boolean) {
+        viewModelScope.launch { preferences.setSmsAutoDetectionEnabled(isOn) }
     }
 
-    /**
-     * Update app lock enabled state.
-     * @param enabled Whether app lock should be enabled
-     */
-    fun setAppLockEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            preferencesRepository.setAppLockEnabled(enabled)
-        }
+    fun setLockOn(isOn: Boolean) {
+        viewModelScope.launch { preferences.setAppLockEnabled(isOn) }
     }
 
-    /**
-     * Update lock timeout preference.
-     * @param timeout The lock timeout to set
-     */
     fun setLockTimeout(timeout: LockTimeout) {
-        viewModelScope.launch {
-            preferencesRepository.setLockTimeout(timeout)
-        }
+        viewModelScope.launch { preferences.setLockTimeout(timeout) }
     }
+
+    private fun <T> Flow<T>.asState(initial: T): StateFlow<T> =
+        stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), initial)
 }

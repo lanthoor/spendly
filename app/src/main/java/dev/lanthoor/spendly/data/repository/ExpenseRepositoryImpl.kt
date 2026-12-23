@@ -35,6 +35,10 @@ class ExpenseRepositoryImpl @Inject constructor(
         expenseDao.update(expenseEntityFrom(expense))
     }
 
+    override suspend fun setSmsReviewed(id: Long, reviewed: Boolean) {
+        expenseDao.setSmsReviewed(id, reviewed)
+    }
+
     override suspend fun deleteExpense(expense: Expense) = withContext(Dispatchers.IO) {
         try {
             val receipts = receiptDao.getReceiptsByExpense(expense.id).firstOrNull() ?: emptyList()
@@ -142,7 +146,8 @@ class ExpenseRepositoryImpl @Inject constructor(
             smsSourceId = entity.smsSourceId,
             smsBody = entity.smsBody,
             smsConfidence = entity.smsConfidence,
-            smsTimestamp = entity.smsTimestamp
+            smsTimestamp = entity.smsTimestamp,
+            smsReviewed = entity.smsReviewed
         )
     }
 
@@ -159,7 +164,8 @@ class ExpenseRepositoryImpl @Inject constructor(
             smsSourceId = expense.smsSourceId,
             smsBody = expense.smsBody,
             smsConfidence = expense.smsConfidence,
-            smsTimestamp = expense.smsTimestamp
+            smsTimestamp = expense.smsTimestamp,
+            smsReviewed = expense.smsReviewed
         )
     }
 

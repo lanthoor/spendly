@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.ui.screens.dashboard
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -15,15 +16,16 @@ import dev.lanthoor.spendly.domain.repository.BudgetRepository
 import dev.lanthoor.spendly.domain.repository.CategoryRepository
 import dev.lanthoor.spendly.domain.repository.ExpenseRepository
 import dev.lanthoor.spendly.domain.repository.IncomeRepository
-import dev.lanthoor.spendly.domain.repository.PreferencesRepository
-import dev.lanthoor.spendly.core.model.preferences.YearType
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import java.util.Calendar
 import javax.inject.Inject
 
@@ -31,6 +33,7 @@ import javax.inject.Inject
  * ViewModel for managing dashboard screen.
  * Provides combined financial overview of expenses and income.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
     private val expenseRepository: ExpenseRepository,
@@ -38,13 +41,14 @@ class DashboardViewModel @Inject constructor(
     private val categoryRepository: CategoryRepository,
     private val accountRepository: AccountRepository,
     private val budgetRepository: BudgetRepository,
-    private val preferencesRepository: PreferencesRepository,
     private val buildDashboardSummaryUseCase: BuildDashboardSummaryUseCase
 ) : ViewModel() {
 
     // Selected month state (default to current month)
     private val _selectedMonth = MutableStateFlow(Calendar.getInstance().get(Calendar.MONTH) + 1)
     private val _selectedYear = MutableStateFlow(Calendar.getInstance().get(Calendar.YEAR))
+
+    private val refreshCount = MutableStateFlow(0)
 
     val selectedMonth: StateFlow<Int> = _selectedMonth.asStateFlow()
     val selectedYear: StateFlow<Int> = _selectedYear.asStateFlow()
@@ -57,17 +61,15 @@ class DashboardViewModel @Inject constructor(
         _selectedMonth.value = month
     }
 
-    /**
-     * Update year type preference (Calendar vs Financial).
-     */
-    fun updateYearType(yearType: YearType) {
-        viewModelScope.launch {
-            preferencesRepository.setYearType(yearType)
-        }
-    }
-
     // Combined dashboard state
-    val dashboardState: StateFlow<DashboardUiState> = combine(
+    val dashboardState: StateFlow<DashboardUiState> = refreshCount.flatMapLatest { buildState() }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = DashboardUiState.Loading
+        )
+
+    private fun buildState(): Flow<DashboardUiState> = combine(
         combine(
             expenseRepository.getAllExpenses(),
             incomeRepository.getAllIncome(),
@@ -77,13 +79,7 @@ class DashboardViewModel @Inject constructor(
         ) { expenses, incomes, categories, accounts, allBudgets ->
             arrayOf(expenses, incomes, categories, accounts, allBudgets)
         },
-        combine(
-            preferencesRepository.getYearType(),
-            _selectedMonth,
-            _selectedYear
-        ) { yearType, selectedMonth, selectedYear ->
-            Triple(yearType, selectedMonth, selectedYear)
-        }
+        combine(_selectedMonth, _selectedYear) { month, year -> month to year }
     ) { dataArray, selectionData ->
         @Suppress("UNCHECKED_CAST")
         val expenses = dataArray[0] as List<Expense>
@@ -96,7 +92,7 @@ class DashboardViewModel @Inject constructor(
         @Suppress("UNCHECKED_CAST")
         val allBudgets = dataArray[4] as List<Budget>
 
-        val (yearType, selectedMonth, selectedYear) = selectionData
+        val (selectedMonth, selectedYear) = selectionData
 
         val summaryResult = buildDashboardSummaryUseCase.execute(
             DashboardSummaryInput(
@@ -105,56 +101,28 @@ class DashboardViewModel @Inject constructor(
                 categories = categories,
                 allBudgets = allBudgets,
                 selectedMonth = selectedMonth,
-                selectedYear = selectedYear,
-                yearType = yearType
+                selectedYear = selectedYear
             )
         )
 
         DashboardUiState.Success(
-            financialSummary = FinancialSummary(
-                selectedMonth = summaryResult.financialSummary.selectedMonth,
-                selectedYear = summaryResult.financialSummary.selectedYear,
-                monthExpenses = summaryResult.financialSummary.monthExpenses,
-                monthIncome = summaryResult.financialSummary.monthIncome,
-                monthNetBalance = summaryResult.financialSummary.monthNetBalance,
-                monthExpenseChange = summaryResult.financialSummary.monthExpenseChange,
-                monthIncomeChange = summaryResult.financialSummary.monthIncomeChange,
-                monthBalanceChange = summaryResult.financialSummary.monthBalanceChange,
-                ytdExpenses = summaryResult.financialSummary.ytdExpenses,
-                ytdIncome = summaryResult.financialSummary.ytdIncome,
-                ytdNetBalance = summaryResult.financialSummary.ytdNetBalance,
-                ytdExpenseChange = summaryResult.financialSummary.ytdExpenseChange,
-                ytdIncomeChange = summaryResult.financialSummary.ytdIncomeChange,
-                ytdBalanceChange = summaryResult.financialSummary.ytdBalanceChange,
-                yearType = summaryResult.financialSummary.yearType
-            ),
+            overview = summaryResult.overview,
             recentTransactions = summaryResult.recentTransactions,
-            topCategories = summaryResult.topCategories.map {
-                CategorySpending(
-                    category = it.category,
-                    totalAmount = it.totalAmount,
-                    transactionCount = it.transactionCount
-                )
-            },
             budgets = summaryResult.budgets,
             allCategories = categories,
-            allAccounts = accounts,
-            hasTransactions = summaryResult.hasTransactions
-        )
+            allAccounts = accounts
+        ) as DashboardUiState
+    }.catch { error ->
+        Log.e(TAG, "Couldn't load the dashboard", error)
+        emit(DashboardUiState.Error)
     }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = DashboardUiState.Loading
-        )
 
-    /**
-     * Refresh dashboard data.
-     * Note: Room Flows automatically update when data changes, so manual refresh is not needed.
-     * This method is kept for compatibility but does nothing.
-     */
+    /** Loads everything again after a failure. Room keeps it up to date the rest of the time. */
     fun refresh() {
-        // No-op: Room Flows provide automatic real-time updates
+        refreshCount.value++
     }
 
+    private companion object {
+        const val TAG = "DashboardViewModel"
+    }
 }

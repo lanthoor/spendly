@@ -1,7 +1,6 @@
 package dev.lanthoor.spendly.ui.screens.dashboard.usecase
 
 import dev.lanthoor.spendly.core.model.finance.IncomeSource
-import dev.lanthoor.spendly.core.model.preferences.YearType
 import dev.lanthoor.spendly.domain.usecase.dashboard.BuildDashboardSummaryUseCase
 import dev.lanthoor.spendly.domain.usecase.dashboard.DashboardSummaryInput
 import dev.lanthoor.spendly.domain.model.Budget
@@ -9,7 +8,6 @@ import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.domain.model.Expense
 import dev.lanthoor.spendly.domain.model.Income
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
 
@@ -18,7 +16,7 @@ class BuildDashboardSummaryUseCaseTest {
     private val useCase = BuildDashboardSummaryUseCase()
 
     @Test
-    fun `execute computes month and ytd summary for calendar year`() {
+    fun `execute computes the month, its budgets and its categories`() {
         val selectedYear = 2026
         val selectedMonth = 6
 
@@ -53,39 +51,35 @@ class BuildDashboardSummaryUseCaseTest {
                 categories = categories,
                 allBudgets = budgets,
                 selectedMonth = selectedMonth,
-                selectedYear = selectedYear,
-                yearType = YearType.CALENDAR
+                selectedYear = selectedYear
             )
         )
 
-        assertEquals(3_000_00L, result.financialSummary.monthExpenses)
-        assertEquals(10_000_00L, result.financialSummary.monthIncome)
-        assertEquals(7_000_00L, result.financialSummary.monthNetBalance)
+        assertEquals(3_000_00L, result.overview.month.expenses)
+        assertEquals(10_000_00L, result.overview.month.income)
+        assertEquals(7_000_00L, result.overview.month.balance)
         assertEquals(2_500_00L, result.budgets.first { it.budget.categoryId == 1L }.currentSpent)
         assertEquals(3, result.recentTransactions.size)
-        assertEquals(1L, result.topCategories.first().category.id)
-        assertTrue(result.hasTransactions)
+        assertEquals(1L, result.overview.categoryChanges.first().category.id)
     }
 
     @Test
-    fun `execute returns 100 percent change when previous period is zero`() {
-        val selectedYear = 2026
-        val selectedMonth = 1
-        val januaryDate = monthDate(selectedYear, 1, 12)
-
-        val result = useCase.execute(
+    fun `a budget carries on until a newer one replaces it`() {
+        val spent = listOf(expense(amount = 300_00L, date = monthDate(2026, 6, 5), categoryId = 1L))
+        fun limitIn(month: Int) = useCase.execute(
             DashboardSummaryInput(
-                expenses = listOf(expense(amount = 1_000_00L, date = januaryDate, categoryId = 1L)),
-                incomes = emptyList(),
-                categories = emptyList(),
-                allBudgets = emptyList(),
-                selectedMonth = selectedMonth,
-                selectedYear = selectedYear,
-                yearType = YearType.CALENDAR
+                expenses = spent, incomes = emptyList(), categories = emptyList(),
+                allBudgets = listOf(
+                    Budget(amount = 1_000_00L, month = 4, year = 2026, categoryId = null),
+                    Budget(amount = 2_000_00L, month = 6, year = 2026, categoryId = null)
+                ),
+                selectedMonth = month, selectedYear = 2026
             )
-        )
+        ).budgets.map { it.budget.amount }
 
-        assertEquals(100f, result.financialSummary.monthExpenseChange)
+        assertEquals(emptyList<Long>(), limitIn(3))
+        assertEquals(listOf(1_000_00L), limitIn(5))
+        assertEquals(listOf(2_000_00L), limitIn(12))
     }
 
     private fun expense(amount: Long, date: Long, categoryId: Long?) = Expense(

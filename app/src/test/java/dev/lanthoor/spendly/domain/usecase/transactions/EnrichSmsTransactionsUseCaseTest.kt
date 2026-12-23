@@ -194,6 +194,7 @@ class EnrichSmsTransactionsUseCaseTest {
             store[expense.id] = expense
         }
         override suspend fun deleteExpense(expense: Expense) = Unit
+        override suspend fun setSmsReviewed(id: Long, reviewed: Boolean) = Unit
         override fun getExpenseById(id: Long): Flow<Expense?> = flowOf(null)
         override fun getAllExpenses(): Flow<List<Expense>> = flowOf(store.values.toList())
         override fun getExpensesByDateRange(startDate: Long, endDate: Long): Flow<List<Expense>> = flowOf(emptyList())
@@ -217,6 +218,7 @@ class EnrichSmsTransactionsUseCaseTest {
             store[income.id] = income
         }
         override suspend fun deleteIncome(income: Income) = Unit
+        override suspend fun setSmsReviewed(id: Long, reviewed: Boolean) = Unit
         override fun getIncomeById(id: Long): Flow<Income?> = flowOf(null)
         override fun getAllIncome(): Flow<List<Income>> = flowOf(store.values.toList())
         override fun getIncomeByDateRange(startDate: Long, endDate: Long): Flow<List<Income>> = flowOf(emptyList())
@@ -266,6 +268,10 @@ class EnrichSmsTransactionsUseCaseTest {
 
         override fun getTheme() = flowOf(dev.lanthoor.spendly.core.model.preferences.AppTheme.SYSTEM)
         override suspend fun setTheme(theme: dev.lanthoor.spendly.core.model.preferences.AppTheme) = Unit
+        override fun getColorScheme() = flowOf(dev.lanthoor.spendly.core.model.preferences.AppColorScheme.DEFAULT)
+        override suspend fun setColorScheme(
+            scheme: dev.lanthoor.spendly.core.model.preferences.AppColorScheme
+        ) = Unit
         override fun getSmsAutoDetectionEnabled() = flowOf(false)
         override suspend fun setSmsAutoDetectionEnabled(enabled: Boolean) = Unit
         override fun getYearType() = flowOf(dev.lanthoor.spendly.core.model.preferences.YearType.CALENDAR)

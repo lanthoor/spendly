@@ -8,6 +8,7 @@ import android.content.pm.ServiceInfo
 import android.database.Cursor
 import android.provider.Telephony
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
@@ -16,6 +17,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.domain.model.Expense
 import dev.lanthoor.spendly.domain.model.Income
 import dev.lanthoor.spendly.domain.repository.AccountRepository
@@ -179,7 +181,8 @@ class HistoricalSmsScanWorker @AssistedInject constructor(
                             smsSourceId = null,
                             smsBody = body,
                             smsConfidence = parsed.confidence,
-                            smsTimestamp = date
+                            smsTimestamp = date,
+                            smsReviewed = false
                         )
                         val expenseId = expenseRepository.insertExpense(expense)
                         enrichSmsTransactionsUseCase.markPending(TransactionType.EXPENSE, expenseId)
@@ -201,7 +204,8 @@ class HistoricalSmsScanWorker @AssistedInject constructor(
                             smsSourceId = null,
                             smsBody = body,
                             smsConfidence = parsed.confidence,
-                            smsTimestamp = date
+                            smsTimestamp = date,
+                            smsReviewed = false
                         )
                         val incomeId = incomeRepository.insertIncome(income)
                         enrichSmsTransactionsUseCase.markPending(TransactionType.INCOME, incomeId)
@@ -267,14 +271,14 @@ class HistoricalSmsScanWorker @AssistedInject constructor(
         val notification: Notification =
             NotificationCompat.Builder(applicationContext, NOTIFICATION_CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_notify_sync)
-                .setContentTitle("Scanning SMS for transactions")
-                .setContentText("$percent% — scanning historical messages")
+                .setContentTitle(text(R.string.notification_scan_title))
+                .setContentText(applicationContext.getString(R.string.notification_scan_progress, percent))
                 .setProgress(100, percent, false)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
-                .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel", cancelPending)
-                .addAction(android.R.drawable.ic_media_pause, "Pause", pausePending)
-                .addAction(android.R.drawable.ic_media_play, "Resume", resumePending)
+                .addAction(android.R.drawable.ic_menu_close_clear_cancel, text(R.string.button_cancel), cancelPending)
+                .addAction(android.R.drawable.ic_media_pause, text(R.string.button_pause), pausePending)
+                .addAction(android.R.drawable.ic_media_play, text(R.string.button_resume), resumePending)
                 .build()
 
         return ForegroundInfo(
@@ -283,6 +287,8 @@ class HistoricalSmsScanWorker @AssistedInject constructor(
             ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
         )
     }
+
+    private fun text(@StringRes id: Int): String = applicationContext.getString(id)
 
     // Helper to easily create Data
     private fun workDataOf(vararg pairs: Pair<String, Any>): Data {

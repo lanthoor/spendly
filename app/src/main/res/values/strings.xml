@@ -3,100 +3,73 @@
 
     <!-- Time field -->
     <string name="label_time">Time</string>
-    <string name="cd_select_time">Select time</string>
 
     <!-- General buttons -->
     <string name="button_close">Close</string>
     <string name="button_ok">OK</string>
     <string name="button_cancel">Cancel</string>
     <string name="button_save">Save</string>
-    <string name="label_saving">Saving...</string>
     <string name="button_delete">Delete</string>
-    <string name="button_retry">Retry</string>
     <string name="button_apply">Apply</string>
     <string name="button_clear">Clear</string>
-    <string name="button_clear_all">Clear All</string>
+    <string name="button_clear_all">Clear all</string>
     <string name="button_export_json">Export to JSON</string>
     <string name="button_import_json">Import from JSON</string>
 
     <!-- Dialog / screen titles -->
-    <string name="title_financial_year_type">Financial Year Type</string>
-    <string name="title_select_date_range">Select Date Range</string>
-    <string name="screen_edit_budget_title">Edit Budget</string>
-    <string name="dialog_delete_budget_title">Delete Budget</string>
-    <string name="screen_transactions_title">All Transactions</string>
-    <string name="screen_data_management_title">Import &amp; Export</string>
-    <string name="title_export_success">Export Successful</string>
-    <string name="title_export_failed">Export Failed</string>
-    <string name="title_exporting_data">Exporting Data</string>
-    <string name="title_import_success">Import Successful</string>
-    <string name="title_import_failed">Import Failed</string>
-    <string name="title_importing_data">Importing Data</string>
-    <string name="screen_filter_transactions_title">Filter Transactions</string>
-    <string name="screen_edit_recurring_transaction_title">Edit Recurring Transaction</string>
+    <string name="title_select_date_range">Choose dates</string>
+    <string name="screen_data_management_title">Import and export</string>
+    <string name="title_export_success">Export finished</string>
+    <string name="title_export_failed">Couldn’t export your data</string>
+    <string name="title_exporting_data">Exporting your data</string>
+    <string name="title_import_success">Import finished</string>
+    <string name="title_import_failed">Couldn’t import this file</string>
+    <string name="title_importing_data">Importing your data</string>
+    <string name="screen_filter_transactions_title">Filter transactions</string>
 
     <!-- Labels and small text -->
     <string name="label_date">Date</string>
-    <string name="cd_select_date">Select date</string>
-    <string name="label_loading">Loading...</string>
-    <string name="error_initialization_failed">Initialization Failed</string>
-    <string name="label_budget_amount">Budget Amount</string>
-    <string name="label_overall_budget">Overall Budget</string>
-    <string name="label_select_category">Select Category</string>
+    <string name="label_loading">Loading…</string>
+    <string name="error_initialization_failed">Spendly couldn’t start</string>
     <string name="label_category">Category</string>
-    <string name="label_export_data">Export Data</string>
-    <string name="label_backup_to_json">Backup to JSON file</string>
-    <string name="desc_export_data">Create a complete backup of all your expenses, income, receipts, budgets, and recurring transactions. The export includes all receipt files encoded in the JSON.</string>
-    <string name="label_import_data">Import Data</string>
-    <string name="label_restore_from_json">Restore from JSON file</string>
-    <string name="desc_import_data">Restore your data from a previous export. This will replace all existing data including transactions, receipts, budgets, and settings.</string>
-    <string name="label_important">Important</string>
-    <string name="desc_import_warning">Importing data will replace all your existing data. Make sure to export your current data first if you want to keep it.</string>
+    <string name="label_export_data">Back up your data</string>
+    <string name="desc_export_data">Saves your expenses, income, receipts, budgets and recurring transactions to one JSON file.</string>
+    <string name="label_import_data">Restore from a backup</string>
+    <string name="desc_import_data">Loads a JSON file you exported earlier.</string>
+    <string name="desc_import_warning">Export your current data first if you want to keep it.</string>
 
     <!-- Empty / Error states -->
     <string name="empty_no_transactions_title">No transactions yet</string>
-    <string name="empty_no_transactions_desc">Add your first expense or income to get started</string>
+    <string name="empty_no_transactions_desc">Add your first expense or income to get started.</string>
     <string name="empty_no_matching_transactions_title">No matching transactions</string>
-    <string name="empty_no_matching_transactions_desc">Try adjusting your filters</string>
-    <string name="error_loading_transactions">Error loading transactions</string>
+    <string name="empty_no_matching_transactions_desc">Try different dates, types or categories.</string>
+    <string name="error_loading_transactions">Couldn’t load your transactions</string>
 
     <!-- Progress / status strings -->
-    <string name="status_querying_data">Querying data...</string>
-    <string name="status_processing_receipts">Processing receipts...</string>
-    <string name="status_building_export">Building export...</string>
-    <string name="status_serializing_json">Serializing to JSON...</string>
-    <string name="status_writing_file">Writing file...</string>
-    <string name="status_parsing_json">Parsing JSON...</string>
-    <string name="status_validating_data">Validating data...</string>
-    <string name="status_clearing_old_data">Clearing old data...</string>
-    <string name="status_importing_master_data">Importing categories &amp; accounts...</string>
-    <string name="status_importing_expenses">Importing expenses...</string>
-    <string name="status_importing_receipts">Importing receipts...</string>
-    <string name="status_importing_income">Importing income...</string>
-    <string name="status_importing_budgets">Importing budgets...</string>
-    <string name="status_importing_recurring">Importing recurring transactions...</string>
-    <string name="status_finalizing">Finalizing...</string>
+    <string name="status_querying_data">Reading your data</string>
+    <string name="status_processing_receipts">Adding receipts</string>
+    <string name="status_building_export">Preparing the file</string>
+    <string name="status_writing_file">Saving the file</string>
+    <string name="status_parsing_json">Reading the file</string>
+    <string name="status_validating_data">Checking the file</string>
+    <string name="status_clearing_old_data">Clearing old data</string>
+    <string name="status_importing_master_data">Restoring categories and accounts</string>
+    <string name="status_importing_expenses">Restoring expenses</string>
+    <string name="status_importing_receipts">Restoring receipts</string>
+    <string name="status_importing_income">Restoring income</string>
+    <string name="status_importing_budgets">Restoring budgets</string>
+    <string name="status_importing_recurring">Restoring recurring transactions</string>
+    <string name="status_finalizing">Finishing</string>
 
     <!-- Progress messages / formatted -->
-    <string name="string_export_success_message">Successfully exported %1$d records
-File size: %2$s</string>
-    <string name="string_import_success_header">Successfully imported:\n</string>
 
     <!-- Transaction filter labels -->
-    <string name="label_date_range">Date Range</string>
-    <string name="label_select_date_range">Select date range</string>
-    <string name="button_clear_date_range">Clear date range</string>
     <string name="label_categories">Categories</string>
     <string name="label_all">All</string>
     <string name="label_expense">Expense</string>
     <string name="label_income">Income</string>
 
     <!-- Category selector -->
-    <string name="title_select_categories">Select Categories</string>
-    <plurals name="plurals_selected_count">
-        <item quantity="one">1 selected</item>
-        <item quantity="other">%d selected</item>
-    </plurals>
 
     <!-- Month names -->
     <string name="month_january">January</string>
@@ -114,73 +87,48 @@ File size: %2$s</string>
     <string name="month_unknown">Unknown</string>
 
     <!-- Recurring transaction messages -->
-    <string name="label_saving_recurring_transaction">Saving recurring transaction...</string>
-    <string name="msg_recurring_added_success">Recurring transaction added successfully</string>
-    <string name="msg_recurring_updated_success">Recurring transaction updated successfully</string>
-    <string name="msg_recurring_deleted_success">Recurring transaction deleted successfully</string>
-    <string name="msg_recurring_delete_failed">Failed to delete recurring transaction</string>
+    <string name="msg_recurring_added_success">Recurring transaction added</string>
+    <string name="msg_recurring_updated_success">Recurring transaction updated</string>
+    <string name="msg_recurring_deleted_success">Recurring transaction deleted</string>
+    <string name="msg_recurring_delete_failed">Couldn’t delete the recurring transaction</string>
 
     <string name="label_filter">Filter</string>
-    <string name="cd_ai_enrich_transactions">AI enrich transactions</string>
-    <string name="msg_ai_enrichment_no_eligible_rows">No SMS transactions need enrichment</string>
-    <string name="msg_ai_enrichment_model_downloadable">AI model available to download</string>
-    <string name="msg_ai_enrichment_model_downloading">AI model download in progress</string>
-    <string name="msg_ai_enrichment_rate_limited">AI enrichment temporarily rate limited</string>
-    <string name="msg_ai_enrichment_unavailable">AI enrichment is not available on this device</string>
+    <string name="cd_ai_enrich_transactions">Improve SMS details with AI</string>
+    <string name="msg_ai_enrichment_no_eligible_rows">No SMS transactions need more detail</string>
+    <string name="msg_ai_enrichment_model_downloadable">The AI model is ready to download</string>
+    <string name="msg_ai_enrichment_model_downloading">The AI model is downloading</string>
+    <string name="msg_ai_enrichment_rate_limited">AI is busy. Try again later</string>
+    <string name="msg_ai_enrichment_unavailable">AI isn’t available on this phone</string>
 
     <!-- AddExpense strings -->
-    <string name="label_saving_expense">Saving expense...</string>
-    <string name="screen_add_expense_title">Add Expense</string>
-    <string name="screen_edit_account_title">Edit Account</string>
-    <string name="msg_save_receipts_first">Save the expense first to attach receipts. You can add photos or PDFs after saving.</string>
 
     <!-- Account form strings -->
-    <string name="label_icon_preview">Icon Preview</string>
-    <string name="label_color">Color</string>
-    <string name="cd_created_from_sms">Created from SMS</string>
-    <string name="label_unknown">Unknown</string>
 
     <!-- New settings and UI strings -->
-    <string name="title_select_time_period">Select Time Period</string>
-    <string name="tp_this_month">This Month</string>
-    <string name="tp_last_month">Last Month</string>
-    <string name="tp_last_3_months">Last 3 Months</string>
-    <string name="tp_last_6_months">Last 6 Months</string>
-    <string name="tp_this_year">This Year</string>
-    <string name="tp_last_year">Last Year</string>
-    <string name="tp_custom_date_range">Custom Date Range...</string>
 
     <string name="title_select_month">Select Month</string>
     <string name="cd_previous_year">Previous year</string>
     <string name="cd_next_year">Next year</string>
 
-    <string name="label_lock_timeout">Lock Timeout</string>
-    <string name="cd_select_lock_timeout">Select lock timeout</string>
+    <string name="label_lock_timeout">Lock after</string>
 
-    <string name="title_sms_permission_required">SMS Permission Required</string>
-    <string name="msg_sms_permission_required_desc">SMS permissions are required for auto-detecting transactions from bank SMS. Please grant permissions in app settings.</string>
-    <string name="button_open_settings">Open Settings</string>
+    <string name="title_sms_permission_required">Allow SMS access</string>
+    <string name="msg_sms_permission_required_desc">Spendly needs to read bank messages to add transactions for you. Turn on SMS in the app’s settings.</string>
+    <string name="button_open_settings">Open settings</string>
 
-    <string name="section_account_management">Account Management</string>
-    <string name="settings_manage_accounts">Manage Accounts</string>
-    <string name="settings_manage_accounts_desc">Add, edit, or delete accounts</string>
-    <string name="settings_manage_budgets">Manage Budgets</string>
-    <string name="settings_manage_budgets_desc">Set monthly budgets for categories</string>
-    <string name="settings_recurring_transactions">Recurring Transactions</string>
-    <string name="settings_recurring_transactions_desc">Manage recurring expenses and income</string>
+    <string name="settings_recurring_transactions">Recurring transactions</string>
 
-    <string name="section_sms_auto_detection">SMS Auto-Detection</string>
-    <string name="settings_enable_sms_auto_detection">Enable SMS Auto-Detection</string>
-    <string name="settings_enable_sms_auto_detection_desc">Automatically detect transactions from bank SMS</string>
-    <string name="settings_scan_historical_sms">Scan historical SMS</string>
-    <string name="settings_scan_historical_sms_desc">Scan device SMS for past transactions (runs in background)</string>
+    <string name="section_sms_auto_detection">Bank SMS</string>
+    <string name="settings_enable_sms_auto_detection">Read bank SMS</string>
+    <string name="settings_enable_sms_auto_detection_desc">Adds transactions for you to check</string>
+    <string name="settings_scan_historical_sms">Scan older messages</string>
+    <string name="settings_scan_historical_sms_desc">Runs in the background</string>
 
     <string name="section_security">Security</string>
-    <string name="settings_app_lock">App Lock</string>
-    <string name="settings_app_lock_desc">Require device authentication to open app</string>
-    <string name="msg_app_lock_timeout_desc">App will lock after being inactive for the selected duration</string>
+    <string name="settings_app_lock">App lock</string>
+    <string name="settings_app_lock_desc">Ask for fingerprint or PIN</string>
+    <string name="msg_app_lock_timeout_desc">Spendly locks when you have been away for this long.</string>
 
-    <string name="section_appearance">Appearance</string>
     <string name="label_theme">Theme</string>
     <string name="settings_language">Language</string>
     <string name="subtitle_language">Choose your preferred language</string>
@@ -189,198 +137,107 @@ File size: %2$s</string>
     <string name="language_hindi">हिन्दी</string>
     <string name="language_malayalam">മലയാളം</string>
 
-    <string name="settings_data_management_desc">Backup and restore your data</string>
+    <string name="settings_data_management_desc">Back up or restore your data</string>
 
-    <string name="section_about">About</string>
     <string name="settings_about_spendly">About Spendly</string>
-    <string name="settings_about_desc">Version, links, and more</string>
+    <string name="settings_about_desc">Version, website and contact</string>
 
-    <string name="title_device_security_required">Device Security Required</string>
-    <string name="msg_device_security_required_desc">Please set up a PIN, pattern, or biometric lock on your device first.</string>
+    <string name="title_device_security_required">Set up a screen lock first</string>
+    <string name="msg_device_security_required_desc">App lock uses your phone’s PIN, pattern or fingerprint. Add one in your phone’s settings.</string>
 
-    <string name="msg_delete_budget_confirm">Are you sure you want to delete this budget? This action cannot be undone.</string>
 
     <!-- Additional strings added during replacement sweep -->
-    <string name="label_unlock_to_continue">Unlock to continue</string>
-    <string name="msg_auth_not_available">Authentication not available</string>
-    <string name="button_authenticate">Authenticate</string>
+    <string name="label_unlock_to_continue">Use your fingerprint or PIN to continue.</string>
+    <string name="msg_auth_not_available">Your phone’s screen lock isn’t available right now.</string>
+    <string name="button_authenticate">Unlock</string>
 
-    <string name="placeholder_select_expense">Select an expense</string>
-    <string name="title_select_expense_for_refund">Select Expense for Refund</string>
-    <string name="cd_clear_selection">Clear selection</string>
-    <string name="cd_select_expense">Select expense</string>
+    <string name="title_select_expense_for_refund">Refund for which expense?</string>
 
-    <string name="screen_add_income_title">Add Income</string>
-    <string name="button_save_income">Save Income</string>
-    <string name="label_saving_income">Saving income...</string>
 
-    <string name="freq_daily">Daily</string>
-    <string name="freq_weekly">Weekly</string>
-    <string name="freq_monthly">Monthly</string>
 
-    <string name="screen_add_recurring_transaction_title">Add Recurring Transaction</string>
 
-    <string name="button_go_back">Go Back</string>
-    <string name="screen_edit_income_title">Edit Income</string>
-    <string name="button_update_income">Update Income</string>
+    <string name="screen_edit_income_title">Edit income</string>
     <string name="cd_delete_income">Delete income</string>
 
     <string name="label_amount">Amount</string>
-    <string name="label_amount_required">Amount is required</string>
-    <string name="label_currency_symbol">₹ </string>
-    <string name="label_description_counter">%1$d/200</string>
+    <string name="label_currency_symbol">₹</string>
 
-    <string name="header_add_receipt">Add Receipt</string>
-    <string name="choose_from_files">Choose from files</string>
-    <string name="select_file_types_desc">Select JPG, PNG, WebP, or PDF</string>
-    <string name="placeholder_date_format">dd/mm/yy</string>
-    <string name="title_select_account_type">Select Account Type</string>
-    <string name="title_select_color">Select Color</string>
-    <string name="label_pick_color">Pick Color</string>
-    <string name="button_save_expense">Save Expense</string>
-    <string name="label_calendar_short">Cal</string>
-    <string name="label_financial_year_short">FY</string>
-    <string name="take_photo">Take photo</string>
-    <string name="capture_using_camera">Capture using camera</string>
+    <string name="header_add_receipt">Add a receipt</string>
+    <string name="choose_from_files">Choose a file</string>
+    <string name="select_file_types_desc">JPG, PNG, WebP or PDF</string>
+    <string name="take_photo">Take a photo</string>
+    <string name="capture_using_camera">Use the camera</string>
 
-    <string name="title_delete_account">Delete Account?</string>
-    <string name="msg_delete_account_confirm">You are about to delete "%1$s".</string>
-    <string name="msg_account_no_transactions">This account has no transactions and can be safely deleted.</string>
-    <string name="label_reassign_to">Reassign to</string>
-    <string name="msg_transactions_reassign">All transactions will be reassigned to the selected account:</string>
+    <string name="msg_account_no_transactions">It has no transactions, so nothing else will change.</string>
 
-    <string name="title_delete_expense">Delete Expense?</string>
-    <string name="msg_delete_expense_body">This will permanently delete this expense and all associated receipts. This action cannot be undone.</string>
+    <string name="title_delete_expense">Delete this expense?</string>
 
-    <string name="button_save_changes">Save Changes</string>
+    <string name="button_save_changes">Save changes</string>
 
     <string name="cd_receipt_image">Receipt image</string>
     <string name="cd_add_recurring_transaction">Add recurring transaction</string>
     <string name="cd_delete_account">Delete account</string>
-    <string name="cd_pdf_file">PDF file</string>
     <string name="cd_delete_receipt">Delete receipt</string>
     <string name="label_pdf">PDF</string>
-    <string name="label_compressed">Compressed</string>
 
     <!-- About screen strings -->
     <string name="title_about">About</string>
     <string name="label_version">Version %1$s</string>
-    <string name="desc_about_app">A simple, offline-first expense tracker for managing your personal finances. Track expenses, income, budgets, and get insights into your spending patterns.</string>
-    <string name="title_visit_website">Visit Website</string>
+    <string name="desc_about_app">A simple expense tracker that keeps your money records on your phone.</string>
+    <string name="title_visit_website">Website</string>
     <string name="subtitle_website">https://lanthoor.dev/spendly</string>
-    <string name="title_contact_us">Contact Us</string>
+    <string name="title_contact_us">Contact us</string>
     <string name="subtitle_contact_email">support@lanthoor.dev</string>
 
     <string name="cd_cancel">Cancel</string>
-    <string name="cd_capture">Capture</string>
-    <string name="label_tap_to_capture">Tap to capture</string>
+    <string name="cd_capture">Take photo</string>
 
-    <string name="cd_pie_chart">Pie Chart</string>
-    <string name="cd_bar_chart">Bar Chart</string>
-    <string name="cd_line_chart">Line Chart</string>
-    <string name="cd_trend_chart">Trend Chart</string>
-    <string name="analytics_title">Unlock Your Spending Insights</string>
-    <string name="analytics_desc">Get ready to discover patterns, trends, and insights in your spending habits. Analytics features are coming soon to help you make smarter financial decisions.</string>
 
-    <string name="label_my_account">My Account</string>
-    <string name="cd_select_account">Select account</string>
     <string name="cd_navigate_back">Navigate back</string>
-    <string name="label_others">Others</string>
-    <string name="cd_select_account_type">Select account type</string>
-    <string name="cd_select_category">Select category</string>
 
-    <string name="button_add_budget">Add Budget</string>
-    <string name="title_add_budget">Add Budget</string>
-    <string name="button_save_budget">Save Budget</string>
-    <string name="label_no_budgets_configured">No budgets configured</string>
+    <string name="title_add_budget">Add budget</string>
+    <string name="label_no_budgets_configured">No budgets yet</string>
     <string name="label_spent">Spent</string>
-    <string name="label_budget">Budget</string>
 
-    <string name="label_enter_dates_manually">Enter dates manually</string>
-    <string name="label_or_select_from_calendar">Or select from calendar</string>
 
-    <string name="label_over_budget">%1$s over budget</string>
-    <string name="label_remaining">%1$s remaining</string>
-    <string name="label_of">of %1$s</string>
 
-    <string name="label_recent_transactions">Recent Transactions</string>
-    <string name="label_no_accounts_yet">No accounts yet. Add your first account!</string>
+    <string name="label_no_accounts_yet">No accounts yet</string>
     <string name="cd_add_account">Add account</string>
     <string name="cd_previous_month">Previous month</string>
-    <string name="cd_select_month">Select month</string>
     <string name="cd_next_month">Next month</string>
 
     <!-- Additional form labels -->
-    <string name="label_description">Description</string>
     <string name="label_account">Account</string>
 
     <!-- Missing keys used during replacements -->
-    <string name="screen_edit_expense_title">Edit Expense</string>
+    <string name="screen_edit_expense_title">Edit expense</string>
     <string name="cd_delete_expense">Delete expense</string>
     <string name="cd_add_receipt">Add receipt</string>
-    <string name="msg_no_expenses_available">No expenses available. Add an expense first.</string>
+    <string name="msg_no_expenses_available">You haven’t added any expenses yet.</string>
 
-    <string name="label_category_optional">Category (optional)</string>
-    <string name="label_transaction_type">Transaction Type</string>
-    <string name="label_frequency">Frequency</string>
-    <string name="label_next_occurrence">Next Occurrence</string>
-    <string name="label_next_occurrence_with_date">Next: %1$s</string>
-    <string name="title_financial_summary">Financial Summary</string>
-    <string name="label_full_year">Full Year</string>
     <string name="label_expenses">Expenses</string>
     <string name="label_balance">Balance</string>
 
     <!-- Plurals and other small strings added during replacements -->
-    <plurals name="plurals_account_transactions">
-        <item quantity="one">This account has 1 transaction (%2$d expense, %3$d income).</item>
-        <item quantity="other">This account has %1$d transactions (%2$d expenses, %3$d income).</item>
-    </plurals>
 
-    <string name="label_error_with_msg">Error: %1$s</string>
-    <string name="label_saving_changes">Saving changes...</string>
 
     <!-- Analytics & additional UI strings (only unique keys added) -->
-    <string name="msg_no_data_available">No data available</string>
-    <string name="msg_add_transactions_for_analytics">Add some transactions to see analytics and insights</string>
-    <string name="msg_error_loading_analytics">Error loading analytics</string>
-    <string name="label_this_financial_year">this financial year</string>
-    <string name="label_this_year">this year</string>
-    <string name="label_total_spending">Total Spending</string>
+    <string name="msg_no_data_available">Nothing to compare yet</string>
+    <string name="msg_add_transactions_for_analytics">Add a few transactions to see where your money goes.</string>
+    <string name="msg_error_loading_analytics">Couldn’t load your spending</string>
 
-    <string name="label_spend_categories">Spend Categories</string>
-    <string name="msg_no_expense_data_yet">No expense data yet</string>
     <plurals name="plurals_transactions">
         <item quantity="one">%d transaction</item>
         <item quantity="other">%d transactions</item>
     </plurals>
-    <string name="action_show_less">Show Less</string>
-    <string name="action_show_all">Show All</string>
 
-    <string name="title_period_summary">Period Summary</string>
-    <string name="label_net_balance">Net Balance</string>
 
-    <string name="label_vs_last_month">vs Last Month</string>
-    <string name="label_vs_month_before_last">vs Month Before Last</string>
-    <string name="label_vs_prev_3_months">vs Previous 3 Months</string>
-    <string name="label_vs_prev_6_months">vs Previous 6 Months</string>
-    <string name="label_vs_last_year">vs Last Year</string>
-    <string name="label_vs_last_financial_year">vs Last Financial Year</string>
-    <string name="label_vs_year_before_last">vs Year Before Last</string>
-    <string name="label_vs_previous_period">vs Previous Period</string>
 
     <!-- Empty state preview aliases -->
-    <string name="label_no_expenses_yet">No expenses yet</string>
-    <string name="msg_start_tracking_expenses">Start tracking your expenses by adding your first one</string>
-    <string name="label_no_results_found">No results found</string>
-    <string name="msg_try_adjusting_filters">Try adjusting your filters</string>
 
     <!-- App bar preview title for Expenses -->
-    <string name="screen_expenses_title">Expenses</string>
 
     <!-- Add transaction bottom sheet -->
-    <string name="title_add_transaction">Add Transaction</string>
-    <string name="button_add_expense">Add Expense</string>
-    <string name="button_add_income">Add Income</string>
 
     <!-- Additional localized strings -->
     <string name="analytics_chart_intro">Line chart showing spending trends.</string>
@@ -393,43 +250,336 @@ File size: %2$s</string>
     <string name="msg_tap_slice_for_details">Tap a slice to see details.</string>
 
     <string name="label_net_worth">Net Worth</string>
-    <string name="label_spending_trend">Spending Trend</string>
 
     <!-- SMS notification strings -->
-    <string name="notification_transaction_added">%1$s Transaction Added</string>
-    <string name="label_received">received</string>
-    <string name="msg_at_merchant"> at %1$s</string>
+    <string name="notification_expense_added">Expense added</string>
+    <string name="notification_income_added">Income added</string>
+    <string name="notification_spent">%1$s spent</string>
+    <string name="notification_spent_at">%1$s spent at %2$s</string>
+    <string name="notification_received">%1$s received</string>
+    <string name="notification_received_from">%1$s received from %2$s</string>
 
     <!-- Budget notifications -->
     <string name="notification_channel_name">Budget Alerts</string>
     <string name="notification_channel_description">Alerts when budget spending reaches 75% or 100%</string>
-    <string name="label_overall">Overall</string>
-    <string name="notification_budget_alert_title">Budget Alert: %1$s</string>
-    <string name="notification_budget_alert_text">You have reached %1$s of your %2$s budget</string>
+    <string name="notification_budget_alert_title">%1$s budget: %2$d%% used</string>
+    <string name="notification_overall_budget_title">Budget for all spending: %1$d%% used</string>
+    <string name="notification_budget_left">You have %1$s left of %2$s this month.</string>
+    <string name="notification_budget_reached">You have reached your %1$s limit.</string>
+    <string name="notification_budget_over">You are %1$s over your %2$s limit.</string>
+    <string name="notification_scan_title">Scanning older messages</string>
+    <string name="notification_scan_progress">%1$d%% done</string>
+    <string name="button_pause">Pause</string>
+    <string name="button_resume">Resume</string>
 
     <!-- Add / Edit account -->
-    <string name="title_add_account">Add Account</string>
-    <string name="button_add_account">Add Account</string>
+    <string name="title_add_account">Add account</string>
 
     <string name="label_default">Default</string>
-    <string name="msg_made_with_love">Made with ❤️ in India</string>
-    <string name="label_percentage">%1$d%%</string>
+    <string name="msg_made_with_love">Made with love in India</string>
 
     <!-- Expense screen messages -->
     <string name="msg_expense_deleted">Expense deleted</string>
-    <string name="msg_failed_delete_expense">Failed to delete expense</string>
-    <string name="msg_expense_updated_success">Expense updated successfully</string>
-    <string name="msg_failed_save_changes">Failed to save changes</string>
     <string name="header_receipts">Receipts</string>
-    <string name="label_budget_overview">Budget Overview</string>
 
-    <string name="title_spending_by_category">Spending by Category</string>
-    <string name="label_top_n">Top %1$d</string>
-    <string name="label_no_expense_data">No expense data available</string>
+    <string name="title_spending_by_category">Share of spending</string>
 
-    <string name="integrity_block_title">Security Check Failed</string>
-    <string name="integrity_block_message">This device cannot run Spendly because it doesn\'t meet security requirements. This may be due to a rooted device, custom ROM, or the app being installed outside the Play Store.</string>
-    <string name="integrity_block_error_label">Error details:</string>
-    <string name="integrity_block_action">If you believe this is a mistake, try reinstalling the app from the Google Play Store. If the issue persists, contact support at support@lanthoor.dev.</string>
-    <string name="integrity_block_retry">Retry</string>
+    <string name="integrity_block_title">Spendly can’t run here</string>
+    <string name="integrity_block_message">This phone didn’t pass a security check. It may be rooted, use a custom ROM, or have a copy of Spendly from outside the Play Store.</string>
+    <string name="integrity_block_error">Details for support: %1$s</string>
+    <string name="integrity_block_action">Reinstall Spendly from the Play Store. If that doesn’t help, write to support@lanthoor.dev.</string>
+
+    <!-- Main screens -->
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_transactions">Transactions</string>
+    <string name="nav_analytics">Analytics</string>
+    <string name="nav_settings">Settings</string>
+    <string name="cd_add_transaction">Add a transaction</string>
+
+    <!-- Shared by several screens -->
+    <string name="button_try_again">Try again</string>
+    <string name="button_add_a_transaction">Add a transaction</string>
+    <string name="button_see_all">See all</string>
+    <string name="button_undo">Undo</string>
+    <string name="button_change">Change</string>
+    <string name="msg_still_saved">They’re still saved on your phone.</string>
+    <string name="amount_received">+ %1$s</string>
+    <string name="two_details">%1$s, %2$s</string>
+    <string name="cd_from_sms">From a bank SMS</string>
+    <string name="label_today">Today</string>
+    <string name="label_yesterday">Yesterday</string>
+    <string name="label_unknown_category">No category</string>
+    <string name="label_all_spending">All spending</string>
+    <string name="label_not_set">Not set</string>
+    <string name="label_from">From</string>
+    <string name="label_to">To</string>
+    <string name="title_choose_time">Choose a time</string>
+    <string name="budget_left">%1$s left</string>
+    <string name="budget_over">%1$s over</string>
+    <string name="spent_more">%1$s more</string>
+    <string name="spent_less">%1$s less</string>
+
+    <!-- Dashboard -->
+    <string name="msg_loading_dashboard">Loading your dashboard</string>
+    <string name="error_load_dashboard">Couldn’t load your dashboard</string>
+    <string name="cd_choose_month">%1$s. Choose a month</string>
+    <string name="cd_show_card">Show %1$s</string>
+    <string name="label_this_month">This month</string>
+    <string name="label_calendar_year">Calendar year</string>
+    <string name="label_financial_year">Financial year</string>
+    <string name="financial_year_span">%1$d-%2$02d</string>
+    <string name="percent_kept">%1$d%% kept</string>
+    <string name="title_budgets">Budgets</string>
+    <plurals name="budget_per_day">
+        <item quantity="one">About %1$s for the last day</item>
+        <item quantity="other">About %1$s a day for %2$d days</item>
+    </plurals>
+    <string name="title_top_spending">Top spending</string>
+    <string name="button_set_budget">Set a budget</string>
+    <string name="msg_nothing_spent">Nothing spent this month.</string>
+    <string name="same_as_month">same as %1$s</string>
+    <string name="title_recent">Recent</string>
+    <string name="msg_nothing_added_in">Nothing added in %1$s yet.</string>
+    <string name="race_too_slow">Too slow!</string>
+    <string name="cd_race_friends">No income or expenses yet. The tortoise and the hare sit together, eating carrots.</string>
+    <string name="cd_race_comfortable">Income %1$s, the tortoise. Expenses %2$s, the hare, well behind income.</string>
+    <string name="cd_race_close">Income %1$s, the tortoise. Expenses %2$s, the hare, right behind income. Both are straining.</string>
+    <string name="cd_race_expenses_ahead">Income %1$s, the tortoise. Expenses %2$s, the hare, ahead of income and teasing it.</string>
+
+    <!-- Adding and editing -->
+    <string name="label_note">Note</string>
+    <string name="label_more">More</string>
+    <string name="label_receipt">Receipt</string>
+    <plurals name="receipt_count">
+        <item quantity="one">%d receipt</item>
+        <item quantity="other">%d receipts</item>
+    </plurals>
+    <string name="hint_add_note">Add a note</string>
+    <string name="hint_budget_left">%1$s left in %2$s before this</string>
+    <string name="hint_budget_over">%1$s is already %2$s over budget</string>
+    <string name="button_save_amount">Save %1$s</string>
+    <string name="button_add">Add</string>
+    <string name="button_remove_receipts">Remove the chosen receipts</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_delete_digit">Delete the last digit</string>
+    <string name="cd_decimal_point">Decimal point</string>
+    <string name="label_amount_spent">Amount spent</string>
+    <string name="label_amount_received">Amount received</string>
+    <string name="label_refund_for">Refund for</string>
+    <string name="label_no_linked_expense">No linked expense</string>
+    <string name="label_created_from_sms">Created from a bank SMS</string>
+    <string name="error_enter_amount">Enter an amount above ₹0</string>
+    <string name="msg_expense_updated">Expense updated</string>
+    <string name="msg_income_updated">Income updated</string>
+    <string name="msg_income_deleted">Income deleted</string>
+    <string name="error_save_changes">Couldn’t save your changes</string>
+    <string name="error_delete_expense">Couldn’t delete the expense</string>
+    <string name="error_delete_income">Couldn’t delete the income</string>
+    <string name="error_add_receipt">Couldn’t add the receipt. Use a JPG, PNG, WebP or PDF up to 5 MB.</string>
+    <string name="error_delete_receipt">Couldn’t delete the receipt</string>
+    <string name="error_open_expense">Couldn’t open this expense</string>
+    <string name="error_open_income">Couldn’t open this income</string>
+    <string name="error_camera_permission">To take a photo, allow the camera for Spendly in your phone’s settings</string>
+    <string name="error_start_camera">Couldn’t start the camera</string>
+    <string name="error_take_photo">Couldn’t take the photo. Try again.</string>
+    <string name="hint_fit_receipt">Fit the whole receipt in the frame</string>
+    <string name="title_delete_income">Delete this income?</string>
+    <string name="msg_delete_transaction">%1$s, %2$s will be deleted. You can’t undo this.</string>
+    <plurals name="msg_delete_with_receipts">
+        <item quantity="one">%1$s, %2$s and its receipt will be deleted. You can’t undo this.</item>
+        <item quantity="other">%1$s, %2$s and its %3$d receipts will be deleted. You can’t undo this.</item>
+    </plurals>
+
+    <!-- Transactions -->
+    <string name="msg_loading_transactions">Loading transactions</string>
+    <string name="hint_search_transactions">Search shop, note or amount</string>
+    <string name="cd_search_transactions">Search transactions</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="cd_filter_on">Filter, on</string>
+    <string name="label_received">Received</string>
+    <string name="label_categories_count">Categories (%1$d)</string>
+    <string name="label_dates">Dates</string>
+    <string name="label_any_date">Any date</string>
+    <string name="label_type">Type</string>
+    <string name="date_span">%1$s to %2$s</string>
+    <string name="button_clear_filters">Clear filters</string>
+    <plurals name="show_transactions">
+        <item quantity="one">Show %d transaction</item>
+        <item quantity="other">Show %d transactions</item>
+    </plurals>
+    <string name="day_spent">%1$s spent</string>
+    <string name="day_received">%1$s received</string>
+    <string name="title_new_from_sms">New from SMS</string>
+    <string name="position_of_total">%1$d of %2$d</string>
+    <string name="button_looks_right">Looks right</string>
+    <string name="msg_all_sms_checked">All SMS transactions checked</string>
+    <string name="msg_ai_enrichment_result">%1$d improved, %2$d failed, %3$d skipped</string>
+    <!-- Analytics -->
+    <string name="label_month">Month</string>
+    <string name="spent_so_far_month">%1$s spent so far this month</string>
+    <string name="spent_so_far_year">%1$s spent so far this year</string>
+    <string name="spent_so_far_financial_year">%1$s spent so far this financial year</string>
+    <string name="compare_less_month">%1$s less than you’d spent by this time last month</string>
+    <string name="compare_more_month">%1$s more than you’d spent by this time last month</string>
+    <string name="compare_same_month">The same as you’d spent by this time last month</string>
+    <string name="compare_less_year">%1$s less than you’d spent by this time last year</string>
+    <string name="compare_more_year">%1$s more than you’d spent by this time last year</string>
+    <string name="compare_same_year">The same as you’d spent by this time last year</string>
+    <string name="title_where_it_went">Where it went</string>
+    <string name="compared_with">vs. %1$s</string>
+    <string name="spent_same">same</string>
+    <string name="title_month_by_month">Month by month</string>
+    <string name="budget_amount">%1$s budget</string>
+    <string name="cd_running_total">Running total. %1$s: %2$s so far. %3$s: %4$s by the same day.</string>
+
+    <!-- Settings, accounts, budgets and recurring transactions -->
+    <string name="title_settings">Settings</string>
+    <string name="section_money">Money</string>
+    <string name="title_accounts">Accounts</string>
+    <plurals name="account_count">
+        <item quantity="one">%d account</item>
+        <item quantity="other">%d accounts</item>
+    </plurals>
+    <plurals name="category_budget_count">
+        <item quantity="one">%d category budget</item>
+        <item quantity="other">%d category budgets</item>
+    </plurals>
+    <string name="budget_left_this_month">%1$s left this month</string>
+    <string name="budget_over_this_month">%1$s over this month</string>
+    <string name="active_count">%1$d active</string>
+    <string name="none_yet">None yet</string>
+    <string name="button_scan">Scan</string>
+    <string name="msg_scan_started">Scanning older messages in the background</string>
+    <string name="button_not_now">Not now</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="label_colour_scheme">Colour scheme</string>
+    <string name="scheme_indigo">Indigo and coral</string>
+    <string name="scheme_teal">Teal and gold</string>
+    <string name="scheme_plum">Plum and apricot</string>
+    <string name="scheme_lime">Charcoal and lime</string>
+    <string name="lock_immediately">Immediately</string>
+    <string name="lock_one_minute">1 minute</string>
+    <string name="lock_five_minutes">5 minutes</string>
+    <string name="lock_fifteen_minutes">15 minutes</string>
+    <string name="error_no_app_for_link">No app on your phone can open this</string>
+    <string name="account_type_bank">Bank account</string>
+    <string name="account_type_card">Card</string>
+    <string name="account_type_wallet">Wallet</string>
+    <string name="account_type_cash">Cash</string>
+    <string name="account_type_loan">Loan</string>
+    <string name="account_type_investment">Investment</string>
+    <string name="account_group_bank">Bank accounts</string>
+    <string name="account_group_card">Cards</string>
+    <string name="account_group_wallet">Wallets</string>
+    <string name="account_group_loan">Loans</string>
+    <string name="account_group_investment">Investments</string>
+    <string name="title_account_type">Account type</string>
+    <string name="title_edit_account">Edit account</string>
+    <string name="label_your_default_account">Your default account</string>
+    <string name="label_name">Name</string>
+    <string name="label_colour">Colour</string>
+    <string-array name="account_colour_names">
+        <item>Indigo</item>
+        <item>Blue</item>
+        <item>Green</item>
+        <item>Gold</item>
+        <item>Orange</item>
+        <item>Purple</item>
+    </string-array>
+    <string name="hint_account_name">For example, HDFC 4821</string>
+    <string name="error_account_name_taken">You already have an account with this name</string>
+    <string name="msg_account_added">Account added</string>
+    <string name="msg_account_updated">Account updated</string>
+    <string name="msg_account_deleted">Account deleted</string>
+    <string name="error_delete_account">Couldn’t delete the account</string>
+    <string name="error_load_accounts">Couldn’t load your accounts</string>
+    <string name="msg_no_accounts_yet">Add the bank accounts, cards and wallets you use.</string>
+    <string name="button_add_an_account">Add an account</string>
+    <plurals name="transaction_count">
+        <item quantity="one">%d transaction</item>
+        <item quantity="other">%d transactions</item>
+    </plurals>
+    <plurals name="expense_count">
+        <item quantity="one">%d expense</item>
+        <item quantity="other">%d expenses</item>
+    </plurals>
+    <string name="title_delete_named">Delete %1$s?</string>
+    <plurals name="msg_account_transactions">
+        <item quantity="one">It has %1$d transaction (%2$s, %3$d income). It will move to the account you choose.</item>
+        <item quantity="other">It has %1$d transactions (%2$s, %3$d income). They will move to the account you choose.</item>
+    </plurals>
+    <plurals name="msg_account_transactions_and_recurring">
+        <item quantity="one">It has %1$d transaction (%2$s, %3$d income). It will move to the account you choose, along with recurring transactions.</item>
+        <item quantity="other">It has %1$d transactions (%2$s, %3$d income). They will move to the account you choose, along with recurring transactions.</item>
+    </plurals>
+    <plurals name="msg_account_recurring_only">
+        <item quantity="one">%d recurring transaction uses it. It will move to the account you choose.</item>
+        <item quantity="other">%d recurring transactions use it. They will move to the account you choose.</item>
+    </plurals>
+    <string name="label_move_transactions_to">Move transactions to</string>
+    <string name="title_edit_budget">Edit budget</string>
+    <string name="cd_delete_budget">Delete budget</string>
+    <string name="label_monthly_limit">Monthly limit</string>
+    <string name="title_budget_for">Budget for</string>
+    <string name="label_every_category">Every category together</string>
+    <string name="all_spending_in">All spending in %1$s</string>
+    <string name="percent">%1$d%%</string>
+    <string name="spent_of">%1$s of %2$s</string>
+    <string name="amount_a_day">%1$s a day</string>
+    <string name="msg_budget_added">Budget added</string>
+    <string name="msg_budget_updated">Budget updated</string>
+    <string name="msg_budget_deleted">Budget deleted</string>
+    <string name="error_delete_budget">Couldn’t delete the budget</string>
+    <string name="error_load_budgets">Couldn’t load your budgets</string>
+    <string name="msg_no_budgets_yet">Set a monthly limit for all spending or for one category.</string>
+    <string name="button_add_a_budget">Add a budget</string>
+    <string name="title_delete_category_budget">Delete the %1$s budget?</string>
+    <string name="msg_delete_category_budget">Your %1$s transactions stay. You can’t undo this.</string>
+    <string name="title_delete_overall_budget">Delete the budget for all spending?</string>
+    <string name="msg_delete_overall_budget">Your transactions stay. You can’t undo this.</string>
+    <string name="title_add_recurring">Add recurring transaction</string>
+    <string name="title_edit_recurring">Edit recurring transaction</string>
+    <string name="cd_delete_recurring">Delete recurring transaction</string>
+    <string name="hint_recurring_note">For example, broadband</string>
+    <string name="label_repeats">Repeats</string>
+    <string name="label_next_on">Next on</string>
+    <string name="frequency_daily">Daily</string>
+    <string name="frequency_weekly">Weekly</string>
+    <string name="frequency_monthly">Monthly</string>
+    <string name="every_day_next">Every day, next %1$s</string>
+    <string name="every_week_next">Every week, next %1$s</string>
+    <string name="every_month_next">Every month, next %1$s</string>
+    <string name="msg_delete_recurring">It won’t be added again from %1$s. You can’t undo this.</string>
+    <string name="error_load_recurring">Couldn’t load your recurring transactions</string>
+    <string name="title_no_recurring">No recurring transactions</string>
+    <string name="msg_no_recurring">Add rent, salary or subscriptions once, and Spendly repeats them.</string>
+    <string name="button_add_one">Add one</string>
+
+    <!-- Starting, locking, importing and exporting -->
+    <string name="msg_initialization_failed">Your data hasn’t been changed. Try again, or restart your phone.</string>
+    <string name="title_locked">Spendly is locked</string>
+    <string name="title_import_warning">Importing replaces everything</string>
+    <plurals name="msg_export_finished">
+        <item quantity="one">%1$d record saved. The file is %2$s.</item>
+        <item quantity="other">%1$d records saved. The file is %2$s.</item>
+    </plurals>
+    <string name="msg_import_finished">Restored %1$s, %2$s, %3$s and %4$s.</string>
+    <plurals name="income_entry_count">
+        <item quantity="one">%d income entry</item>
+        <item quantity="other">%d income entries</item>
+    </plurals>
+    <plurals name="budget_count">
+        <item quantity="one">%d budget</item>
+        <item quantity="other">%d budgets</item>
+    </plurals>
+    <string name="error_export_no_space">There wasn’t enough space to save the file. Nothing in Spendly has changed.</string>
+    <string name="error_export_too_large">Your data is larger than the 500 MB a backup can hold. Nothing in Spendly has changed.</string>
+    <string name="error_export_other">The file couldn’t be saved. Try another folder. Nothing in Spendly has changed.</string>
+    <string name="error_import_not_a_backup">It isn’t a Spendly backup, or it’s damaged. Export a new backup and try that file.</string>
+    <string name="error_import_too_large">It’s larger than the 500 MB a backup can hold.</string>
+    <string name="error_import_memory">Your phone doesn’t have enough free memory to read it. Close other apps and try again.</string>
+    <string name="error_import_cannot_open">Spendly couldn’t open it. Choose the file again.</string>
+    <string name="error_import_other">Something went wrong while restoring your data. Try again.</string>
 </resources>

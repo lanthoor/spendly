@@ -66,7 +66,7 @@ class DataManagementViewModelTest {
     fun `rejected export shows its reason`() {
         val viewModel = viewModel(RejectingRepository("Export too large"))
 
-        viewModel.exportData(ByteArrayOutputStream())
+        viewModel.exportData { ByteArrayOutputStream() }
 
         val error = runBlocking {
             withTimeout(5_000) { viewModel.exportProgress.first { it is ExportProgress.Error } }

@@ -9,6 +9,7 @@ import androidx.core.app.NotificationCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.lanthoor.spendly.MainActivity
 import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.core.ui.format.formatRupees
 import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.domain.repository.BudgetRepository
@@ -91,14 +92,14 @@ class BudgetNotificationService @Inject constructor(
                 // Get category (null for overall budget)
                 val category =
                     budget.categoryId?.let { categoryRepository.getCategoryById(it).first() }
-                sendNotification(budget, category, progress, is75Percent = false)
+                sendNotification(budget, category, spent)
                 budgetRepository.markNotification100Sent(budget.id)
             }
             // Check 75% threshold
             else if (progress >= 75f && budget.shouldNotify75(spent)) {
                 val category =
                     budget.categoryId?.let { categoryRepository.getCategoryById(it).first() }
-                sendNotification(budget, category, progress, is75Percent = true)
+                sendNotification(budget, category, spent)
                 budgetRepository.markNotification75Sent(budget.id)
             }
         }
@@ -141,14 +142,12 @@ class BudgetNotificationService @Inject constructor(
      *
      * @param budget The budget that triggered the alert
      * @param category The category (null for overall budget)
-     * @param progress The current spending progress (0-100+)
-     * @param is75Percent True if this is a 75% alert, false for 100% alert
+     * @param spent What has been spent of it, in paise
      */
     private fun sendNotification(
         budget: Budget,
         category: Category?,
-        progress: Float,
-        is75Percent: Boolean
+        spent: Long
     ) {
         val notificationId = NOTIFICATION_ID_BASE + budget.id.toInt()
         val now = System.currentTimeMillis()
@@ -162,14 +161,20 @@ class BudgetNotificationService @Inject constructor(
             context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         // Build notification title and text
-        val categoryName = category?.name ?: context.getString(R.string.label_overall)
-        val threshold = if (is75Percent) "75%" else "100%"
-        val title = context.getString(R.string.notification_budget_alert_title, categoryName)
-        val text = context.getString(
-            R.string.notification_budget_alert_text,
-            threshold,
-            budget.displayAmount()
-        )
+        val percent = budget.calculateProgress(spent).toInt()
+        val limit = formatRupees(budget.amount)
+        val left = budget.amount - spent
+        val title = if (budget.isOverallBudget()) {
+            context.getString(R.string.notification_overall_budget_title, percent)
+        } else {
+            val name = category?.name ?: context.getString(R.string.label_unknown_category)
+            context.getString(R.string.notification_budget_alert_title, name, percent)
+        }
+        val text = when {
+            left > 0 -> context.getString(R.string.notification_budget_left, formatRupees(left), limit)
+            left == 0L -> context.getString(R.string.notification_budget_reached, limit)
+            else -> context.getString(R.string.notification_budget_over, formatRupees(-left), limit)
+        }
 
         // Create intent to open Budget List screen
         val intent = Intent(context, MainActivity::class.java).apply {

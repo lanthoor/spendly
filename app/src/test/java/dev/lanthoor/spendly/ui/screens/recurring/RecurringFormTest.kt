@@ -1,0 +1,71 @@
+package dev.lanthoor.spendly.ui.screens.recurring
+
+import dev.lanthoor.spendly.core.model.finance.RecurringFrequency
+import dev.lanthoor.spendly.core.model.finance.TransactionType
+import dev.lanthoor.spendly.core.ui.format.startMillis
+import dev.lanthoor.spendly.domain.model.Category
+import dev.lanthoor.spendly.domain.model.RecurringTransaction
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import java.time.LocalDate
+import java.time.YearMonth
+
+class RecurringFormTest {
+    private val today = LocalDate.of(2026, 1, 31)
+    private val now = today.startMillis() + 1
+    private val rent = RecurringTransaction(
+        id = 7, transactionType = "EXPENSE", amount = 1_400_000, categoryId = 8, accountId = 2,
+        description = "House rent", frequency = "MONTHLY", nextDate = LocalDate.of(2026, 2, 1).startMillis(),
+        lastProcessed = 4, createdAt = 3, modifiedAt = 3
+    )
+
+    @Test
+    fun `starts one period from today until a day is picked`() {
+        val form = RecurringForm()
+        assertEquals(LocalDate.of(2026, 2, 28).startMillis(), form.nextDate(today))
+        assertEquals(
+            LocalDate.of(2026, 2, 7).startMillis(),
+            form.copy(frequency = RecurringFrequency.WEEKLY).nextDate(today)
+        )
+        assertEquals(
+            LocalDate.of(2026, 2, 1).startMillis(),
+            form.copy(frequency = RecurringFrequency.DAILY).nextDate(today)
+        )
+        assertEquals(5L, form.copy(pickedDate = 5).nextDate(today))
+    }
+
+    @Test
+    fun `saving without changes keeps everything`() {
+        assertEquals(rent.copy(modifiedAt = now), RecurringForm.of(rent).toRecurring(Category.PREDEFINED, now))
+    }
+
+    @Test
+    fun `a new schedule forgets when it last ran`() {
+        val form = RecurringForm.of(rent)
+        assertNull(form.copy(frequency = RecurringFrequency.WEEKLY).toRecurring(emptyList(), now)?.lastProcessed)
+        assertNull(form.copy(pickedDate = 9).toRecurring(emptyList(), now)?.lastProcessed)
+    }
+
+    @Test
+    fun `without a note it is named after its category`() {
+        val saved = RecurringForm(amount = "85000", type = TransactionType.INCOME).toRecurring(Category.PREDEFINED, now)
+        assertEquals("Salary", saved?.description)
+        assertEquals(8_500_000L, saved?.amount)
+        assertNull(RecurringForm().toRecurring(Category.PREDEFINED, now))
+    }
+
+    @Test
+    fun `switching between spent and received starts with that side's category`() {
+        val form = RecurringForm(categoryId = 8)
+        assertEquals(Category.SALARY_CATEGORY_ID, form.withType(TransactionType.INCOME).categoryId)
+        assertEquals(8L, form.withType(TransactionType.EXPENSE).categoryId)
+    }
+
+    @Test
+    fun `lists by the month that comes next`() {
+        val later = rent.copy(id = 8, nextDate = LocalDate.of(2027, 1, 1).startMillis())
+        val months = listOf(later, rent).byMonth()
+        assertEquals(listOf(YearMonth.of(2026, 2), YearMonth.of(2027, 1)), months.keys.toList())
+    }
+}

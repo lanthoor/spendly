@@ -19,3 +19,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## License
 
 Licensed under the GNU Affero General Public License v3.0 or later. See [LICENSE](LICENSE).
+
+The app includes the [Inter](https://github.com/rsms/inter) font 4.1, under the [SIL Open Font License 1.1](app/src/main/assets/licenses/Inter-OFL.txt).

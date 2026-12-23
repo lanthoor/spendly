@@ -1,0 +1,70 @@
+package dev.lanthoor.spendly.ui.navigation
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import dev.lanthoor.spendly.ui.components.FloatingNavigationBar
+import dev.lanthoor.spendly.ui.components.LocalToaster
+import dev.lanthoor.spendly.ui.components.MainDestination
+import dev.lanthoor.spendly.ui.components.ToastHost
+import dev.lanthoor.spendly.ui.components.Toaster
+
+private val MainDestination.screen: Screen
+    get() = when (this) {
+        MainDestination.DASHBOARD -> Screen.Dashboard
+        MainDestination.TRANSACTIONS -> Screen.AllTransactions
+        MainDestination.ANALYTICS -> Screen.Analytics
+        MainDestination.SETTINGS -> Screen.Settings
+    }
+
+/** The screens, with the floating bar over the four main ones and messages above everything. */
+@Composable
+fun SpendlyApp(navController: NavHostController = rememberNavController()) {
+    val entry by navController.currentBackStackEntryAsState()
+    val current = MainDestination.entries.firstOrNull { it.screen.route == entry?.destination?.route }
+    val toaster = remember { Toaster() }
+    val openAdd = { navController.navigate(Screen.AddTransaction.route) { launchSingleTop = true } }
+
+    CompositionLocalProvider(LocalToaster provides toaster) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            SpendlyNavHost(
+                navController = navController,
+                onAddTransaction = openAdd,
+                modifier = Modifier.fillMaxSize()
+            )
+            if (current != null) {
+                FloatingNavigationBar(
+                    current = current,
+                    onSelect = { navController.openMain(it.screen) },
+                    onAdd = openAdd,
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
+            }
+            ToastHost(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 82.dp)
+            )
+        }
+    }
+}

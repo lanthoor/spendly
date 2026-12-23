@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.domain.model.LineChartEntry
+import dev.lanthoor.spendly.ui.theme.spendlyColors
 import dev.lanthoor.spendly.ui.screens.analytics.components.canvas.ChartGestureHandler.chartTapGesture
 import dev.lanthoor.spendly.utils.CurrencyUtils
 import kotlin.math.max
@@ -59,9 +60,9 @@ fun CustomLineChart(
     modifier: Modifier = Modifier,
     enableEntryAnimation: Boolean = true
 ) {
-    val incomeColor = Color(0xFF4CAF50) // Green for income
-    val expenseColor = Color(0xFFF44336) // Red for expense
-    val netWorthColor = Color(0xFF2196F3) // Blue for net worth
+    val incomeColor = MaterialTheme.spendlyColors.positive
+    val expenseColor = MaterialTheme.colorScheme.error
+    val netWorthColor = MaterialTheme.colorScheme.primary
     val gridColor = MaterialTheme.colorScheme.outlineVariant
 
     // State for selected point

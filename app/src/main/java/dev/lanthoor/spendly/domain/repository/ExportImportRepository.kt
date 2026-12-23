@@ -41,6 +41,9 @@ interface ExportImportRepository {
     suspend fun validateImportData(jsonContent: String): ImportValidation
 }
 
+/** Why a backup could not be saved or restored, as far as that can be explained. */
+enum class BackupProblem { TOO_LARGE, NOT_ENOUGH_MEMORY, NO_SPACE, NOT_A_BACKUP, CANNOT_OPEN, OTHER }
+
 /**
  * Progress states for export operation
  */
@@ -56,7 +59,7 @@ sealed class ExportProgress {
     data class Serializing(val progress: Int = 85) : ExportProgress()
     data class Writing(val progress: Int = 95) : ExportProgress()
     data class Success(val recordCount: Int, val fileSizeBytes: Long) : ExportProgress()
-    data class Error(val message: String) : ExportProgress()
+    data class Error(val message: String, val problem: BackupProblem = BackupProblem.OTHER) : ExportProgress()
     object Cancelled : ExportProgress()
 }
 
@@ -88,7 +91,7 @@ sealed class ImportProgress {
     data class ImportingRecurring(val progress: Int = 92) : ImportProgress()
     data class Finalizing(val progress: Int = 98) : ImportProgress()
     data class Success(val recordCounts: Map<String, Int>) : ImportProgress()
-    data class Error(val message: String) : ImportProgress()
+    data class Error(val message: String, val problem: BackupProblem = BackupProblem.OTHER) : ImportProgress()
     object Cancelled : ImportProgress()
 }
 
@@ -97,7 +100,7 @@ sealed class ImportProgress {
  */
 sealed class ExportResult {
     data class Success(val recordCount: Int, val fileSizeBytes: Long) : ExportResult()
-    data class Failure(val message: String) : ExportResult()
+    data class Failure(val message: String, val problem: BackupProblem = BackupProblem.OTHER) : ExportResult()
 }
 
 /**
@@ -105,7 +108,7 @@ sealed class ExportResult {
  */
 sealed class ImportResult {
     data class Success(val recordCounts: Map<String, Int>) : ImportResult()
-    data class Failure(val message: String) : ImportResult()
+    data class Failure(val message: String, val problem: BackupProblem = BackupProblem.OTHER) : ImportResult()
 }
 
 /**

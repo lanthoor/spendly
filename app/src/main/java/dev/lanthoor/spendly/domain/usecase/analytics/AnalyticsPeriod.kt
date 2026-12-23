@@ -1,6 +1,7 @@
 package dev.lanthoor.spendly.domain.usecase.analytics
 
 enum class AnalyticsPeriod {
-    FINANCIAL_YEAR,
-    CALENDAR_YEAR
+    MONTH,
+    CALENDAR_YEAR,
+    FINANCIAL_YEAR
 }

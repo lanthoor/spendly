@@ -186,6 +186,16 @@ interface AccountDao {
         timestamp: Long
     )
 
+    /** Moves recurring transactions to another account. Deleting their account would delete them too. */
+    @Query(
+        """
+        UPDATE recurring_transactions
+        SET account_id = :newAccountId, modified_at = :timestamp
+        WHERE account_id = :oldAccountId
+    """
+    )
+    suspend fun reassignRecurringToAccount(oldAccountId: Long, newAccountId: Long, timestamp: Long)
+
     /**
      * Get all accounts as a snapshot (one-shot query for export).
      * Does not return Flow for reactive updates.

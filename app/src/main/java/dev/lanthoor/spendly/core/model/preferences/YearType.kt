@@ -11,11 +11,4 @@ enum class YearType {
             return fromString(value) ?: default
         }
     }
-
-    fun getYearStart(selectedYear: Int, selectedMonth: Int): Pair<Int, Int> {
-        return when (this) {
-            CALENDAR -> Pair(selectedYear, 1)
-            FINANCIAL -> if (selectedMonth >= 4) Pair(selectedYear, 4) else Pair(selectedYear - 1, 4)
-        }
-    }
 }

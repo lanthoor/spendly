@@ -110,4 +110,7 @@ interface ExpenseRepository {
     suspend fun getSmsLinkedExpensesSince(minSmsTimestamp: Long): List<Expense>
 
     suspend fun getExpensesByIds(ids: List<Long>): List<Expense>
+
+    /** Records whether someone has checked a transaction that was read from an SMS. */
+    suspend fun setSmsReviewed(id: Long, reviewed: Boolean)
 }

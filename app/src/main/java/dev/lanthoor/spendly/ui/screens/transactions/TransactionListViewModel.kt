@@ -1,16 +1,16 @@
 package dev.lanthoor.spendly.ui.screens.transactions
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.lanthoor.spendly.core.model.finance.AiEnrichmentStatus
 import dev.lanthoor.spendly.core.model.finance.RecentTransaction
 import dev.lanthoor.spendly.core.model.preferences.AiEnrichmentSettings
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
 import dev.lanthoor.spendly.core.model.preferences.AiPromptVersion
 import dev.lanthoor.spendly.domain.model.Account
 import dev.lanthoor.spendly.domain.model.Category
-import dev.lanthoor.spendly.domain.model.Expense
-import dev.lanthoor.spendly.domain.model.Income
 import dev.lanthoor.spendly.domain.model.TransactionAiEnrichment
 import dev.lanthoor.spendly.domain.repository.AccountRepository
 import dev.lanthoor.spendly.domain.repository.CategoryRepository
@@ -20,18 +20,28 @@ import dev.lanthoor.spendly.domain.repository.PreferencesRepository
 import dev.lanthoor.spendly.domain.repository.TransactionAiEnrichmentRepository
 import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsResult
 import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+private const val TAG = "TransactionListViewModel"
+private const val STOP_TIMEOUT_MILLIS = 5_000L
+private const val DEFAULT_AI_BATCH_SIZE = 20
+
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TransactionListViewModel @Inject constructor(
     private val expenseRepository: ExpenseRepository,
@@ -42,15 +52,13 @@ class TransactionListViewModel @Inject constructor(
     private val enrichmentRepository: TransactionAiEnrichmentRepository,
     private val enrichSmsTransactionsUseCase: EnrichSmsTransactionsUseCase
 ) : ViewModel() {
-    private val _startDate = MutableStateFlow<Long?>(null)
-    private val _endDate = MutableStateFlow<Long?>(null)
-    private val _selectedType = MutableStateFlow<TransactionType>(TransactionType.ALL)
-    private val _selectedCategories = MutableStateFlow<Set<Long>>(emptySet())
+    private val refreshCount = MutableStateFlow(0)
+    private val _filters = MutableStateFlow(TransactionFilters())
+    val filters: StateFlow<TransactionFilters> = _filters.asStateFlow()
 
-    val startDate: StateFlow<Long?> = _startDate.asStateFlow()
-    val endDate: StateFlow<Long?> = _endDate.asStateFlow()
-    val selectedType: StateFlow<TransactionType> = _selectedType.asStateFlow()
-    val selectedCategories: StateFlow<Set<Long>> = _selectedCategories.asStateFlow()
+    /** Transactions confirmed since the screen was opened, so the last one can be undone. */
+    private val confirmed = MutableStateFlow<List<RecentTransaction>>(emptyList())
+
     private val _isEnrichmentRunning = MutableStateFlow(false)
     val isEnrichmentRunning: StateFlow<Boolean> = _isEnrichmentRunning.asStateFlow()
 
@@ -60,7 +68,7 @@ class TransactionListViewModel @Inject constructor(
     val aiSettings: StateFlow<AiEnrichmentSettings> = preferencesRepository.getAiEnrichmentSettings()
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
             initialValue = AiEnrichmentSettings(
                 enabled = true,
                 availability = AiModelAvailability.UNKNOWN,
@@ -68,8 +76,16 @@ class TransactionListViewModel @Inject constructor(
                 lastAvailabilityCheckAt = null,
                 lastErrorCode = null,
                 promptVersion = AiPromptVersion.CURRENT,
-                batchSize = 20
+                batchSize = DEFAULT_AI_BATCH_SIZE
             )
+        )
+
+    val transactionListState: StateFlow<TransactionListUiState> = refreshCount
+        .flatMapLatest { buildState() }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = TransactionListUiState.Loading
         )
 
     init {
@@ -79,142 +95,119 @@ class TransactionListViewModel @Inject constructor(
     }
 
     private data class TransactionData(
-        val expenses: List<Expense>,
-        val incomes: List<Income>,
+        val transactions: List<RecentTransaction>,
         val categories: List<Category>,
         val accounts: List<Account>,
-        val enrichments: List<TransactionAiEnrichment>
+        val enrichments: Map<String, TransactionAiEnrichment>
     )
 
-    private data class FilterData(
-        val startDate: Long?,
-        val endDate: Long?,
-        val selectedType: TransactionType,
-        val selectedCategories: Set<Long>
-    )
-
-    val transactionListState: StateFlow<TransactionListUiState> = combine(
-        combine(
+    private fun buildState(): Flow<TransactionListUiState> {
+        val data = combine(
             expenseRepository.getAllExpenses(),
             incomeRepository.getAllIncome(),
             categoryRepository.getAllCategories(),
             accountRepository.getAllAccounts(),
             enrichmentRepository.observeAll()
         ) { expenses, incomes, categories, accounts, enrichments ->
-            TransactionData(expenses, incomes, categories, accounts, enrichments)
-        }.distinctUntilChanged(),
-        combine(
-            _startDate,
-            _endDate,
-            _selectedType,
-            _selectedCategories
-        ) { startDate, endDate, selectedType, selectedCategories ->
-            FilterData(startDate, endDate, selectedType, selectedCategories)
+            TransactionData(
+                transactions = (
+                    expenses.map { RecentTransaction.ExpenseTransaction(it) } +
+                        incomes.map { RecentTransaction.IncomeTransaction(it) }
+                    ).sortedByDescending { it.date },
+                categories = categories,
+                accounts = accounts,
+                enrichments = enrichments.associateBy { "${it.transactionType.name}:${it.transactionId}" }
+            )
         }.distinctUntilChanged()
-    ) { data, filters ->
-        val filteredExpenses = data.expenses.filter { expense ->
-            val matchesDate = when {
-                filters.startDate != null && filters.endDate != null -> expense.date in filters.startDate..filters.endDate
-                filters.startDate != null -> expense.date >= filters.startDate
-                filters.endDate != null -> expense.date <= filters.endDate
-                else -> true
-            }
-            val matchesCategory = filters.selectedCategories.isEmpty() ||
-                    (expense.categoryId != null && expense.categoryId in filters.selectedCategories)
-            matchesDate && matchesCategory
-        }
 
-        val filteredIncomes = data.incomes.filter { income ->
-            val matchesDate = when {
-                filters.startDate != null && filters.endDate != null -> income.date in filters.startDate..filters.endDate
-                filters.startDate != null -> income.date >= filters.startDate
-                filters.endDate != null -> income.date <= filters.endDate
-                else -> true
-            }
-            val matchesCategory = filters.selectedCategories.isEmpty() ||
-                    (income.categoryId != null && income.categoryId in filters.selectedCategories)
-            matchesDate && matchesCategory
-        }
-
-        val filteredTransactions = buildTransactionList(
-            expenses = if (filters.selectedType == TransactionType.INCOME) emptyList() else filteredExpenses,
-            incomes = if (filters.selectedType == TransactionType.EXPENSE) emptyList() else filteredIncomes
-        )
-
-        val allTransactions = buildTransactionList(
-            expenses = data.expenses,
-            incomes = data.incomes
-        )
-
-        TransactionListUiState.Success(
-            transactions = filteredTransactions,
-            allTransactions = allTransactions,
-            allCategories = data.categories,
-            allAccounts = data.accounts,
-            enrichmentByKey = data.enrichments.associateBy { "${it.transactionType.name}:${it.transactionId}" },
-            hasTransactions = data.expenses.isNotEmpty() || data.incomes.isNotEmpty()
-        )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = TransactionListUiState.Loading
-    )
-
-    private fun buildTransactionList(
-        expenses: List<Expense>,
-        incomes: List<Income>
-    ): List<RecentTransaction> {
-        val expenseTransactions = expenses.map { expense ->
-            RecentTransaction.ExpenseTransaction(expense)
-        }
-        val incomeTransactions = incomes.map { income ->
-            RecentTransaction.IncomeTransaction(income)
-        }
-        return (expenseTransactions + incomeTransactions)
-            .sortedByDescending {
-                when (it) {
-                    is RecentTransaction.ExpenseTransaction -> it.expense.date
-                    is RecentTransaction.IncomeTransaction -> it.income.date
-                }
-            }
-    }
-
-    fun setDateRange(startDate: Long?, endDate: Long?) {
-        _startDate.value = startDate
-        _endDate.value = endDate
-    }
-
-    fun setTransactionType(type: TransactionType) {
-        _selectedType.value = type
-    }
-
-    fun toggleCategory(categoryId: Long) {
-        _selectedCategories.value = if (categoryId in _selectedCategories.value) {
-            _selectedCategories.value - categoryId
-        } else {
-            _selectedCategories.value + categoryId
+        return combine(data, _filters, confirmed) { current, filters, done ->
+            val titles = titlesByKey(current)
+            val shown = TransactionFiltering.filter(
+                transactions = current.transactions,
+                filters = filters,
+                titleOf = { titles[it.key] ?: it.note }
+            )
+            TransactionListUiState.Success(
+                days = TransactionFiltering.groupByDay(shown),
+                transactions = shown,
+                allTransactions = current.transactions,
+                allCategories = current.categories,
+                allAccounts = current.accounts,
+                titles = titles,
+                review = reviewState(current.transactions, done)
+            ) as TransactionListUiState
+        }.catch { error ->
+            Log.e(TAG, "Couldn't load the transactions", error)
+            emit(TransactionListUiState.Error)
         }
     }
 
-    fun clearCategoryFilters() {
-        _selectedCategories.value = emptySet()
+    private fun titlesByKey(data: TransactionData): Map<String, String> = data.enrichments
+        .filterValues { it.status == AiEnrichmentStatus.ENRICHED }
+        .mapNotNull { (key, details) -> details.displayDescription?.let { key to it } }
+        .toMap()
+
+    private fun reviewState(
+        transactions: List<RecentTransaction>,
+        done: List<RecentTransaction>
+    ): SmsReviewState {
+        val waiting = transactions.filter { it.needsReview }
+        return when {
+            waiting.isNotEmpty() -> SmsReviewState.Waiting(
+                transaction = waiting.first(),
+                position = done.size + 1,
+                total = done.size + waiting.size
+            )
+
+            done.isNotEmpty() -> SmsReviewState.Finished
+            else -> SmsReviewState.None
+        }
     }
+
+    fun setQuery(query: String) = _filters.update { it.copy(query = query) }
+
+    fun setTransactionType(type: TransactionType) = _filters.update { it.copy(type = type) }
+
+    fun setCategories(categories: Set<Long>) = _filters.update { it.copy(categories = categories) }
+
+    /** Applies the filter sheet. The search text stays as it is. */
+    fun applyFilters(filters: TransactionFilters) =
+        _filters.update { filters.copy(query = it.query) }
 
     fun clearAllFilters() {
-        _startDate.value = null
-        _endDate.value = null
-        _selectedType.value = TransactionType.ALL
-        _selectedCategories.value = emptySet()
+        _filters.value = TransactionFilters()
     }
 
-    fun hasActiveFilters(): Boolean {
-        return _startDate.value != null ||
-                _endDate.value != null ||
-                _selectedType.value != TransactionType.ALL ||
-                _selectedCategories.value.isNotEmpty()
-    }
-
+    /** Loads everything again after a failure. */
     fun refresh() {
+        refreshCount.value++
+    }
+
+    /** Someone looked at an SMS transaction and it was right. */
+    fun confirmReview(transaction: RecentTransaction) {
+        viewModelScope.launch {
+            setReviewed(transaction, reviewed = true)
+            confirmed.update { it + transaction }
+        }
+    }
+
+    /** Puts the transaction that was confirmed last back in the queue. */
+    fun undoLastReview() {
+        val last = confirmed.value.lastOrNull() ?: return
+        viewModelScope.launch {
+            setReviewed(last, reviewed = false)
+            confirmed.update { it - last }
+        }
+    }
+
+    private suspend fun setReviewed(transaction: RecentTransaction, reviewed: Boolean) {
+        when (transaction) {
+            is RecentTransaction.ExpenseTransaction ->
+                expenseRepository.setSmsReviewed(transaction.expense.id, reviewed)
+
+            is RecentTransaction.IncomeTransaction ->
+                incomeRepository.setSmsReviewed(transaction.income.id, reviewed)
+        }
     }
 
     fun enrichTransactions(transactions: List<RecentTransaction>) {
@@ -222,50 +215,54 @@ class TransactionListViewModel @Inject constructor(
 
         val settings = aiSettings.value
         if (settings.availability != AiModelAvailability.AVAILABLE) return
-        if (isQuotaOrRateLimited(settings.lastErrorCode)) return
+        if (settings.isRateLimited()) return
 
         viewModelScope.launch {
             _isEnrichmentRunning.value = true
             try {
-                val expenseIds = transactions.mapNotNull { transaction ->
-                    when (transaction) {
-                        is RecentTransaction.ExpenseTransaction -> transaction.expense.id
-                        is RecentTransaction.IncomeTransaction -> null
-                    }
-                }
-                val incomeIds = transactions.mapNotNull { transaction ->
-                    when (transaction) {
-                        is RecentTransaction.ExpenseTransaction -> null
-                        is RecentTransaction.IncomeTransaction -> transaction.income.id
-                    }
-                }
-
-                val result = enrichSmsTransactionsUseCase.runForTransactionIds(expenseIds, incomeIds)
+                val (incomes, expenses) = transactions.partition { it.isIncome }
+                val result = enrichSmsTransactionsUseCase.runForTransactionIds(
+                    expenses.map { it.id },
+                    incomes.map { it.id }
+                )
                 _enrichmentResultEvents.emit(result)
             } finally {
                 _isEnrichmentRunning.value = false
             }
         }
     }
+}
 
-    private fun isQuotaOrRateLimited(errorCode: String?): Boolean {
-        val code = errorCode ?: return false
-        return code == "QUOTA_EXCEEDED" || code == "RATE_LIMIT_EXCEEDED"
-    }
+/** True while the phone's AI refuses more work for now. */
+fun AiEnrichmentSettings.isRateLimited(): Boolean =
+    lastErrorCode == "QUOTA_EXCEEDED" || lastErrorCode == "RATE_LIMIT_EXCEEDED"
+
+/** What the "New from SMS" card shows. */
+sealed interface SmsReviewState {
+    data object None : SmsReviewState
+    data class Waiting(
+        val transaction: RecentTransaction,
+        val position: Int,
+        val total: Int
+    ) : SmsReviewState
+
+    data object Finished : SmsReviewState
 }
 
 sealed interface TransactionListUiState {
     data object Loading : TransactionListUiState
     data class Success(
+        val days: List<TransactionDay>,
         val transactions: List<RecentTransaction>,
         val allTransactions: List<RecentTransaction>,
         val allCategories: List<Category>,
         val allAccounts: List<Account>,
-        val enrichmentByKey: Map<String, TransactionAiEnrichment>,
-        val hasTransactions: Boolean
+        /** Names improved by AI, by transaction key. */
+        val titles: Map<String, String>,
+        val review: SmsReviewState
     ) : TransactionListUiState
 
-    data class Error(val message: String) : TransactionListUiState
+    data object Error : TransactionListUiState
 }
 
 enum class TransactionType {

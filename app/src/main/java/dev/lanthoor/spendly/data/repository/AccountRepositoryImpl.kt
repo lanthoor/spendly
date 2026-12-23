@@ -38,10 +38,11 @@ class AccountRepositoryImpl @Inject constructor(
             throw IllegalArgumentException("Cannot delete the default account")
         }
 
-        // Reassign all transactions to the replacement account
+        // Move all transactions, recurring ones included, to the replacement account
         val timestamp = System.currentTimeMillis()
         accountDao.reassignExpensesToAccount(accountId, replacementAccountId, timestamp)
         accountDao.reassignIncomesToAccount(accountId, replacementAccountId, timestamp)
+        accountDao.reassignRecurringToAccount(accountId, replacementAccountId, timestamp)
 
         // Delete the account
         val account = accountDao.getAccountById(accountId).firstOrNull()
