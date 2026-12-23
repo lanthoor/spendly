@@ -38,8 +38,11 @@ internal fun isIntegrityServiceUnreachable(errorCode: Int): Boolean = when (erro
     else -> false
 }
 
-internal fun toIntegrityFailure(exception: Exception): Exception =
-    if (exception is IntegrityServiceException && isIntegrityServiceUnreachable(exception.errorCode)) {
+internal fun toIntegrityFailure(
+    exception: Exception,
+    errorCode: Int? = (exception as? IntegrityServiceException)?.errorCode
+): Exception =
+    if (errorCode != null && isIntegrityServiceUnreachable(errorCode)) {
         IntegrityUnavailableException(exception)
     } else {
         exception

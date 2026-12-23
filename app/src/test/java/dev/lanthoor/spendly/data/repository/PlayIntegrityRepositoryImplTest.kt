@@ -1,6 +1,7 @@
 package dev.lanthoor.spendly.data.repository
 
 import com.google.android.play.core.integrity.model.IntegrityErrorCode
+import dev.lanthoor.spendly.domain.repository.IntegrityUnavailableException
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -17,6 +18,17 @@ class PlayIntegrityRepositoryImplTest {
         ).forEach { errorCode ->
             assertTrue("Error $errorCode should not block", isIntegrityServiceUnreachable(errorCode))
         }
+    }
+
+    @Test
+    fun `only unreachable errors are reported as unavailable`() {
+        val exception = IllegalStateException("Integrity API error")
+
+        val offline = toIntegrityFailure(exception, IntegrityErrorCode.NETWORK_ERROR)
+        assertTrue(offline is IntegrityUnavailableException)
+        assertSame(exception, offline.cause)
+
+        assertSame(exception, toIntegrityFailure(exception, IntegrityErrorCode.APP_NOT_INSTALLED))
     }
 
     @Test
