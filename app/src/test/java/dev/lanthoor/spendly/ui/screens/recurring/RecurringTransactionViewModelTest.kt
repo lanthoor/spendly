@@ -8,6 +8,7 @@ import dev.lanthoor.spendly.testing.await
 import dev.lanthoor.spendly.testing.recurring
 import dev.lanthoor.spendly.ui.components.FormEvent
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -63,5 +64,14 @@ class RecurringTransactionViewModelTest {
         repository.table.isBroken = false
         viewModel.retry()
         viewModel.state.await { it is RecurringListState.Success }
+    }
+
+    @Test
+    fun `it can be saved once there is an amount`() {
+        viewModel.openNew()
+        assertFalse(viewModel.form.value!!.canSave)
+        viewModel.update { it.copy(amount = "250") }
+        assertTrue(viewModel.form.value!!.canSave)
+        assertFalse(viewModel.form.value!!.copy(isBusy = true).canSave)
     }
 }

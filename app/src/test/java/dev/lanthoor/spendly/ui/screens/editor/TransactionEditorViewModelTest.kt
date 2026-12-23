@@ -4,6 +4,7 @@ import android.content.ContextWrapper
 import androidx.lifecycle.SavedStateHandle
 import dev.lanthoor.spendly.core.model.finance.TransactionType
 import dev.lanthoor.spendly.domain.model.Budget
+import dev.lanthoor.spendly.domain.model.Receipt
 import dev.lanthoor.spendly.domain.repository.ReceiptRepository
 import dev.lanthoor.spendly.testing.FakeAccounts
 import dev.lanthoor.spendly.testing.FakeBudgets
@@ -41,7 +42,7 @@ class TransactionEditorViewModelTest {
     private val today = LocalDate.now()
     private val budgets = FakeBudgets(Budget(1, 1, 100_000, today.monthValue, today.year))
     private val receipts = object : ReceiptRepository by unused() {
-        override fun getReceiptsByExpense(expenseId: Long) = flowOf(emptyList<dev.lanthoor.spendly.domain.model.Receipt>())
+        override fun getReceiptsByExpense(expenseId: Long) = flowOf(emptyList<Receipt>())
     }
 
     private fun editor(vararg route: Pair<String, Any>): TransactionEditorViewModel {
@@ -138,5 +139,28 @@ class TransactionEditorViewModelTest {
     fun `one that is gone is reported as not found`() {
         val editor = editor(TransactionEditorViewModel.ARG_EXPENSE_ID to 77L)
         assertEquals(EditorStatus.NOT_FOUND, editor.status.await { it != EditorStatus.LOADING })
+    }
+
+    @Test
+    fun `a failed delete says so and keeps the income`() {
+        val editor = editor(TransactionEditorViewModel.ARG_INCOME_ID to 5L)
+        editor.status.await { it == EditorStatus.READY }
+        incomes.table.isBroken = true
+        editor.delete()
+        assertEquals(EditorEvent.DELETE_FAILED, editor.events.await())
+        assertEquals(1, incomes.table.all.size)
+    }
+
+    @Test
+    fun `a receipt that cannot be removed says so`() {
+        val editor = editor(TransactionEditorViewModel.ARG_EXPENSE_ID to 1L)
+        editor.deleteReceipt(Receipt(1, 1, "receipts/one.jpg", "JPG", 10, false))
+        assertEquals(EditorEvent.RECEIPT_DELETE_FAILED, editor.events.await())
+    }
+
+    @Test
+    fun `the screen closes only when there is nothing left to do`() {
+        val done = setOf(EditorEvent.SAVED, EditorEvent.SAVED_WITHOUT_RECEIPT, EditorEvent.DELETED)
+        assertEquals(done, EditorEvent.entries.filter { it.isDone }.toSet())
     }
 }

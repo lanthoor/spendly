@@ -83,4 +83,22 @@ class BudgetViewModelTest {
         assertEquals(FormEvent.DELETED, viewModel.events.await())
         assertEquals(listOf(overall), budgets.table.all)
     }
+
+    @Test
+    fun `a failure to load can be tried again`() {
+        budgets.table.isBroken = true
+        viewModel.state.await { it is BudgetListState.Error }
+        budgets.table.isBroken = false
+        viewModel.retry()
+        success()
+    }
+
+    @Test
+    fun `a sheet that was closed saves and deletes nothing`() {
+        viewModel.update { it.copy(amount = "1") }
+        viewModel.save()
+        viewModel.delete()
+        assertNull(viewModel.form.value)
+        assertEquals(listOf(overall, food), budgets.table.all)
+    }
 }

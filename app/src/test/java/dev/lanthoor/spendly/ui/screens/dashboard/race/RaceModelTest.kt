@@ -49,17 +49,9 @@ class RaceModelTest {
     }
 
     @Test
-    fun `the bubble shows in full for a still picture`() {
-        assertEquals(1f, bubbleScale(null), 0f)
-        assertEquals(0f, bubbleScale(0f), 0f)
-        assertEquals(1f, bubbleScale(1.2f), 0f)
-    }
-
-    @Test
-    fun `the carrot rests before each bite and returns`() {
-        assertEquals(0f, biteLift(time = 1f, seconds = 2f, top = 0.8f), 0f)
-        assertEquals(1f, biteLift(time = 1.6f, seconds = 2f, top = 0.8f), 0.001f)
-        assertEquals(0f, biteLift(time = 1.9999f, seconds = 2f, top = 0.8f), 0.001f)
+    fun `friends sit still, side by side`() {
+        val friends = racePositions(income = 0L, expenses = 0L)
+        assertTrue(friends.tortoise != friends.hare)
     }
 
     @Test

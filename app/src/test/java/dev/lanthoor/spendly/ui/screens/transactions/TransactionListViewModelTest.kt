@@ -1,17 +1,25 @@
 package dev.lanthoor.spendly.ui.screens.transactions
 
+import dev.lanthoor.spendly.core.model.finance.AiEnrichmentStatus
+import dev.lanthoor.spendly.core.model.finance.CounterpartyIdentifierType
+import dev.lanthoor.spendly.core.model.finance.CounterpartyRole
+import dev.lanthoor.spendly.core.model.finance.CounterpartyType
+import dev.lanthoor.spendly.core.model.finance.PaymentRail
 import dev.lanthoor.spendly.core.model.finance.RecentTransaction
+import dev.lanthoor.spendly.core.model.finance.TransactionType as MoneyDirection
 import dev.lanthoor.spendly.core.model.preferences.AiEnrichmentSettings
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
 import dev.lanthoor.spendly.domain.model.TransactionAiEnrichment
-import dev.lanthoor.spendly.domain.repository.PreferencesRepository
-import dev.lanthoor.spendly.domain.repository.TransactionAiEnrichmentRepository
 import dev.lanthoor.spendly.domain.usecase.transactions.AiEnrichmentEngine
+import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsResult
 import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
 import dev.lanthoor.spendly.testing.FakeAccounts
+import dev.lanthoor.spendly.testing.FakeAi
+import dev.lanthoor.spendly.testing.FakeAiDetails
 import dev.lanthoor.spendly.testing.FakeCategories
 import dev.lanthoor.spendly.testing.FakeExpenses
 import dev.lanthoor.spendly.testing.FakeIncomes
+import dev.lanthoor.spendly.testing.FakePreferences
 import dev.lanthoor.spendly.testing.MainThreadRule
 import dev.lanthoor.spendly.testing.await
 import dev.lanthoor.spendly.testing.expense
@@ -19,7 +27,10 @@ import dev.lanthoor.spendly.testing.income
 import dev.lanthoor.spendly.testing.smsExpense
 import dev.lanthoor.spendly.testing.today
 import dev.lanthoor.spendly.testing.unused
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -32,18 +43,14 @@ class TransactionListViewModelTest {
 
     private val expenses = FakeExpenses(expense(1, 20), smsExpense(2, date = today + 2), smsExpense(3, date = today + 1))
     private val incomes = FakeIncomes(income(1, 500))
-    private val preferences = object : PreferencesRepository by unused() {
-        override fun getAiEnrichmentSettings() =
-            flowOf(AiEnrichmentSettings(true, AiModelAvailability.UNKNOWN, null, null, null, 1, 20))
-    }
-    private val enrichments = object : TransactionAiEnrichmentRepository by unused() {
-        override fun observeAll() = flowOf(emptyList<TransactionAiEnrichment>())
-    }
+    private val preferences = FakePreferences()
+    private val enrichments = FakeAiDetails()
+    private val ai = FakeAi()
     private val viewModel by lazy {
         TransactionListViewModel(
             expenses, incomes, FakeCategories(), FakeAccounts(), preferences, enrichments,
             EnrichSmsTransactionsUseCase(
-                unused(), expenses, incomes, preferences, enrichments, unused(), AiEnrichmentEngine()
+                unused(), expenses, incomes, preferences, enrichments, ai, AiEnrichmentEngine()
             )
         )
     }
@@ -105,4 +112,45 @@ class TransactionListViewModelTest {
         assertTrue(settings.isRateLimited())
         assertFalse(settings.copy(lastErrorCode = null).isRateLimited())
     }
+
+    @Test
+    fun `asking for AI details tells how many were left out`() {
+        ai.availability = AiModelAvailability.AVAILABLE
+        val shown = success().transactions
+        // The list also follows these settings, so wait until it knows that the phone has AI
+        viewModel.aiSettings.await { it.availability == AiModelAvailability.AVAILABLE }
+        ai.availability = AiModelAvailability.UNAVAILABLE
+        val results = mutableListOf<EnrichSmsTransactionsResult>()
+        val listener = CoroutineScope(Dispatchers.Unconfined)
+        listener.launch { viewModel.enrichmentResultEvents.collect { results += it } }
+        viewModel.enrichTransactions(shown)
+        viewModel.isEnrichmentRunning.await { !it }
+        listener.cancel()
+        assertEquals(listOf(EnrichSmsTransactionsResult(0, 0, 0, skipped = 4)), results)
+    }
+
+    @Test
+    fun `a transaction with AI details can be found by its new name`() {
+        enrichments.rows.value = listOf(details(1, AiEnrichmentStatus.ENRICHED), details(2, AiEnrichmentStatus.FAILED))
+        assertEquals(listOf("Corner shop"), success().titles.values.toList())
+        viewModel.setQuery("corner")
+        assertEquals(listOf(1L), success { it.transactions.size == 1 }.transactions.map { it.id })
+    }
+
+    @Test
+    fun `income from an SMS is checked the same way`() {
+        val salary = income(8, 100).copy(smsBody = "Rs.100 credited", smsTimestamp = today, smsReviewed = false)
+        incomes.table.add(salary)
+        viewModel.confirmReview(RecentTransaction.IncomeTransaction(salary))
+        assertTrue(incomes.table.all.first { it.id == 8L }.smsReviewed)
+    }
+
+    private fun details(expenseId: Long, status: AiEnrichmentStatus) = TransactionAiEnrichment(
+        transactionType = MoneyDirection.EXPENSE, transactionId = expenseId, status = status,
+        displayDescription = "Corner shop", counterpartyName = null, counterpartyRole = CounterpartyRole.entries.first(),
+        counterpartyType = CounterpartyType.entries.first(),
+        identifierType = CounterpartyIdentifierType.entries.first(), identifierValue = null,
+        paymentRail = PaymentRail.entries.first(), confidence = null, reason = null, modelName = null,
+        promptVersion = 1, enrichedAt = null, createdAt = 1, modifiedAt = 1
+    )
 }

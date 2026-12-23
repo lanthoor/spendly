@@ -49,6 +49,8 @@ configure<ApplicationExtension> {
     sourceSets {
         // MigrationTest opens older databases from these exported schemas
         getByName("androidTest").assets.directories.add("$projectDir/schemas")
+        // Fakes that both the unit tests and the emulator tests use
+        listOf("test", "androidTest").forEach { getByName(it).kotlin.directories.add("src/sharedTest/java") }
     }
 
     testOptions {

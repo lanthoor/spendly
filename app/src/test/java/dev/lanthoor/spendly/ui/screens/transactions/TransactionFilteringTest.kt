@@ -113,4 +113,13 @@ class TransactionFilteringTest {
         assertTrue(TransactionFilters(categories = setOf(1)).hasSheetFilters)
         assertFalse(TransactionFilters().isActive)
     }
+
+    @Test
+    fun `the category, account and origin come from either kind`() {
+        assertEquals(listOf<Long?>(1, 2, 101), all.map { it.categoryId })
+        assertEquals(listOf<Long?>(1, 1, 1), all.map { it.accountId })
+        val fromSms = spent(5, "2026-12-23T10:00", 100, "Tea", sms = "Rs.1 spent", reviewed = false)
+        assertEquals(listOf(true, false, false), listOf(fromSms, swiggy, refund).map { it.isFromSms })
+        assertEquals(listOf(true, false, false), listOf(fromSms, swiggy, refund).map { it.needsReview })
+    }
 }

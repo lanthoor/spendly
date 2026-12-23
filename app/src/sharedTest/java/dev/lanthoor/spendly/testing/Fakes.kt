@@ -1,44 +1,41 @@
 package dev.lanthoor.spendly.testing
 
 import dev.lanthoor.spendly.core.model.finance.IncomeSource
+import dev.lanthoor.spendly.core.model.preferences.AiEnrichmentSettings
+import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
+import dev.lanthoor.spendly.core.model.preferences.AppColorScheme
+import dev.lanthoor.spendly.core.model.preferences.AppTheme
+import dev.lanthoor.spendly.core.model.preferences.LockTimeout
 import dev.lanthoor.spendly.core.ui.format.startMillis
 import dev.lanthoor.spendly.domain.model.Account
 import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.domain.model.Expense
 import dev.lanthoor.spendly.domain.model.Income
+import dev.lanthoor.spendly.domain.model.Receipt
 import dev.lanthoor.spendly.domain.model.RecurringTransaction
+import dev.lanthoor.spendly.domain.model.TransactionAiEnrichment
+import dev.lanthoor.spendly.domain.model.ai.AiModelAvailabilityResult
 import dev.lanthoor.spendly.domain.repository.AccountRepository
 import dev.lanthoor.spendly.domain.repository.BudgetRepository
 import dev.lanthoor.spendly.domain.repository.CategoryRepository
 import dev.lanthoor.spendly.domain.repository.ExpenseRepository
 import dev.lanthoor.spendly.domain.repository.IncomeRepository
+import dev.lanthoor.spendly.domain.repository.PreferencesRepository
+import dev.lanthoor.spendly.domain.repository.ReceiptRepository
 import dev.lanthoor.spendly.domain.repository.RecurringTransactionRepository
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import dev.lanthoor.spendly.domain.repository.TransactionAiEnrichmentRepository
+import dev.lanthoor.spendly.domain.repository.TransactionAiModelGateway
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
-import org.junit.rules.ExternalResource
 import java.io.IOException
 import java.lang.reflect.Proxy
 import java.time.LocalDate
-
-/**
- * Runs view models without an Android main thread. Create them inside a test or `by lazy`: a field is
- * set before this rule starts, and its view model would work on a background thread instead.
- */
-@OptIn(ExperimentalCoroutinesApi::class)
-class MainThreadRule : ExternalResource() {
-    override fun before() = Dispatchers.setMain(UnconfinedTestDispatcher())
-    override fun after() = Dispatchers.resetMain()
-}
 
 /** The first value that matches. Fails after a while if none comes. */
 fun <T> Flow<T>.await(matches: (T) -> Boolean = { true }): T =
@@ -92,6 +89,8 @@ class FakeExpenses(vararg rows: Expense) : ExpenseRepository by unused() {
     override suspend fun deleteExpense(expense: Expense) = table.remove(expense.id)
     override suspend fun setSmsReviewed(id: Long, reviewed: Boolean) =
         table.replace(table.all.first { it.id == id }.copy(smsReviewed = reviewed))
+    override suspend fun getExpensesByIds(ids: List<Long>) = table.all.filter { it.id in ids }
+    override suspend fun getSmsLinkedExpensesSince(minSmsTimestamp: Long) = table.all.filter { it.isFromSms }
 }
 
 class FakeIncomes(vararg rows: Income) : IncomeRepository by unused() {
@@ -103,6 +102,8 @@ class FakeIncomes(vararg rows: Income) : IncomeRepository by unused() {
     override suspend fun deleteIncome(income: Income) = table.remove(income.id)
     override suspend fun setSmsReviewed(id: Long, reviewed: Boolean) =
         table.replace(table.all.first { it.id == id }.copy(smsReviewed = reviewed))
+    override suspend fun getIncomeByIds(ids: List<Long>) = table.all.filter { it.id in ids }
+    override suspend fun getSmsLinkedIncomeSince(minSmsTimestamp: Long) = table.all.filter { it.isFromSms }
 }
 
 class FakeAccounts(vararg rows: Account = Account.PREDEFINED.toTypedArray()) : AccountRepository by unused() {
@@ -143,6 +144,54 @@ class FakeRecurring(vararg rows: RecurringTransaction) : RecurringTransactionRep
 class FakeCategories : CategoryRepository by unused() {
     val table = Table(Category.PREDEFINED) { it.id }
     override fun getAllCategories() = table.flow
+}
+
+/** Settings kept in memory. The phone has AI only when [ai] says so. */
+class FakePreferences : PreferencesRepository by unused() {
+    val appTheme = MutableStateFlow(AppTheme.SYSTEM)
+    val scheme = MutableStateFlow(AppColorScheme.INDIGO)
+    val readsSms = MutableStateFlow(false)
+    val isLockOn = MutableStateFlow(false)
+    val timeout = MutableStateFlow(LockTimeout.IMMEDIATELY)
+    val ai = MutableStateFlow(AiEnrichmentSettings(true, AiModelAvailability.UNKNOWN, null, null, null, 1, 20))
+    override fun getTheme() = appTheme
+    override suspend fun setTheme(theme: AppTheme) { appTheme.value = theme }
+    override fun getColorScheme() = scheme
+    override suspend fun setColorScheme(scheme: AppColorScheme) { this.scheme.value = scheme }
+    override fun getSmsAutoDetectionEnabled() = readsSms
+    override suspend fun setSmsAutoDetectionEnabled(enabled: Boolean) { readsSms.value = enabled }
+    override fun getAppLockEnabled() = isLockOn
+    override suspend fun setAppLockEnabled(enabled: Boolean) { isLockOn.value = enabled }
+    override fun getLockTimeout() = timeout
+    override suspend fun setLockTimeout(timeout: LockTimeout) { this.timeout.value = timeout }
+    override fun getAiEnrichmentSettings() = ai
+    override suspend fun setAiPromptVersion(promptVersion: Int) = ai.update { it.copy(promptVersion = promptVersion) }
+    override suspend fun setAiModelAvailability(
+        availability: AiModelAvailability,
+        checkedAt: Long,
+        baseModelName: String?,
+        lastErrorCode: String?
+    ) = ai.update { it.copy(availability = availability, lastErrorCode = lastErrorCode) }
+}
+
+class FakeAiDetails : TransactionAiEnrichmentRepository by unused() {
+    val rows = MutableStateFlow(emptyList<TransactionAiEnrichment>())
+    override fun observeAll() = rows
+}
+
+/** The phone's own AI. It answers whether it is there, but never improves anything. */
+class FakeAi(
+    var availability: AiModelAvailability = AiModelAvailability.UNAVAILABLE,
+    var errorCode: String? = null
+) : TransactionAiModelGateway by unused() {
+    override suspend fun checkAvailability() = AiModelAvailabilityResult(availability, null, errorCode)
+}
+
+class FakeReceipts(vararg rows: Receipt) : ReceiptRepository by unused() {
+    val table = Table(rows.toList()) { it.id }
+    override fun getReceiptsByExpense(expenseId: Long) = table.flow.map { list -> list.filter { it.expenseId == expenseId } }
+    override suspend fun insertReceipt(receipt: Receipt) = table.add(receipt.copy(id = NEW_ID))
+    override suspend fun deleteReceipt(receipt: Receipt) = table.remove(receipt.id)
 }
 
 /** The id the fake database gives a new expense. */
