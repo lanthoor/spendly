@@ -3,8 +3,10 @@ package dev.lanthoor.spendly.data.repository
 import android.content.Context
 import android.util.Base64
 import com.google.android.play.core.integrity.IntegrityManagerFactory
+import com.google.android.play.core.integrity.IntegrityServiceException
 import com.google.android.play.core.integrity.IntegrityTokenRequest
 import com.google.android.play.core.integrity.IntegrityTokenResponse
+import com.google.android.play.core.integrity.model.IntegrityErrorCode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.Lazy
 import dev.lanthoor.spendly.BuildConfig
@@ -12,6 +14,7 @@ import dev.lanthoor.spendly.data.remote.BackendIntegrityApi
 import dev.lanthoor.spendly.data.remote.dto.IntegrityRequest
 import dev.lanthoor.spendly.data.remote.dto.IntegrityResponseDto
 import dev.lanthoor.spendly.domain.model.IntegrityVerdict
+import dev.lanthoor.spendly.domain.repository.IntegrityUnavailableException
 import dev.lanthoor.spendly.domain.repository.PlayIntegrityRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -22,6 +25,28 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+
+/**
+ * True when the check failed only because Google could not be reached or was temporarily
+ * unavailable, which says nothing about the device or the app.
+ */
+internal fun isIntegrityServiceUnreachable(errorCode: Int): Boolean = when (errorCode) {
+    IntegrityErrorCode.NETWORK_ERROR,
+    IntegrityErrorCode.GOOGLE_SERVER_UNAVAILABLE,
+    IntegrityErrorCode.CLIENT_TRANSIENT_ERROR -> true
+
+    else -> false
+}
+
+internal fun toIntegrityFailure(
+    exception: Exception,
+    errorCode: Int? = (exception as? IntegrityServiceException)?.errorCode
+): Exception =
+    if (errorCode != null && isIntegrityServiceUnreachable(errorCode)) {
+        IntegrityUnavailableException(exception)
+    } else {
+        exception
+    }
 
 @Singleton
 class PlayIntegrityRepositoryImpl @Inject constructor(
@@ -46,7 +71,7 @@ class PlayIntegrityRepositoryImpl @Inject constructor(
         val tokenResponse: IntegrityTokenResponse = suspendCancellableCoroutine { cont ->
             manager.requestIntegrityToken(request)
                 .addOnSuccessListener { result -> cont.resume(result) }
-                .addOnFailureListener { exception -> cont.resumeWithException(exception) }
+                .addOnFailureListener { exception -> cont.resumeWithException(toIntegrityFailure(exception)) }
         }
         val token = tokenResponse.token()
 
