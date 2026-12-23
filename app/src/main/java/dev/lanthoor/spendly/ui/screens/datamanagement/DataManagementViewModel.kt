@@ -6,7 +6,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
 import dev.lanthoor.spendly.domain.repository.ExportImportRepository
 import dev.lanthoor.spendly.domain.repository.ExportProgress
+import dev.lanthoor.spendly.domain.repository.ExportResult
 import dev.lanthoor.spendly.domain.repository.ImportProgress
+import dev.lanthoor.spendly.domain.repository.ImportResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -14,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.io.InputStream
 import java.io.OutputStream
 import javax.inject.Inject
 
@@ -53,8 +56,11 @@ class DataManagementViewModel @Inject constructor(
         exportJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 _exportProgress.value = ExportProgress.Idle
-                repository.exportAllData(outputStream) { progress ->
+                val result = repository.exportAllData(outputStream) { progress ->
                     _exportProgress.value = progress
+                }
+                if (result is ExportResult.Failure) {
+                    _exportProgress.value = ExportProgress.Error(result.message)
                 }
             } catch (e: CancellationException) {
                 _exportProgress.value = ExportProgress.Cancelled
@@ -68,22 +74,22 @@ class DataManagementViewModel @Inject constructor(
     /**
      * Import all app data from JSON
      *
-     * @param jsonContent The JSON string containing export data
+     * @param openStream Opens the backup file to read; called on a background thread
      */
-    fun importData(jsonContent: String) {
-        if (jsonContent.isEmpty()) {
-            _importProgress.value = ImportProgress.Error("JSON content is empty")
-            return
-        }
-
+    fun importData(openStream: () -> InputStream?) {
         // Cancel any existing import job
         importJob?.cancel()
 
         importJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 _importProgress.value = ImportProgress.Idle
-                repository.importAllData(
-                    jsonContent = jsonContent,
+                val inputStream = openStream()
+                if (inputStream == null) {
+                    _importProgress.value = ImportProgress.Error("Could not open the backup file")
+                    return@launch
+                }
+                val result = repository.importAllData(
+                    inputStream = inputStream,
                     onProgress = { progress ->
                         _importProgress.value = progress
                     },
@@ -92,6 +98,9 @@ class DataManagementViewModel @Inject constructor(
                         enrichSmsTransactionsUseCase.runForAllSmsTransactions()
                     }
                 )
+                if (result is ImportResult.Failure) {
+                    _importProgress.value = ImportProgress.Error(result.message)
+                }
             } catch (e: CancellationException) {
                 _importProgress.value = ImportProgress.Cancelled
                 throw e // Re-throw to allow coroutine cancellation to propagate

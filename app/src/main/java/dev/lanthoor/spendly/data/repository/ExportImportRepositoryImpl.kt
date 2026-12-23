@@ -38,13 +38,16 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.InputStream
 import java.io.OutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val TAG = "ExportImportRepository"
-private const val MAX_EXPORT_SIZE_BYTES = 500L * 1024 * 1024 // 500MB
-private const val MAX_JSON_SIZE_BYTES = 100L * 1024 * 1024 // 100MB
+
+// Shared by export and import, so every backup the app writes can be restored
+private const val MAX_BACKUP_SIZE_MB = 500
+private const val MAX_BACKUP_SIZE_BYTES = MAX_BACKUP_SIZE_MB * 1024L * 1024L
 
 /**
  * Implementation of export/import repository
@@ -168,9 +171,9 @@ class ExportImportRepositoryImpl @Inject constructor(
 
             // Check size limit
             val jsonBytes = jsonString.toByteArray()
-            if (jsonBytes.size > MAX_EXPORT_SIZE_BYTES) {
+            if (jsonBytes.size > MAX_BACKUP_SIZE_BYTES) {
                 return@withContext ExportResult.Failure(
-                    "Export too large: ${jsonBytes.size / 1024 / 1024}MB (max 500MB)"
+                    "Export too large: ${jsonBytes.size / 1024 / 1024}MB (max ${MAX_BACKUP_SIZE_MB}MB)"
                 )
             }
 
@@ -199,7 +202,7 @@ class ExportImportRepositoryImpl @Inject constructor(
     }
 
     override suspend fun importAllData(
-        jsonContent: String,
+        inputStream: InputStream,
         onProgress: (ImportProgress) -> Unit,
         onAfterImport: (suspend () -> Unit)?
     ): ImportResult = withContext(Dispatchers.IO) {
@@ -208,16 +211,8 @@ class ExportImportRepositoryImpl @Inject constructor(
             ensureActive()
             onProgress(ImportProgress.Parsing())
 
-            if (jsonContent.toByteArray().size > MAX_JSON_SIZE_BYTES) {
-                return@withContext ImportResult.Failure("JSON too large (max 100MB)")
-            }
-
-            val export = try {
-                json.decodeFromString<SpendlyExport>(jsonContent)
-            } catch (e: SerializationException) {
-                Log.e(TAG, "JSON parsing failed", e)
-                return@withContext ImportResult.Failure("Invalid JSON format")
-            }
+            // Nothing is cleared until the whole file has been read
+            val export = readBackup(json, inputStream, MAX_BACKUP_SIZE_BYTES)
 
             // Phase 2: Validate (15%)
             ensureActive()

@@ -44,15 +44,8 @@ fun DataManagementScreen(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         uri?.let {
-            try {
-                val jsonContent = context.contentResolver
-                    .openInputStream(uri)
-                    ?.readBytes()
-                    ?.toString(Charsets.UTF_8)
-                viewModel.importData(jsonContent ?: "")
-            } catch (_: Exception) {
-                viewModel.resetImportState()
-            }
+            val contentResolver = context.applicationContext.contentResolver
+            viewModel.importData { contentResolver.openInputStream(uri) }
         }
     }
 
