@@ -1,18 +1,21 @@
-## Summary
+<!-- CI already runs the build, unit tests, lint and architecture checks. No need to list them here. -->
 
-- Describe the core change in 1-3 bullets.
+## Why
 
-## Validation
+<!-- The problem or goal, and the issue number if there is one. -->
 
-- [ ] `./gradlew :app:compileDebugKotlin`
-- [ ] `./gradlew test`
-- [ ] `./gradlew lint`
-- [ ] `./gradlew checkArchitectureBoundaries`
-- [ ] `./gradlew connectedAndroidTest`
+## What changed
 
-## Architecture Checklist
+<!-- What behaves differently now. Add screenshots for UI changes. -->
 
-- [ ] Boundary impact reviewed (`domain -> ui`, cross-feature internal imports)
-- [ ] Ownership impact reviewed (`core/*`, `feature/*`, `utils`)
-- [ ] Test impact reviewed (unit/instrumented updates and coverage)
-- [ ] For migration phases: PR scope is limited to a single phase
+## Checked by hand
+
+<!-- What you tried on a device or emulator, and what is still untested. CI doesn't run instrumented tests. -->
+
+## Risk to user data
+
+<!-- Database migrations, backup format or deleting data: what happens to existing users? Otherwise "None". -->
+
+## Release note
+
+<!-- One sentence for the changelog, in the user's words. Otherwise "None". -->
