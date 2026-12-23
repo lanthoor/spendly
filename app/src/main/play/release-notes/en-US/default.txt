@@ -1,7 +1,5 @@
 What's new
 
-- add Play Integrity API integration (#75)
-- bump github/codeql-action from 4.35.4 to 4.35.5 (#72)
-- bump actions/create-github-app-token from 3.1.1 to 3.2.0 (#70)
-- bump gradle-wrapper from 9.5.0 to 9.5.1 (#71)
-- bump com.google.devtools.ksp from 2.3.7 to 2.3.8 (#73)
+- Spendly now opens when you're offline or Google can't be reached
+- Backups up to 500 MB can now be imported
+- Budget alerts now use your phone's time zone to decide the month
