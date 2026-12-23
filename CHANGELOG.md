@@ -4,6 +4,23 @@ All notable changes to Spendly will be documented in this file.
 
 ---
 
+## [0.10.0] - 2026-12-23
+
+### Changed
+- ci(Mergify): configuration update (#76)
+- chore: update merge queue configuration (#90)
+- ci: run CI, Sonar and CodeQL as independent checks (#91)
+- chore(deps): bump com.google.devtools.ksp from 2.3.8 to 2.3.16 (#79)
+- chore(deps): bump actions/setup-java from 5.1.0 to 6.3.0 (#89)
+- chore(deps): bump androidx.compose:compose-bom from 2026.05.01 to 2026.12.00 (#87)
+- chore(deps): bump okhttp from 5.3.2 to 5.5.1 (#85)
+- chore(deps): bump actions/checkout to 7.0.0 and codeql-action to 4.36.2 (#92)
+- fix(budgets): use the phone's time zone for budget alert months (#95)
+- fix(integrity): open the app when Google can't be reached (#93)
+- fix(backup): import backups up to the 500 MB export limit (#94)
+
+---
+
 ## [0.9.9] - 2026-05-24
 
 ### Changed
@@ -166,6 +183,7 @@ All notable changes to Spendly will be documented in this file.
 
 ---
 
+[0.10.0]: https://github.com/lanthoor/spendly/releases/tag/v0.10.0
 [0.9.9]: https://github.com/lanthoor/spendly/releases/tag/v0.9.9
 [0.9.8]: https://github.com/lanthoor/spendly/releases/tag/v0.9.8
 [0.9.7]: https://github.com/lanthoor/spendly/releases/tag/v0.9.7
