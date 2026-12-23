@@ -16,6 +16,7 @@ import dev.lanthoor.spendly.domain.repository.CategoryRepository
 import dev.lanthoor.spendly.domain.repository.ExpenseRepository
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
+import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -37,6 +38,23 @@ class BudgetNotificationService @Inject constructor(
         private const val NOTIFICATION_CHANNEL_ID = "budget_alerts"
         private const val NOTIFICATION_ID_BASE = 1000
         private const val DEBOUNCE_MILLIS = 1000L
+
+        /**
+         * First and last millisecond of a month (both inclusive) in the given time zone.
+         *
+         * Uses the device time zone by default so that alerts count the same expenses
+         * as the budget screen.
+         */
+        internal fun monthRangeMillis(
+            year: Int,
+            month: Int,
+            zone: ZoneId = ZoneId.systemDefault()
+        ): Pair<Long, Long> {
+            val firstDay = LocalDate.of(year, month, 1)
+            val start = firstDay.atStartOfDay(zone).toInstant().toEpochMilli()
+            val nextMonthStart = firstDay.plusMonths(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            return start to nextMonthStart - 1
+        }
     }
 
     private val lastNotificationTimestamps = mutableMapOf<Int, Long>()
@@ -99,12 +117,7 @@ class BudgetNotificationService @Inject constructor(
         month: Int,
         year: Int
     ): Long {
-        // Calculate start and end timestamps for the month
-        val startDate = LocalDate.of(year, month, 1)
-        val endDate = startDate.plusMonths(1).minusDays(1)
-
-        val startTimestamp = startDate.atStartOfDay().toEpochSecond(java.time.ZoneOffset.UTC) * 1000
-        val endTimestamp = endDate.atTime(23, 59, 59).toEpochSecond(java.time.ZoneOffset.UTC) * 1000
+        val (startTimestamp, endTimestamp) = monthRangeMillis(year, month)
 
         return if (budget.categoryId != null) {
             // Category-specific budget - filter by category
