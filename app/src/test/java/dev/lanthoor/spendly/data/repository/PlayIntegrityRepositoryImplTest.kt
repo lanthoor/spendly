@@ -2,6 +2,7 @@ package dev.lanthoor.spendly.data.repository
 
 import com.google.android.play.core.integrity.model.IntegrityErrorCode
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -16,6 +17,13 @@ class PlayIntegrityRepositoryImplTest {
         ).forEach { errorCode ->
             assertTrue("Error $errorCode should not block", isIntegrityServiceUnreachable(errorCode))
         }
+    }
+
+    @Test
+    fun `other exceptions are passed on unchanged`() {
+        val exception = IllegalStateException("Integrity check failed")
+
+        assertSame(exception, toIntegrityFailure(exception))
     }
 
     @Test

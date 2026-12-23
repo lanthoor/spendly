@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.lanthoor.spendly.domain.model.IntegrityVerdict
+import dev.lanthoor.spendly.domain.repository.IntegrityUnavailableException
 import dev.lanthoor.spendly.domain.repository.PlayIntegrityRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +32,9 @@ class IntegrityViewModel @Inject constructor(
                 withContext(Dispatchers.IO) {
                     repository.checkIntegrity()
                 }
+            } catch (_: IntegrityUnavailableException) {
+                // Spendly works offline, so a check that never reached Google must not block it
+                IntegrityVerdict.Unknown
             } catch (e: Exception) {
                 IntegrityVerdict.Red(e.message ?: "Integrity check failed")
             }
