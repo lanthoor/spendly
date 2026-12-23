@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.ui.screens.editor
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -32,6 +34,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -289,6 +292,26 @@ class TransactionEditorScreensTest : ScreenTest() {
         tap(text(R.string.button_add))
         tap(text(R.string.choose_from_files))
         sees(text(R.string.error_add_receipt))
+    }
+
+    @Test
+    fun aWebpReceipt_isShownAsAPicture() {
+        phone.pickedFile = Uri.fromFile(
+            folder.newFile("bill.webp").apply {
+                outputStream().use {
+                    Bitmap.createBitmap(40, 40, Bitmap.Config.ARGB_8888)
+                        .compress(Bitmap.CompressFormat.WEBP_LOSSY, 90, it)
+                }
+            }
+        )
+        openExpense(3)
+        tap(text(R.string.button_add))
+        tap(text(R.string.choose_from_files))
+        sees(text(R.string.cd_receipt_image))
+        doesNotSee(text(R.string.label_pdf))
+        val receipt = receipts.table.all.last()
+        assertEquals("WEBP", receipt.fileType)
+        assertNotNull(BitmapFactory.decodeFile(File(phone.filesDir, receipt.filePath).path))
     }
 
     @Test

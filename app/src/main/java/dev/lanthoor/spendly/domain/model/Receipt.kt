@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.domain.model
 
+import java.util.Locale
+
 /**
  * Domain model representing a receipt attachment for an expense.
  * Supports JPG, PNG, WebP, and PDF formats with a max size of 5MB.
@@ -8,15 +10,15 @@ data class Receipt(
     val id: Long = 0,
     val expenseId: Long,
     val filePath: String,
-    val fileType: String, // JPG, PNG, WebP, PDF
+    val fileType: String, // JPG, PNG, WEBP, PDF
     val fileSizeBytes: Long, // max 5MB
     val compressed: Boolean
 ) {
     /**
      * Checks if the receipt file is an image format.
-     * @return true if fileType is JPG, PNG, or WebP
+     * @return true if fileType is JPG, JPEG, PNG or WEBP, in capitals or not
      */
-    fun isImage(): Boolean = fileType in listOf("JPG", "PNG", "WebP")
+    fun isImage(): Boolean = fileType.uppercase(Locale.ROOT) in listOf("JPG", "JPEG", "PNG", "WEBP")
 
     /**
      * Checks if the receipt file is a PDF.
