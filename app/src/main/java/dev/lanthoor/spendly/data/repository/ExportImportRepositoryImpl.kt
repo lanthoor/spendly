@@ -14,7 +14,6 @@ import dev.lanthoor.spendly.data.exportimport.CategoryExport
 import dev.lanthoor.spendly.data.exportimport.ExpenseExport
 import dev.lanthoor.spendly.data.exportimport.ExportMetadata
 import dev.lanthoor.spendly.data.exportimport.IncomeExport
-import dev.lanthoor.spendly.data.exportimport.ReceiptExport
 import dev.lanthoor.spendly.data.exportimport.RecurringTransactionExport
 import dev.lanthoor.spendly.data.exportimport.SpendlyExport
 import dev.lanthoor.spendly.data.local.SpendlyDatabase
@@ -111,26 +110,10 @@ class ExportImportRepositoryImpl @Inject constructor(
             val aiEnrichments = transactionAiEnrichmentDao.getAllSnapshot()
 
             // Phase 2: Process receipts with Base64 encoding (10-70%)
-            val receiptExports = mutableListOf<ReceiptExport>()
-            receipts.forEachIndexed { index, receipt ->
+            val receiptExports = receipts.mapIndexed { index, receipt ->
                 ensureActive()
                 onProgress(ExportProgress.ProcessingReceipts(index + 1, receipts.size))
-
-                val base64Data = try {
-                    val file = FileUtils.getReceiptFile(context, receipt.filePath)
-                    if (file.exists()) {
-                        val bytes = file.readBytes()
-                        Base64.encodeToString(bytes, Base64.NO_WRAP)
-                    } else {
-                        Log.w(TAG, "Receipt file not found: ${receipt.filePath}")
-                        "" // Empty string for missing files
-                    }
-                } catch (e: Exception) {
-                    Log.e(TAG, "Error reading receipt file: ${receipt.filePath}", e)
-                    ""
-                }
-
-                receiptExports.add(receipt.toExport(base64Data))
+                receipt.toExport(readReceipt(receipt.filePath))
             }
 
             // Phase 3: Build export object (75%)
@@ -205,6 +188,20 @@ class ExportImportRepositoryImpl @Inject constructor(
             val problem = if (e.isOutOfSpace()) BackupProblem.NO_SPACE else BackupProblem.OTHER
             ExportResult.Failure(e.message ?: "Unknown error", problem)
         }
+    }
+
+    /** The file as Base64, or empty when it is missing or can't be read. */
+    private fun readReceipt(filePath: String): String = try {
+        val file = FileUtils.getReceiptFile(context, filePath)
+        if (file.exists()) {
+            Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
+        } else {
+            Log.w(TAG, "Receipt file not found: $filePath")
+            ""
+        }
+    } catch (e: Exception) {
+        Log.e(TAG, "Error reading receipt file: $filePath", e)
+        ""
     }
 
     override suspend fun importAllData(
