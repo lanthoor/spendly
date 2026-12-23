@@ -54,6 +54,15 @@ class DataManagementViewModelTest {
     }
 
     @Test
+    fun `import of a file that cannot be opened shows an error`() {
+        val viewModel = viewModel(RejectingRepository("unused"))
+
+        viewModel.importData { null }
+
+        assertEquals("Could not open the backup file", viewModel.awaitImportError())
+    }
+
+    @Test
     fun `rejected export shows its reason`() {
         val viewModel = viewModel(RejectingRepository("Export too large"))
 

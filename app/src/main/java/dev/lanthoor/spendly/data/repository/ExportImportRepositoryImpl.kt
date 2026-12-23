@@ -34,11 +34,9 @@ import dev.lanthoor.spendly.domain.repository.ImportValidation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.decodeFromStream
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -203,7 +201,6 @@ class ExportImportRepositoryImpl @Inject constructor(
         }
     }
 
-    @OptIn(ExperimentalSerializationApi::class)
     override suspend fun importAllData(
         inputStream: InputStream,
         onProgress: (ImportProgress) -> Unit,
@@ -214,21 +211,8 @@ class ExportImportRepositoryImpl @Inject constructor(
             ensureActive()
             onProgress(ImportProgress.Parsing())
 
-            val export = try {
-                SizeLimitedInputStream(inputStream, MAX_BACKUP_SIZE_BYTES).use { stream ->
-                    json.decodeFromStream<SpendlyExport>(stream)
-                }
-            } catch (e: SizeLimitExceededException) {
-                Log.e(TAG, "Backup file too large", e)
-                return@withContext ImportResult.Failure("Backup too large (max ${MAX_BACKUP_SIZE_MB}MB)")
-            } catch (e: OutOfMemoryError) {
-                // Nothing has been cleared yet, so existing data is untouched
-                Log.e(TAG, "Not enough memory to read backup", e)
-                return@withContext ImportResult.Failure("Not enough memory to import this backup")
-            } catch (e: SerializationException) {
-                Log.e(TAG, "JSON parsing failed", e)
-                return@withContext ImportResult.Failure("Invalid JSON format")
-            }
+            // Nothing is cleared until the whole file has been read
+            val export = readBackup(json, inputStream, MAX_BACKUP_SIZE_BYTES)
 
             // Phase 2: Validate (15%)
             ensureActive()
