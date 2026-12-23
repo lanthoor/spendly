@@ -1,0 +1,163 @@
+package dev.lanthoor.spendly.ui.screens.settings
+
+import android.app.KeyguardManager
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import dev.lanthoor.spendly.BuildConfig
+import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.core.model.preferences.AppColorScheme
+import dev.lanthoor.spendly.core.model.preferences.AppTheme
+import dev.lanthoor.spendly.core.model.preferences.LockTimeout
+import dev.lanthoor.spendly.domain.model.Budget
+import dev.lanthoor.spendly.domain.usecase.budgets.BuildBudgetListStateUseCase
+import dev.lanthoor.spendly.testing.FakeAccounts
+import dev.lanthoor.spendly.testing.FakeBudgets
+import dev.lanthoor.spendly.testing.FakeExpenses
+import dev.lanthoor.spendly.testing.FakePreferences
+import dev.lanthoor.spendly.testing.FakeRecurring
+import dev.lanthoor.spendly.testing.ScreenTest
+import dev.lanthoor.spendly.testing.expense
+import dev.lanthoor.spendly.testing.recurring
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assume.assumeFalse
+import org.junit.Test
+import java.time.LocalDate
+
+class SettingsScreensTest : ScreenTest() {
+    private val today = LocalDate.now()
+    private val preferences = FakePreferences()
+    private val visited = mutableListOf<String>()
+
+    private fun budget(id: Long, categoryId: Long?, rupees: Long) =
+        Budget(id, categoryId, rupees * 100, today.monthValue, today.year)
+
+    private fun open(budgets: FakeBudgets = FakeBudgets(), recurring: FakeRecurring = FakeRecurring()) {
+        val viewModel = SettingsViewModel(
+            preferences, FakeAccounts(), budgets, FakeExpenses(expense(1, 300)), recurring,
+            BuildBudgetListStateUseCase()
+        )
+        val links = SettingsLinks(
+            onAccounts = { visited += "accounts" },
+            onBudgets = { visited += "budgets" },
+            onRecurring = { visited += "recurring" },
+            onImportExport = { visited += "backup" },
+            onAbout = { visited += "about" }
+        )
+        show { SettingsScreen(links, viewModel) }
+    }
+
+    @Test
+    fun everyRowLeadsToItsScreen() {
+        open(FakeBudgets(budget(1, null, 1_000)), FakeRecurring(recurring(1)))
+        sees(plural(R.plurals.account_count, 1, 1), text(R.string.budget_left_this_month, "₹700"))
+        sees(text(R.string.active_count, 1))
+        tap(text(R.string.title_accounts))
+        tap(text(R.string.title_budgets))
+        tap(text(R.string.settings_recurring_transactions))
+        tap(text(R.string.screen_data_management_title))
+        tap(text(R.string.settings_about_spendly))
+        assertEquals(listOf("accounts", "budgets", "recurring", "backup", "about"), visited)
+    }
+
+    @Test
+    fun theBudgetRow_saysWhenItIsOverspent() {
+        open(FakeBudgets(budget(1, null, 100)))
+        sees(text(R.string.budget_over_this_month, "₹200"), text(R.string.none_yet))
+    }
+
+    @Test
+    fun theBudgetRow_countsCategoryBudgets() {
+        open(FakeBudgets(budget(1, 1, 100), budget(2, 2, 100)))
+        sees(plural(R.plurals.category_budget_count, 2, 2))
+    }
+
+    @Test
+    fun themeAndColours_areStoredWhenPicked() {
+        open()
+        tap(text(R.string.theme_dark))
+        button(text(R.string.theme_dark)).assertIsSelected()
+        tap(text(R.string.scheme_teal))
+        assertEquals(AppTheme.DARK to AppColorScheme.TEAL, preferences.appTheme.value to preferences.scheme.value)
+    }
+
+    @Test
+    fun readingSms_startsOnceItIsAllowed_andCanBeTurnedOff() {
+        phone.isAllowed = true
+        open()
+        val row = text(R.string.settings_enable_sms_auto_detection)
+        button(row).assertIsOff()
+        tap(row)
+        button(row).assertIsOn()
+        tap(row)
+        button(row).assertIsOff()
+        assertEquals("Asked only when turning it on", 1, phone.asked.size)
+    }
+
+    @Test
+    fun withoutSmsAccess_itLeadsToThePhonesSettings() {
+        open()
+        tap(text(R.string.settings_enable_sms_auto_detection))
+        sees(text(R.string.title_sms_permission_required))
+        tap(text(R.string.button_not_now))
+        assertFalse(preferences.readsSms.value)
+
+        tap(text(R.string.button_scan))
+        phone.hasAppsForLinks = false
+        tap(text(R.string.button_open_settings))
+        doesNotSee(text(R.string.title_sms_permission_required))
+        assertEquals(
+            listOf(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Settings.ACTION_SETTINGS),
+            phone.opened.map { it.action }
+        )
+    }
+
+    @Test
+    fun theLockTimeout_canBeChosenWhileTheLockIsOn() {
+        preferences.isLockOn.value = true
+        open()
+        tap(text(R.string.label_lock_timeout))
+        sees(text(R.string.msg_app_lock_timeout_desc))
+        tap(text(R.string.lock_five_minutes))
+        doesNotSee(text(R.string.msg_app_lock_timeout_desc))
+        assertEquals(LockTimeout.FIVE_MINUTES, preferences.timeout.value)
+
+        tap(text(R.string.settings_app_lock))
+        doesNotSee(text(R.string.label_lock_timeout))
+    }
+
+    @Test
+    fun theLock_needsAScreenLockOnThePhone() {
+        assumeFalse(app.getSystemService(KeyguardManager::class.java).isDeviceSecure)
+        open()
+        tap(text(R.string.settings_app_lock))
+        sees(text(R.string.title_device_security_required))
+        tap(text(R.string.button_open_settings))
+        assertEquals(listOf(Settings.ACTION_SECURITY_SETTINGS), phone.opened.map { it.action })
+        assertFalse(preferences.isLockOn.value)
+    }
+
+    @Test
+    fun about_showsTheVersionAndOpensLinks() {
+        var closed = 0
+        show { AboutScreen { closed++ } }
+        sees(text(R.string.label_version, BuildConfig.VERSION_NAME), "lanthoor.dev/spendly")
+        tap(text(R.string.title_visit_website))
+        tap(text(R.string.title_contact_us))
+        assertEquals(
+            listOf(
+                Intent.ACTION_VIEW to text(R.string.subtitle_website),
+                Intent.ACTION_SENDTO to "mailto:" + text(R.string.subtitle_contact_email)
+            ),
+            phone.opened.map { it.action to it.dataString }
+        )
+        phone.hasAppsForLinks = false
+        tap(text(R.string.title_visit_website))
+        sees(text(R.string.error_no_app_for_link))
+        tap(text(R.string.cd_navigate_back))
+        assertEquals(1, closed)
+    }
+}
