@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.domain.repository
 
+import java.io.InputStream
 import java.io.OutputStream
 
 /**
@@ -21,12 +22,12 @@ interface ExportImportRepository {
     /**
      * Import all app data from JSON format
      *
-     * @param jsonContent The JSON string containing export data
+     * @param inputStream The stream to read JSON data from; closed by this call
      * @param onProgress Callback for progress updates
      * @return Result of the import operation
      */
     suspend fun importAllData(
-        jsonContent: String,
+        inputStream: InputStream,
         onProgress: (ImportProgress) -> Unit,
         onAfterImport: (suspend () -> Unit)? = null
     ): ImportResult
