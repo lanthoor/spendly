@@ -57,6 +57,8 @@ configure<ApplicationExtension> {
             execution = "ANDROIDX_TEST_ORCHESTRATOR"
         }
         animationsDisabled = true
+        // Lets unit tests reach code that writes to the Android log
+        unitTests.isReturnDefaultValues = true
     }
 
     signingConfigs {

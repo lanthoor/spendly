@@ -20,9 +20,6 @@ import kotlin.math.sin
 /** The lane is drawn in units: 300 wide, with the ground at y 118. */
 internal const val LANE_WIDTH = 300f
 internal const val GROUND_Y = 118f
-private const val GROUND_REPEAT = 150f
-/** The hills pass at a third of the speed of the ground, so they look far away. */
-private const val HILL_SLOWDOWN = 3f
 private const val HARE_FOOT_Y = 117.5f
 private const val TORTOISE_FOOT_Y = 113.3f
 private const val STILL_HARE_PHASE = 0.35f
@@ -124,11 +121,11 @@ internal fun DrawScope.drawRace(
 }
 
 private fun DrawScope.drawGround(distance: Float, colors: SceneColors) {
-    withTransform({ translate(-(distance / HILL_SLOWDOWN) % GROUND_REPEAT, 0f) }) {
+    withTransform({ translate(hillShift(distance), 0f) }) {
         drawPath(RacePaths.hills, colors.hills)
     }
     stroke(colors.ground, 2.5f, 0f, GROUND_Y, LANE_WIDTH, GROUND_Y)
-    withTransform({ translate(-distance % GROUND_REPEAT, 0f) }) {
+    withTransform({ translate(groundShift(distance), 0f) }) {
         for (start in listOf(0f, GROUND_REPEAT, 2 * GROUND_REPEAT)) {
             grass(start + 14, 8f, colors.grass)
             grass(start + 71, 6f, colors.grass)

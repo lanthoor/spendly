@@ -61,4 +61,17 @@ class RaceModelTest {
         assertEquals(1f, biteLift(time = 1.6f, seconds = 2f, top = 0.8f), 0.001f)
         assertEquals(0f, biteLift(time = 1.9999f, seconds = 2f, top = 0.8f), 0.001f)
     }
+
+    @Test
+    fun `the hills move with the ground, but slower, and start over without a jump`() {
+        assertEquals(0f, hillShift(0f), 0f)
+        assertEquals(-30f, groundShift(30f), 0.001f)
+        assertEquals(-10f, hillShift(30f), 0.001f)
+        // 450 units of running is one whole repeat of the hills
+        assertEquals(hillShift(30f), hillShift(480f), 0.001f)
+        generateSequence(0f) { it + 7.3f }.take(500).forEach { distance ->
+            assertTrue(hillShift(distance) in -GROUND_REPEAT..0f)
+            assertTrue(groundShift(distance) in -GROUND_REPEAT..0f)
+        }
+    }
 }

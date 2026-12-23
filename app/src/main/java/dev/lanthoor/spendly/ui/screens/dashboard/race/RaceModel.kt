@@ -51,3 +51,14 @@ internal fun racePace(mood: RaceMood): RacePace = when (mood) {
     RaceMood.EXPENSES_AHEAD -> RacePace(0.86f, 0.55f, 40f)
     RaceMood.COMFORTABLE, RaceMood.FRIENDS -> RacePace(1.15f, 0.74f, 29f)
 }
+
+/** The ground and the hills are drawn so that they look the same again after this many units. */
+internal const val GROUND_REPEAT = 150f
+
+/** The hills pass at a third of the speed of the ground, so they look far away. */
+private const val HILL_SLOWDOWN = 3f
+
+/** How far to move the ground after running [distance]. It starts over before the drawing runs out. */
+internal fun groundShift(distance: Float): Float = -distance % GROUND_REPEAT
+
+internal fun hillShift(distance: Float): Float = groundShift(distance / HILL_SLOWDOWN)

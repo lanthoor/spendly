@@ -1,0 +1,142 @@
+package dev.lanthoor.spendly.ui.screens.editor
+
+import android.content.ContextWrapper
+import androidx.lifecycle.SavedStateHandle
+import dev.lanthoor.spendly.core.model.finance.TransactionType
+import dev.lanthoor.spendly.domain.model.Budget
+import dev.lanthoor.spendly.domain.repository.ReceiptRepository
+import dev.lanthoor.spendly.testing.FakeAccounts
+import dev.lanthoor.spendly.testing.FakeBudgets
+import dev.lanthoor.spendly.testing.FakeCategories
+import dev.lanthoor.spendly.testing.FakeExpenses
+import dev.lanthoor.spendly.testing.FakeIncomes
+import dev.lanthoor.spendly.testing.MainThreadRule
+import dev.lanthoor.spendly.testing.NEW_ID
+import dev.lanthoor.spendly.testing.await
+import dev.lanthoor.spendly.testing.expense
+import dev.lanthoor.spendly.testing.income
+import dev.lanthoor.spendly.testing.smsExpense
+import dev.lanthoor.spendly.testing.unused
+import dev.lanthoor.spendly.utils.BudgetNotificationService
+import dev.lanthoor.spendly.utils.ReceiptStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.flowOf
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.time.LocalDate
+
+class TransactionEditorViewModelTest {
+    @get:Rule
+    val mainThread = MainThreadRule()
+
+    private val appScope = CoroutineScope(Job())
+    private val expenses = FakeExpenses(expense(1, 400), smsExpense(2))
+    private val incomes = FakeIncomes(income(5, 9_000))
+    private val today = LocalDate.now()
+    private val budgets = FakeBudgets(Budget(1, 1, 100_000, today.monthValue, today.year))
+    private val receipts = object : ReceiptRepository by unused() {
+        override fun getReceiptsByExpense(expenseId: Long) = flowOf(emptyList<dev.lanthoor.spendly.domain.model.Receipt>())
+    }
+
+    private fun editor(vararg route: Pair<String, Any>): TransactionEditorViewModel {
+        val context = ContextWrapper(null)
+        return TransactionEditorViewModel(
+            savedState = SavedStateHandle(route.toMap()),
+            expenseRepository = expenses,
+            incomeRepository = incomes,
+            receiptRepository = receipts,
+            receiptStore = ReceiptStore(context, receipts),
+            budgetNotificationService = BudgetNotificationService(context, budgets, expenses, FakeCategories()),
+            appScope = appScope,
+            categoryRepository = FakeCategories(),
+            accountRepository = FakeAccounts(),
+            budgetRepository = budgets
+        )
+    }
+
+    @After
+    fun stop() = appScope.coroutineContext[Job]!!.cancel()
+
+    @Test
+    fun `a new expense is saved with what was entered`() {
+        val editor = editor()
+        editor.update { it.copy(amount = "12.5", categoryId = 2, note = "Metro") }
+        editor.save()
+        assertEquals(EditorEvent.SAVED, editor.events.await())
+        val saved = expenses.table.all.last()
+        assertEquals(NEW_ID, saved.id)
+        assertEquals(1_250L, saved.amount)
+        assertEquals("Metro", saved.description)
+        assertFalse(editor.isSaving.await { !it })
+    }
+
+    @Test
+    fun `money received is saved as income, not as an expense`() {
+        val editor = editor()
+        editor.update { it.withType(TransactionType.INCOME).copy(amount = "300") }
+        editor.save()
+        assertEquals(EditorEvent.SAVED, editor.events.await())
+        assertEquals(30_000L, incomes.table.all.last().amount)
+        assertEquals(2, expenses.table.all.size)
+    }
+
+    @Test
+    fun `nothing is saved without an amount or when the disk is full`() {
+        val editor = editor()
+        editor.save()
+        assertEquals(EditorEvent.SAVE_FAILED, editor.events.await())
+        editor.update { it.copy(amount = "10") }
+        editor.choices.await { it.categories.isNotEmpty() }
+        expenses.table.isBroken = true
+        editor.isSaving.await { !it }
+        editor.save()
+        assertEquals(EditorEvent.SAVE_FAILED, editor.events.await())
+        assertEquals(2, expenses.table.all.size)
+    }
+
+    @Test
+    fun `changing an SMS expense also marks it as checked`() {
+        val editor = editor(TransactionEditorViewModel.ARG_EXPENSE_ID to 2L)
+        editor.status.await { it == EditorStatus.READY }
+        assertEquals("10", editor.form.value.amount)
+        editor.update { it.copy(amount = "11") }
+        editor.save()
+        assertEquals(EditorEvent.SAVED, editor.events.await())
+        val saved = expenses.table.all.first { it.id == 2L }
+        assertEquals(1_100L, saved.amount)
+        assertTrue(saved.smsReviewed)
+        assertEquals("Rs.10 spent", saved.smsBody)
+    }
+
+    @Test
+    fun `the budget left does not count the expense being changed`() {
+        val editor = editor(TransactionEditorViewModel.ARG_EXPENSE_ID to 1L)
+        editor.status.await { it == EditorStatus.READY }
+        // 1,000 less the other 10; its own 400 is left out
+        assertEquals(99_000L, editor.budgetLeft.await { it != null })
+        editor.update { it.withType(TransactionType.INCOME) }
+        assertNull(editor.budgetLeft.await { it == null })
+    }
+
+    @Test
+    fun `deleting removes the open income only`() {
+        val editor = editor(TransactionEditorViewModel.ARG_INCOME_ID to 5L)
+        editor.status.await { it == EditorStatus.READY }
+        editor.delete()
+        assertEquals(EditorEvent.DELETED, editor.events.await())
+        assertTrue(incomes.table.all.isEmpty())
+        assertEquals(2, expenses.table.all.size)
+    }
+
+    @Test
+    fun `one that is gone is reported as not found`() {
+        val editor = editor(TransactionEditorViewModel.ARG_EXPENSE_ID to 77L)
+        assertEquals(EditorStatus.NOT_FOUND, editor.status.await { it != EditorStatus.LOADING })
+    }
+}
