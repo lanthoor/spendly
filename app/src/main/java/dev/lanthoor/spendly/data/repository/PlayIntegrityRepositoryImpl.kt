@@ -2,9 +2,12 @@ package dev.lanthoor.spendly.data.repository
 
 import android.content.Context
 import android.util.Base64
+import android.util.Log
 import com.google.android.play.core.integrity.IntegrityManagerFactory
+import com.google.android.play.core.integrity.IntegrityServiceException
 import com.google.android.play.core.integrity.IntegrityTokenRequest
 import com.google.android.play.core.integrity.IntegrityTokenResponse
+import com.google.android.play.core.integrity.model.IntegrityErrorCode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.Lazy
 import dev.lanthoor.spendly.BuildConfig
@@ -22,6 +25,20 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+
+private const val TAG = "PlayIntegrityRepository"
+
+/**
+ * True when the check failed only because Google could not be reached or was temporarily
+ * unavailable, which says nothing about the device or the app.
+ */
+internal fun isIntegrityServiceUnreachable(errorCode: Int): Boolean = when (errorCode) {
+    IntegrityErrorCode.NETWORK_ERROR,
+    IntegrityErrorCode.GOOGLE_SERVER_UNAVAILABLE,
+    IntegrityErrorCode.CLIENT_TRANSIENT_ERROR -> true
+
+    else -> false
+}
 
 @Singleton
 class PlayIntegrityRepositoryImpl @Inject constructor(
@@ -43,10 +60,19 @@ class PlayIntegrityRepositoryImpl @Inject constructor(
             .setNonce(nonce)
             .build()
 
-        val tokenResponse: IntegrityTokenResponse = suspendCancellableCoroutine { cont ->
-            manager.requestIntegrityToken(request)
-                .addOnSuccessListener { result -> cont.resume(result) }
-                .addOnFailureListener { exception -> cont.resumeWithException(exception) }
+        val tokenResponse: IntegrityTokenResponse = try {
+            suspendCancellableCoroutine { cont ->
+                manager.requestIntegrityToken(request)
+                    .addOnSuccessListener { result -> cont.resume(result) }
+                    .addOnFailureListener { exception -> cont.resumeWithException(exception) }
+            }
+        } catch (e: IntegrityServiceException) {
+            // Spendly works offline, so a check that never reached Google must not block it.
+            if (isIntegrityServiceUnreachable(e.errorCode)) {
+                Log.w(TAG, "Integrity check skipped, service unreachable (${e.errorCode})")
+                return@withContext IntegrityVerdict.Unknown
+            }
+            throw e
         }
         val token = tokenResponse.token()
 
