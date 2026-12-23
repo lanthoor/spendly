@@ -4,13 +4,16 @@ import android.content.ContextWrapper
 import androidx.lifecycle.SavedStateHandle
 import dev.lanthoor.spendly.core.model.finance.TransactionType
 import dev.lanthoor.spendly.domain.model.Budget
+import dev.lanthoor.spendly.domain.model.Expense
 import dev.lanthoor.spendly.domain.model.Receipt
+import dev.lanthoor.spendly.domain.repository.ExpenseRepository
 import dev.lanthoor.spendly.domain.repository.ReceiptRepository
 import dev.lanthoor.spendly.testing.FakeAccounts
 import dev.lanthoor.spendly.testing.FakeBudgets
 import dev.lanthoor.spendly.testing.FakeCategories
 import dev.lanthoor.spendly.testing.FakeExpenses
 import dev.lanthoor.spendly.testing.FakeIncomes
+import dev.lanthoor.spendly.testing.FakeReceipts
 import dev.lanthoor.spendly.testing.MainThreadRule
 import dev.lanthoor.spendly.testing.NEW_ID
 import dev.lanthoor.spendly.testing.await
@@ -20,6 +23,7 @@ import dev.lanthoor.spendly.testing.smsExpense
 import dev.lanthoor.spendly.testing.unused
 import dev.lanthoor.spendly.utils.BudgetNotificationService
 import dev.lanthoor.spendly.utils.ReceiptStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.flowOf
@@ -45,11 +49,15 @@ class TransactionEditorViewModelTest {
         override fun getReceiptsByExpense(expenseId: Long) = flowOf(emptyList<Receipt>())
     }
 
-    private fun editor(vararg route: Pair<String, Any>): TransactionEditorViewModel {
+    private fun editor(
+        vararg route: Pair<String, Any>,
+        repository: ExpenseRepository = expenses,
+        receipts: ReceiptRepository = this.receipts
+    ): TransactionEditorViewModel {
         val context = ContextWrapper(null)
         return TransactionEditorViewModel(
             savedState = SavedStateHandle(route.toMap()),
-            expenseRepository = expenses,
+            expenseRepository = repository,
             incomeRepository = incomes,
             receiptRepository = receipts,
             receiptStore = ReceiptStore(context, receipts),
@@ -162,5 +170,68 @@ class TransactionEditorViewModelTest {
     fun `the screen closes only when there is nothing left to do`() {
         val done = setOf(EditorEvent.SAVED, EditorEvent.SAVED_WITHOUT_RECEIPT, EditorEvent.DELETED)
         assertEquals(done, EditorEvent.entries.filter { it.isDone }.toSet())
+    }
+
+    @Test
+    fun `a changed income replaces the old one`() {
+        val editor = editor(TransactionEditorViewModel.ARG_INCOME_ID to 5L)
+        editor.status.await { it == EditorStatus.READY }
+        editor.update { it.copy(amount = "8000") }
+        editor.save()
+        assertEquals(EditorEvent.SAVED, editor.events.await())
+        assertEquals(listOf(5L to 800_000L), incomes.table.all.map { it.id to it.amount })
+    }
+
+    @Test
+    fun `income without an amount is not saved`() {
+        val editor = editor()
+        editor.update { it.withType(TransactionType.INCOME) }
+        editor.save()
+        assertEquals(EditorEvent.SAVE_FAILED, editor.events.await())
+        assertEquals(1, incomes.table.all.size)
+    }
+
+    @Test
+    fun `deleting removes the open expense only`() {
+        val editor = editor(TransactionEditorViewModel.ARG_EXPENSE_ID to 1L)
+        editor.status.await { it == EditorStatus.READY }
+        editor.delete()
+        assertEquals(EditorEvent.DELETED, editor.events.await())
+        assertEquals(listOf(2L), expenses.table.all.map { it.id })
+    }
+
+    @Test
+    fun `income that is gone is reported as not found`() {
+        val editor = editor(TransactionEditorViewModel.ARG_INCOME_ID to 77L)
+        assertEquals(EditorStatus.NOT_FOUND, editor.status.await { it != EditorStatus.LOADING })
+    }
+
+    @Test
+    fun `saving twice adds one expense`() {
+        val isFree = CompletableDeferred<Unit>()
+        val slow = object : ExpenseRepository by expenses {
+            override suspend fun insertExpense(expense: Expense): Long {
+                isFree.await()
+                return expenses.insertExpense(expense)
+            }
+        }
+        val editor = editor(repository = slow)
+        editor.update { it.copy(amount = "10") }
+        editor.save()
+        editor.save()
+        isFree.complete(Unit)
+        assertEquals(EditorEvent.SAVED, editor.events.await())
+        editor.isSaving.await { !it }
+        assertEquals(3, expenses.table.all.size)
+    }
+
+    @Test
+    fun `a removed receipt leaves the expense's list`() {
+        val receipt = Receipt(1, 1, "receipts/one.jpg", "JPG", 10, false)
+        val saved = FakeReceipts(receipt)
+        val editor = editor(TransactionEditorViewModel.ARG_EXPENSE_ID to 1L, receipts = saved)
+        assertEquals(listOf(receipt), editor.receipts.await { it.isNotEmpty() })
+        editor.deleteReceipt(receipt)
+        editor.receipts.await { it.isEmpty() }
     }
 }

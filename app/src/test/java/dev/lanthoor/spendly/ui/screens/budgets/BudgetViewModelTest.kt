@@ -101,4 +101,41 @@ class BudgetViewModelTest {
         assertNull(viewModel.form.value)
         assertEquals(listOf(overall, food), budgets.table.all)
     }
+
+    @Test
+    fun `without an open sheet nothing is changed`() {
+        viewModel.update { it.copy(amount = "5") }
+        viewModel.save()
+        viewModel.delete()
+        assertNull(viewModel.form.value)
+        assertEquals(listOf(overall, food), budgets.table.all)
+    }
+
+    @Test
+    fun `a second tap on delete does nothing while the first is busy`() {
+        viewModel.open(food)
+        viewModel.update { it.copy(isBusy = true) }
+        viewModel.delete()
+        assertEquals(listOf(overall, food), budgets.table.all)
+    }
+
+    @Test
+    fun `a new budget is added for this month`() {
+        success()
+        viewModel.openNew()
+        viewModel.update { it.copy(amount = "900") }
+        viewModel.save()
+        assertEquals(FormEvent.ADDED, viewModel.events.await())
+        val added = budgets.table.all.last()
+        assertEquals(2L to 90_000L, added.categoryId to added.amount)
+        assertEquals(YearMonth.now(), YearMonth.of(added.year, added.month))
+    }
+
+    @Test
+    fun `no new budget opens before the list has loaded`() {
+        budgets.table.isBroken = true
+        viewModel.state.await { it is BudgetListState.Error }
+        viewModel.openNew()
+        assertNull(viewModel.form.value)
+    }
 }

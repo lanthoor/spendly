@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.ui.screens.datamanagement
 
+import dev.lanthoor.spendly.core.model.finance.TransactionType
 import dev.lanthoor.spendly.domain.repository.BackupProblem
 import dev.lanthoor.spendly.domain.repository.ExportImportRepository
 import dev.lanthoor.spendly.domain.repository.ExportProgress
@@ -7,9 +8,16 @@ import dev.lanthoor.spendly.domain.repository.ExportResult
 import dev.lanthoor.spendly.domain.repository.ImportProgress
 import dev.lanthoor.spendly.domain.repository.ImportResult
 import dev.lanthoor.spendly.domain.repository.ImportValidation
+import dev.lanthoor.spendly.domain.repository.TransactionAiEnrichmentRepository
 import dev.lanthoor.spendly.domain.usecase.transactions.AiEnrichmentEngine
 import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
+import dev.lanthoor.spendly.testing.FakeAi
+import dev.lanthoor.spendly.testing.FakeCategories
+import dev.lanthoor.spendly.testing.FakeExpenses
+import dev.lanthoor.spendly.testing.FakeIncomes
+import dev.lanthoor.spendly.testing.FakePreferences
 import dev.lanthoor.spendly.testing.await
+import dev.lanthoor.spendly.testing.smsExpense
 import dev.lanthoor.spendly.testing.unused
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -172,5 +180,49 @@ class DataManagementViewModelTest {
 
         override suspend fun validateImportData(jsonContent: String): ImportValidation =
             ImportValidation.Valid
+    }
+
+    /** Finishes both ways, and does what follows an import. */
+    private class WorkingRepository : ExportImportRepository by unused() {
+        override suspend fun exportAllData(
+            outputStream: OutputStream?,
+            onProgress: (ExportProgress) -> Unit
+        ): ExportResult {
+            onProgress(ExportProgress.Success(3, 10))
+            return ExportResult.Success(3, 10)
+        }
+
+        override suspend fun importAllData(
+            inputStream: InputStream,
+            onProgress: (ImportProgress) -> Unit,
+            onAfterImport: (suspend () -> Unit)?
+        ): ImportResult {
+            onAfterImport?.invoke()
+            onProgress(ImportProgress.Success(mapOf("expenses" to 2)))
+            return ImportResult.Success(mapOf("expenses" to 2))
+        }
+    }
+
+    @Test
+    fun `a finished export and import show what was done`() {
+        val expenses = FakeExpenses(smsExpense(1))
+        val details = object : TransactionAiEnrichmentRepository by unused() {
+            val pending = mutableListOf<Long>()
+            override suspend fun getByTransaction(transactionType: TransactionType, transactionId: Long) = null
+            override suspend fun upsertPending(transactionType: TransactionType, transactionId: Long, promptVersion: Int) {
+                pending += transactionId
+            }
+        }
+        val viewModel = DataManagementViewModel(
+            WorkingRepository(),
+            EnrichSmsTransactionsUseCase(
+                FakeCategories(), expenses, FakeIncomes(), FakePreferences(), details, FakeAi(), AiEnrichmentEngine()
+            )
+        )
+        viewModel.exportData { ByteArrayOutputStream() }
+        assertEquals(ExportProgress.Success(3, 10), viewModel.exportProgress.await { it is ExportProgress.Success })
+        viewModel.importData { "{}".byteInputStream() }
+        viewModel.importProgress.await { it is ImportProgress.Success }
+        assertEquals("SMS transactions wait for AI details", listOf(1L), details.pending.distinct())
     }
 }

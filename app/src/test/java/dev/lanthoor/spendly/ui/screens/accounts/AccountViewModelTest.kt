@@ -99,4 +99,21 @@ class AccountViewModelTest {
         assertEquals(FormEvent.DELETE_FAILED, viewModel.events.await())
         assertFalse(viewModel.form.value!!.isBusy)
     }
+
+    @Test
+    fun `without an open sheet nothing is changed`() {
+        viewModel.update { it.copy(color = 5) }
+        viewModel.save()
+        viewModel.delete(replacementId = 1)
+        assertNull(viewModel.form.value)
+        assertEquals(listOf(main, travel), accounts.table.all)
+    }
+
+    @Test
+    fun `an account without a name is not saved`() {
+        viewModel.open()
+        viewModel.save()
+        assertFalse(viewModel.form.value!!.isBusy)
+        assertEquals(listOf(main, travel), accounts.table.all)
+    }
 }

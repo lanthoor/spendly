@@ -122,4 +122,34 @@ class TransactionFilteringTest {
         assertEquals(listOf(true, false, false), listOf(fromSms, swiggy, refund).map { it.isFromSms })
         assertEquals(listOf(true, false, false), listOf(fromSms, swiggy, refund).map { it.needsReview })
     }
+
+    @Test
+    fun `the filter button is marked for anything set in the sheet, not for a search`() {
+        val day = LocalDate.of(2026, 12, 23)
+        listOf(
+            TransactionFilters(startDate = day),
+            TransactionFilters(endDate = day),
+            TransactionFilters(type = TransactionType.INCOME),
+            TransactionFilters(categories = setOf(1))
+        ).forEach { assertTrue("$it", it.hasSheetFilters && it.isActive) }
+        val search = TransactionFilters(query = "rent")
+        assertFalse(search.hasSheetFilters)
+        assertTrue(search.isActive)
+        assertFalse(TransactionFilters(query = " ").isActive)
+    }
+
+    @Test
+    fun `only an SMS transaction nobody checked needs a look`() {
+        assertTrue(spent(3, "2026-12-23T10:00", 100, "Cafe", sms = "Rs.1 spent", reviewed = false).needsReview)
+        assertFalse(spent(3, "2026-12-23T10:00", 100, "Cafe", sms = "Rs.1 spent").needsReview)
+        assertFalse(refund.needsReview)
+        val salary = refund.income.copy(smsBody = "Rs.799 credited", smsReviewed = false)
+        assertTrue(RecentTransaction.IncomeTransaction(salary).needsReview)
+        assertFalse(RecentTransaction.IncomeTransaction(salary.copy(smsReviewed = true)).needsReview)
+    }
+
+    @Test
+    fun `a lone rupee sign is searched as text, not as an amount`() {
+        assertTrue(find(TransactionFilters(query = "₹")).isEmpty())
+    }
 }

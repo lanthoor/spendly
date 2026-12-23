@@ -74,4 +74,21 @@ class RecurringTransactionViewModelTest {
         assertTrue(viewModel.form.value!!.canSave)
         assertFalse(viewModel.form.value!!.copy(isBusy = true).canSave)
     }
+
+    @Test
+    fun `without an open sheet nothing is changed`() {
+        viewModel.update { it.copy(amount = "5") }
+        viewModel.save()
+        viewModel.delete()
+        assertNull(viewModel.form.value)
+        assertEquals(listOf(rent), repository.table.all)
+    }
+
+    @Test
+    fun `a second tap on delete does nothing while the first is busy`() {
+        viewModel.open(rent)
+        viewModel.update { it.copy(isBusy = true) }
+        viewModel.delete()
+        assertEquals(listOf(rent), repository.table.all)
+    }
 }
