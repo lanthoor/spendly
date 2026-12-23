@@ -2,10 +2,13 @@ package dev.lanthoor.spendly.utils
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.lanthoor.spendly.domain.model.Receipt
 import dev.lanthoor.spendly.domain.repository.ReceiptRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
@@ -17,6 +20,7 @@ class ReceiptStore @Inject constructor(
 ) {
     suspend fun addReceipt(expenseId: Long, sourceUri: Uri): Result<Receipt> = withContext(Dispatchers.IO) {
         var tempFile: File? = null
+        var unsavedFile: File? = null
         try {
             if (expenseId == 0L) {
                 return@withContext Result.failure(Exception("Please save the expense before adding receipts"))
@@ -40,6 +44,7 @@ class ReceiptStore @Inject constructor(
             val fileName = FileUtils.generateReceiptFileName(expenseId, timestamp, extension)
             val receiptsDir = FileUtils.getReceiptsDirectory(context)
             val destFile = File(receiptsDir, fileName)
+            unsavedFile = destFile
 
             val compressionResult = ImageCompressor.compressImage(
                 context = context,
@@ -62,12 +67,17 @@ class ReceiptStore @Inject constructor(
                 compressed = compressionResult.wasCompressed
             )
 
-            val receiptId = receiptRepository.insertReceipt(receipt)
+            // Cancelling halfway could record a receipt whose file is then removed below
+            val receiptId = withContext(NonCancellable) { receiptRepository.insertReceipt(receipt) }
+            unsavedFile = null
             return@withContext Result.success(receipt.copy(id = receiptId))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             return@withContext Result.failure(e)
         } finally {
-            tempFile?.delete()
+            tempFile?.remove()
+            unsavedFile?.remove()
         }
     }
 
@@ -75,8 +85,18 @@ class ReceiptStore @Inject constructor(
         return try {
             receiptRepository.deleteReceipt(receipt)
             Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    private fun File.remove() {
+        if (exists() && !delete()) Log.w(TAG, "Couldn't remove $name")
+    }
+
+    private companion object {
+        const val TAG = "ReceiptStore"
     }
 }
