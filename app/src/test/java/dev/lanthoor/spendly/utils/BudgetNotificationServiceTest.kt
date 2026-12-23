@@ -7,6 +7,7 @@ import org.junit.Test
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.TimeZone
 
 class BudgetNotificationServiceTest {
 
@@ -35,6 +36,21 @@ class BudgetNotificationServiceTest {
 
         assertEquals(decemberEnd + 1, januaryStart)
         assertEquals(Instant.parse("2026-12-31T18:30:00Z").toEpochMilli(), januaryStart)
+    }
+
+    @Test
+    fun `month range uses the device time zone by default`() {
+        val deviceZone = TimeZone.getDefault()
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone(kolkata))
+
+            assertEquals(
+                BudgetNotificationService.monthRangeMillis(2026, 6, kolkata),
+                BudgetNotificationService.monthRangeMillis(2026, 6)
+            )
+        } finally {
+            TimeZone.setDefault(deviceZone)
+        }
     }
 
     private fun millisAt(year: Int, month: Int, day: Int, hour: Int, minute: Int): Long =
