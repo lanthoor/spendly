@@ -219,22 +219,19 @@ private fun Callouts(
         val child = constraints.copy(minWidth = 0, minHeight = 0, maxWidth = (width - gap) / 2)
         val (tortoise, hare) = measurables.map { it.measure(child) }
         val unit = width / LANE_WIDTH
-        val isTortoiseFirst = tortoiseTarget < hareTarget
-        val first = if (isTortoiseFirst) tortoise else hare
-        val second = if (isTortoiseFirst) hare else tortoise
-        val firstTarget = minOf(tortoiseTarget, hareTarget) * unit
-        val secondTarget = maxOf(tortoiseTarget, hareTarget) * unit
-
-        val firstX = (firstTarget - first.width / 2f)
-            .coerceIn(0f, (width - second.width - gap - first.width).toFloat().coerceAtLeast(0f))
-        val secondX = (secondTarget - second.width / 2f)
-            .coerceIn(firstX + first.width + gap, (width - second.width).toFloat())
-        tortoisePointer = tortoiseTarget * unit - if (isTortoiseFirst) firstX else secondX
-        harePointer = hareTarget * unit - if (isTortoiseFirst) secondX else firstX
-
-        layout(width, maxOf(first.height, second.height)) {
-            first.placeRelative(firstX.roundToInt(), 0)
-            second.placeRelative(secondX.roundToInt(), 0)
+        val places = placeCallouts(
+            width = width,
+            gap = gap,
+            tortoiseTarget = tortoiseTarget * unit,
+            hareTarget = hareTarget * unit,
+            tortoiseWidth = tortoise.width,
+            hareWidth = hare.width
+        )
+        tortoisePointer = tortoiseTarget * unit - places.tortoise
+        harePointer = hareTarget * unit - places.hare
+        layout(width, maxOf(tortoise.height, hare.height)) {
+            tortoise.placeRelative(places.tortoise.roundToInt(), 0)
+            hare.placeRelative(places.hare.roundToInt(), 0)
         }
     }
 }

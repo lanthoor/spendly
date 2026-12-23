@@ -55,7 +55,12 @@ data class EditorChoices(
 enum class EditorStatus { LOADING, READY, NOT_FOUND }
 
 /** What happened, told once. A receipt can fail on its own; the expense is saved either way. */
-enum class EditorEvent { SAVED, SAVED_WITHOUT_RECEIPT, SAVE_FAILED, DELETED, DELETE_FAILED, RECEIPT_FAILED, RECEIPT_DELETE_FAILED }
+enum class EditorEvent {
+    SAVED, SAVED_WITHOUT_RECEIPT, SAVE_FAILED, DELETED, DELETE_FAILED, RECEIPT_FAILED, RECEIPT_DELETE_FAILED;
+
+    /** True when there is nothing left to do on the screen. */
+    val isDone: Boolean get() = this == SAVED || this == SAVED_WITHOUT_RECEIPT || this == DELETED
+}
 
 /** Adds an expense or income, or edits the one named in the route. */
 @HiltViewModel

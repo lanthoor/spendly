@@ -19,6 +19,7 @@ import dev.lanthoor.spendly.core.model.finance.BudgetWithProgress
 import dev.lanthoor.spendly.core.model.finance.RecentTransaction
 import dev.lanthoor.spendly.core.ui.format.formatMonthName
 import dev.lanthoor.spendly.core.ui.format.formatRupees
+import dev.lanthoor.spendly.core.ui.format.wholeRupees
 import dev.lanthoor.spendly.core.ui.format.formatShortMonth
 import dev.lanthoor.spendly.core.ui.format.toLocalDate
 import dev.lanthoor.spendly.domain.model.Account
@@ -33,7 +34,6 @@ import dev.lanthoor.spendly.ui.components.SecondaryButton
 import dev.lanthoor.spendly.ui.components.SpendlyCard
 import dev.lanthoor.spendly.ui.components.TransactionRow
 import dev.lanthoor.spendly.ui.components.leftOrOver
-import dev.lanthoor.spendly.ui.components.wholeRupees
 import dev.lanthoor.spendly.ui.components.shortDay
 import java.time.YearMonth
 

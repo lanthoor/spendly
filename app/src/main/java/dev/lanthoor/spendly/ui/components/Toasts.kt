@@ -21,15 +21,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -40,38 +34,6 @@ import kotlinx.coroutines.delay
 
 private const val SHORT_TOAST_MILLIS = 4_000L
 private const val ACTION_TOAST_MILLIS = 8_000L
-
-data class ToastMessage(
-    val text: String,
-    val icon: ImageVector,
-    val actionLabel: String? = null,
-    val onAction: (() -> Unit)? = null
-)
-
-/** Holds the one message on show. Lives above the screens, so it survives going back. */
-@Stable
-class Toaster {
-    var current by mutableStateOf<ToastMessage?>(null)
-        private set
-
-    /** Open sheets that show toasts themselves, because a sheet covers the screen underneath. */
-    internal var sheetHosts by mutableIntStateOf(0)
-
-    fun success(text: String) = show(ToastMessage(text, SpendlyIcons.Check))
-
-    fun info(text: String, icon: ImageVector = SpendlyIcons.Info) = show(ToastMessage(text, icon))
-
-    fun failure(text: String, retryLabel: String? = null, onRetry: (() -> Unit)? = null) =
-        show(ToastMessage(text, SpendlyIcons.Warning, retryLabel, onRetry))
-
-    fun dismiss() {
-        current = null
-    }
-
-    private fun show(message: ToastMessage) {
-        current = message
-    }
-}
 
 val LocalToaster = staticCompositionLocalOf { Toaster() }
 

@@ -45,9 +45,6 @@ internal fun EditorEvents(viewModel: TransactionEditorViewModel, isNew: Boolean,
     }
 }
 
-private val EditorEvent.isDone: Boolean
-    get() = this == EditorEvent.SAVED || this == EditorEvent.SAVED_WITHOUT_RECEIPT || this == EditorEvent.DELETED
-
 private fun savedMessage(isExpense: Boolean, isNew: Boolean): Int = when {
     isNew && isExpense -> R.string.notification_expense_added
     isNew -> R.string.notification_income_added

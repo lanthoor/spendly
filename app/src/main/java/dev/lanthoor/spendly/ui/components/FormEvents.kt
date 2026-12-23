@@ -9,9 +9,6 @@ import androidx.compose.ui.platform.LocalResources
 import dev.lanthoor.spendly.R
 import kotlinx.coroutines.flow.Flow
 
-/** What happened to something edited in a sheet, told once. */
-enum class FormEvent { ADDED, SAVED, DELETED, SAVE_FAILED, DELETE_FAILED }
-
 data class FormMessages(
     @param:StringRes val added: Int,
     @param:StringRes val saved: Int,

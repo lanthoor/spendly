@@ -22,19 +22,17 @@ import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.domain.usecase.spending.CategoryChange
 import dev.lanthoor.spendly.ui.theme.spendlyColors
 
-private const val AMBER_FROM = 75f
-private const val ORANGE_FROM = 90f
 private const val FULL = 100f
 
 /** Green while there is plenty left, then amber, orange and, once it is overspent, red. */
 @Composable
 fun budgetColor(percentUsed: Float): Color {
     val colors = MaterialTheme.spendlyColors
-    return when {
-        percentUsed > FULL -> MaterialTheme.colorScheme.error
-        percentUsed >= ORANGE_FROM -> colors.over
-        percentUsed >= AMBER_FROM -> colors.warning
-        else -> colors.positive
+    return when (budgetLevel(percentUsed)) {
+        BudgetLevel.OVERSPENT -> MaterialTheme.colorScheme.error
+        BudgetLevel.NEARLY_USED -> colors.over
+        BudgetLevel.GETTING_LOW -> colors.warning
+        BudgetLevel.PLENTY -> colors.positive
     }
 }
 
@@ -155,9 +153,3 @@ fun CategoryChangeRow(
         }
     }
 }
-
-private const val PAISE_PER_RUPEE = 100L
-
-/** A daily amount is only a guide, so it reads better without paise. */
-fun wholeRupees(paise: Long): Long =
-    if (paise < PAISE_PER_RUPEE) paise else paise / PAISE_PER_RUPEE * PAISE_PER_RUPEE

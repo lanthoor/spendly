@@ -49,11 +49,8 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
-import java.time.temporal.TemporalAdjusters
 import java.time.temporal.WeekFields
 import java.util.Locale
-
-private const val DAYS_PER_WEEK = 7
 
 /** Pair of fields for the day and time of a transaction, each opening its own picker. */
 @Composable
@@ -183,8 +180,8 @@ fun DateRangeSheet(
     onClear: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    var from by remember { mutableStateOf(start) }
-    var to by remember { mutableStateOf(end) }
+    var range by remember { mutableStateOf(PickedRange(start, end)) }
+    val (from, to) = range
     val notSet = stringResource(R.string.label_not_set)
     SpendlySheet(
         title = stringResource(R.string.title_select_date_range),
@@ -194,7 +191,7 @@ fun DateRangeSheet(
             PrimaryButton(
                 text = stringResource(R.string.button_apply),
                 enabled = from != null,
-                onClick = { from?.let { first -> onApply(first, to ?: first) } },
+                onClick = { from?.let { onApply(it, to ?: it) } },
                 modifier = Modifier.weight(1f)
             )
         }
@@ -209,15 +206,7 @@ fun DateRangeSheet(
         MonthCalendar(
             start = from,
             end = to ?: from,
-            onDayClick = { day ->
-                val first = from
-                if (first == null || to != null || day < first) {
-                    from = day
-                    to = null
-                } else {
-                    to = day
-                }
-            }
+            onDayClick = { range = range.tap(it) }
         )
     }
 }
@@ -272,21 +261,17 @@ fun MonthCalendar(
             )
         }
         WeekdayLabels(firstWeekday, locale)
-        val gridStart = month.atDay(1).with(TemporalAdjusters.previousOrSame(firstWeekday))
-        generateSequence(gridStart) { it.plusWeeks(1) }
-            .takeWhile { it <= month.atEndOfMonth() }
-            .forEach { weekStart ->
-                Row {
-                    repeat(DAYS_PER_WEEK) { index ->
-                        val day = weekStart.plusDays(index.toLong())
-                        if (YearMonth.from(day) == month) {
-                            DayCell(day, start, end, { onDayClick(day) }, Modifier.weight(1f))
-                        } else {
-                            Spacer(Modifier.weight(1f))
-                        }
+        weeksOf(month, firstWeekday).forEach { week ->
+            Row {
+                week.forEach { day ->
+                    if (day != null) {
+                        DayCell(day, start, end, { onDayClick(day) }, Modifier.weight(1f))
+                    } else {
+                        Spacer(Modifier.weight(1f))
                     }
                 }
             }
+        }
     }
 }
 

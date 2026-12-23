@@ -4,8 +4,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import kotlin.math.PI
-import kotlin.math.cos
 
 private const val SEAT_Y = 117.5f
 private const val HARE_X = 76f
@@ -13,31 +11,14 @@ private const val HARE_SCALE = 1.32f
 private const val TORTOISE_X = 233f
 private const val TORTOISE_SCALE = 1.24f
 private const val HEART_MIDDLE_Y = 6.35f
-private const val HEART_SECONDS = 3.4f
 private const val CRUMB_SECONDS = 1.3f
 private const val CRUMB_FALL = 22f
-private const val HOLD_STILL_UNTIL = 0.6f
 
 private val CarrotOrange = Color(0xFFF08A3C)
 private val CarrotLine = Color(0xFFC9651F)
 private val LeafDark = Color(0xFF7FB35A)
 private val LeafLight = Color(0xFF9CCB6E)
 private val HeartPink = Color(0xFFFF7E8E)
-
-/** Goes 0, 1, 0 once per [seconds], slow at both ends. */
-private fun pulse(time: Float, seconds: Float): Float = 0.5f - 0.5f * cos(TAU * time / seconds)
-
-private fun ease(value: Float): Float = 0.5f - 0.5f * cos(PI.toFloat() * value.coerceIn(0f, 1f))
-
-/** Lifts the carrot for a bite: still at first, up at [top] of the cycle, down again at the end. */
-internal fun biteLift(time: Float, seconds: Float, top: Float): Float {
-    val p = wrap(time / seconds)
-    return when {
-        p < HOLD_STILL_UNTIL -> 0f
-        p < top -> ease((p - HOLD_STILL_UNTIL) / (top - HOLD_STILL_UNTIL))
-        else -> ease((1 - p) / (1 - top))
-    }
-}
 
 /**
  * The tortoise and the hare sitting together, eating carrots. Shown when nothing came in and nothing
@@ -133,14 +114,7 @@ private fun DrawScope.drawHeart(x: Float, y: Float, size: Float, seconds: Float?
         at(x, y, scaleX = size, scaleY = size) { drawPath(FriendsPaths.heart, HeartPink) }
         return
     }
-    val p = wrap(seconds / HEART_SECONDS)
-    val rise = 1 - (1 - p) * (1 - p)
-    val alpha = when {
-        p < 0.25f -> p / 0.25f
-        p < 0.65f -> 1f
-        else -> (1 - p) / 0.35f
-    }
-    val growth = 0.3f + 0.7f * rise
+    val (rise, growth, alpha) = heartMoment(seconds)
     at(x, y, scaleX = size, scaleY = size) {
         at(0f, HEART_MIDDLE_Y + 10f - 30f * rise, scaleX = growth, scaleY = growth) {
             at(0f, -HEART_MIDDLE_Y) { drawPath(FriendsPaths.heart, HeartPink, alpha = alpha) }
@@ -150,7 +124,7 @@ private fun DrawScope.drawHeart(x: Float, y: Float, size: Float, seconds: Float?
 
 private fun DrawScope.drawCrumb(x: Float, y: Float, time: Float) {
     val p = wrap(time / CRUMB_SECONDS)
-    val alpha = if (p < 0.15f) p / 0.15f else (1 - p) / 0.85f
+    val alpha = riseAndFall(p, peak = 0.15f)
     drawCircle(CarrotOrange, 1.3f, Offset(x, y + CRUMB_FALL * p * p), alpha)
 }
 

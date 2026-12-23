@@ -12,8 +12,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
-import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -172,7 +170,7 @@ private fun DrawScope.drawRush(positions: RacePositions, colors: SceneColors, ti
     }
     listOf(Triple(0f, 84f, 0f), Triple(6f, 94f, 0.2f), Triple(-2f, 103f, 0.38f)).forEach { (shift, y, delay) ->
         val p = wrap((time + delay) / 0.55f)
-        val alpha = if (p < 0.4f) p / 0.4f else (1 - p) / 0.6f
+        val alpha = riseAndFall(p, peak = 0.4f)
         val x = positions.hare - 30 - shift + 8 - 24 * p
         drawLine(colors.dust.copy(alpha = alpha), Offset(x, y), Offset(x - 14, y), 1.8f, StrokeCap.Round)
     }
@@ -182,7 +180,7 @@ private fun DrawScope.drawSweat(x: Float, y: Float, time: Float, count: Int) {
     repeat(count) { i ->
         val p = wrap((time + (i + 1) * 0.283f) / 0.85f)
         val fall = p * p
-        val alpha = if (p < 0.2f) p / 0.2f else (1 - p) / 0.8f
+        val alpha = riseAndFall(p, peak = 0.2f)
         val size = 0.4f + 0.6f * fall
         at(x - 4 * i - 15 * fall, y + 3 * (i % 2) + 9 * fall, scaleX = size, scaleY = size) {
             drawPath(RacePaths.drop, SweatBlue, alpha = alpha)
@@ -268,7 +266,7 @@ internal fun DrawScope.drawHareFace(earAngle: Float, farEarAngle: Float, face: F
 
 private fun DrawScope.drawTortoise(phase: Float, time: Float, mood: RaceMood) {
     val isDashing = mood == RaceMood.CLOSE
-    val sway = 0.5f - 0.5f * cos(TAU * phase)
+    val sway = pulse(phase, 1f)
     drawTortoiseLeg(-13f, tortoiseLeg(phase + 0.25f, isDashing), TortoiseShade)
     drawTortoiseLeg(17f, tortoiseLeg(phase + 0.75f, isDashing), TortoiseShade)
     at(-24f, -9f, -10f + 22f * sway) {
@@ -286,7 +284,7 @@ private fun DrawScope.drawTortoise(phase: Float, time: Float, mood: RaceMood) {
             time
         )
     }
-    val bob = 0.5f - 0.5f * cos(2 * TAU * phase)
+    val bob = pulse(2 * phase, 1f)
     at(0f, -12f - 1.3f * bob, -1.2f + 2.4f * bob) { drawShell() }
     drawTortoiseLeg(-17f, tortoiseLeg(phase + 0.75f, isDashing), TortoiseSkin)
     drawTortoiseLeg(13f, tortoiseLeg(phase + 0.25f, isDashing), TortoiseSkin)
@@ -354,9 +352,7 @@ private fun DrawScope.drawEye(x: Float, y: Float, face: Face, time: Float) {
         }
 
         Face.CALM -> {
-            val p = wrap(time / 3.6f)
-            val open = if (p > 0.94f) 0.1f + 0.9f * abs(p - 0.97f) / 0.03f else 1f
-            at(x, y, scaleY = open) {
+            at(x, y, scaleY = eyeOpen(time)) {
                 oval(0f, 0f, 2.5f, 2.8f, Outline)
                 oval(0.8f, -1f, 0.8f, 0.8f, Color.White)
             }
@@ -373,17 +369,4 @@ private fun DrawScope.drawGritMouth(x: Float, y: Float) {
     )
     stroke(Outline, 0.8f, x - 2.2f, y - 2, x - 2.2f, y + 3)
     stroke(Outline, 0.8f, x + 0.7f, y - 2, x + 0.7f, y + 3)
-}
-
-/** Size of the "Too slow!" bubble over its 2.4 second cycle: pops up, stays, then shrinks away. */
-internal fun bubbleScale(seconds: Float?): Float {
-    if (seconds == null) return 1f
-    val p = wrap(seconds / 2.4f)
-    return when {
-        p < 0.12f -> 0f
-        p < 0.22f -> 1.12f * sin((p - 0.12f) / 0.1f * PI.toFloat() / 2)
-        p < 0.28f -> 1.12f - 0.12f * (p - 0.22f) / 0.06f
-        p < 0.9f -> 1f
-        else -> (1 - p) / 0.1f
-    }
 }

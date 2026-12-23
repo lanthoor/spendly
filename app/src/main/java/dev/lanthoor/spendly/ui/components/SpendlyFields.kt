@@ -50,10 +50,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.core.ui.format.isAmountInput
 import dev.lanthoor.spendly.ui.theme.spendlyColors
 
 private val FieldShape = RoundedCornerShape(16.dp)
-private val AmountInput = Regex("^\\d{0,9}(\\.\\d{0,2})?$")
 private const val SHRINK_STEP = 0.92f
 private const val SMALLEST_SCALE = 0.3f
 
@@ -222,7 +222,7 @@ fun AmountField(
                 ).copy(color = scheme.onSurface, textAlign = TextAlign.Center)
                 BasicTextField(
                     value = value,
-                    onValueChange = { if (AmountInput.matches(it)) onValueChange(it) },
+                    onValueChange = { if (isAmountInput(it)) onValueChange(it) },
                     singleLine = true,
                     textStyle = style,
                     cursorBrush = SolidColor(scheme.primary),

@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.ui.format.formatMonthName
 import dev.lanthoor.spendly.core.ui.format.formatRupees
+import dev.lanthoor.spendly.core.ui.format.wholeRupees
 import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.core.model.finance.BudgetWithProgress
 import dev.lanthoor.spendly.domain.usecase.dashboard.BudgetPace
@@ -50,7 +51,6 @@ import dev.lanthoor.spendly.ui.components.SpendlyIcons
 import dev.lanthoor.spendly.ui.components.SpendlyTopAppBar
 import dev.lanthoor.spendly.ui.components.budgetColor
 import dev.lanthoor.spendly.ui.components.leftOrOver
-import dev.lanthoor.spendly.ui.components.wholeRupees
 import dev.lanthoor.spendly.ui.theme.spendlyColors
 import java.time.YearMonth
 

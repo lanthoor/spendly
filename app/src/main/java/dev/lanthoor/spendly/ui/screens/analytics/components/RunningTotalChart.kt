@@ -25,27 +25,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.ui.format.formatRupees
-import dev.lanthoor.spendly.core.ui.format.formatShortMonth
-import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsPeriod
 import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsStateResult
-import dev.lanthoor.spendly.domain.usecase.spending.DayRange
 import dev.lanthoor.spendly.ui.theme.spendlyColors
-import java.time.YearMonth
-import java.time.temporal.ChronoUnit
-
-/** A label under the chart, at a day counted from the start of the period. */
-internal data class DayMark(val dayIndex: Int, val text: String)
-
-/** Days 1, 10, 20 and the last of a month, or every third month of a year. */
-internal fun dayMarks(period: AnalyticsPeriod, days: DayRange): List<DayMark> =
-    if (period == AnalyticsPeriod.MONTH) {
-        listOf(1, 10, 20, days.end.dayOfMonth).map { DayMark(it - 1, it.toString()) }
-    } else {
-        listOf(0L, 3L, 6L, 9L).map { months ->
-            val start = days.start.plusMonths(months)
-            DayMark(ChronoUnit.DAYS.between(days.start, start).toInt(), formatShortMonth(YearMonth.from(start)))
-        }
-    }
 
 /** The running total of this period over that of the one before, with the budget as a dashed line. */
 @Composable
@@ -68,11 +49,8 @@ internal fun RunningTotalChart(result: AnalyticsStateResult, currentName: String
             .height(PlotHeight + labelHeight + 8.dp)
             .semantics { contentDescription = description }
     ) {
-        val lastDay = maxOf(
-            ChronoUnit.DAYS.between(result.days.start, result.days.end).toInt(),
-            result.previousRunningTotals.lastIndex
-        )
-        val highest = maxOf(result.spent, result.previousRunningTotals.last(), result.budget ?: 0L, 1L)
+        val lastDay = lastChartDay(result)
+        val highest = highestAmount(result)
         val top = 8.dp.toPx()
         val bottom = PlotHeight.toPx()
         fun point(day: Int, amount: Long) =

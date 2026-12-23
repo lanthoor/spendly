@@ -9,7 +9,6 @@ import androidx.core.app.NotificationCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.lanthoor.spendly.MainActivity
 import dev.lanthoor.spendly.R
-import dev.lanthoor.spendly.core.ui.format.formatRupees
 import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.domain.repository.BudgetRepository
@@ -161,20 +160,8 @@ class BudgetNotificationService @Inject constructor(
             context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         // Build notification title and text
-        val percent = budget.calculateProgress(spent).toInt()
-        val limit = formatRupees(budget.amount)
-        val left = budget.amount - spent
-        val title = if (budget.isOverallBudget()) {
-            context.getString(R.string.notification_overall_budget_title, percent)
-        } else {
-            val name = category?.name ?: context.getString(R.string.label_unknown_category)
-            context.getString(R.string.notification_budget_alert_title, name, percent)
-        }
-        val text = when {
-            left > 0 -> context.getString(R.string.notification_budget_left, formatRupees(left), limit)
-            left == 0L -> context.getString(R.string.notification_budget_reached, limit)
-            else -> context.getString(R.string.notification_budget_over, formatRupees(-left), limit)
-        }
+        val title = budgetNotificationTitle(budget, category?.name, spent) { id, args -> context.getString(id, *args) }
+        val text = budgetNotificationText(budget.amount, spent) { id, args -> context.getString(id, *args) }
 
         // Create intent to open Budget List screen
         val intent = Intent(context, MainActivity::class.java).apply {
