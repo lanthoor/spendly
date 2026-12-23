@@ -8,10 +8,9 @@ import dev.lanthoor.spendly.domain.repository.InitializationRepository
 import dev.lanthoor.spendly.domain.repository.InitializationState
 import dev.lanthoor.spendly.utils.RecurringTransactionProcessor
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -32,49 +31,37 @@ class InitializationViewModel @Inject constructor(
         private const val TAG = "InitializationViewModel"
     }
 
-    /**
-     * Initialization state exposed to the UI.
-     * Starts with Loading and transitions to Success or Error.
-     *
-     * Uses SharingStarted.Eagerly to begin initialization immediately
-     * when the ViewModel is created.
-     */
-    val initializationState: StateFlow<InitializationState> = flow {
-        // Start initialization
-        initializationRepository.initialize().collect { state ->
-            emit(state)
+    private val _initializationState = MutableStateFlow<InitializationState>(InitializationState.Loading)
 
-            // Once initialization succeeds, process recurring transactions in background
-            if (state is InitializationState.Success) {
-                viewModelScope.launch(Dispatchers.IO) {
-                    try {
-                        recurringTransactionProcessor.processRecurringTransactions()
-                    } catch (e: Exception) {
-                        // Log error but don't fail initialization
-                        // Recurring transactions are a background task that shouldn't block UI
-                        Log.e(
-                            TAG,
-                            "Failed to process recurring transactions during initialization",
-                            e
-                        )
-                    }
-                }
+    /** Loading while the app starts, then Success or Error. */
+    val initializationState: StateFlow<InitializationState> = _initializationState.asStateFlow()
+
+    init {
+        start()
+    }
+
+    /** Starts again after a failure. Does nothing while a start is still running or has worked. */
+    fun retry() {
+        if (_initializationState.value is InitializationState.Error) start()
+    }
+
+    private fun start() {
+        _initializationState.value = InitializationState.Loading
+        viewModelScope.launch {
+            initializationRepository.initialize().collect { state ->
+                _initializationState.value = state
+                if (state is InitializationState.Success) processRecurringTransactions()
             }
         }
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.Eagerly, // Start immediately
-        initialValue = InitializationState.Loading
-    )
+    }
 
-    /**
-     * Retry initialization if it failed.
-     * Triggers a new initialization flow.
-     */
-    fun retry() {
-        viewModelScope.launch {
-            initializationRepository.initialize().collect {
-                // StateFlow will be updated automatically through the main flow
+    /** Runs in the background: the app is usable without it, so a failure is only logged. */
+    private fun processRecurringTransactions() {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                recurringTransactionProcessor.processRecurringTransactions()
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to process recurring transactions during initialization", e)
             }
         }
     }
