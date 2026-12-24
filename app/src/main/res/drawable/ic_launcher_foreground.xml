@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Status bar icon: the piggy bank without the fine details, which blur at this size. -->
+<!-- Status bar icon for notifications, not the launcher icon (that one is in mipmap). The piggy bank without the fine details, which blur at this size. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
