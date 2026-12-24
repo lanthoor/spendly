@@ -39,6 +39,10 @@ class SmsReceiverTest {
             Thread.sleep(SETTLE_MS)
             assertEquals(before, queued())
 
+            receive(TRANSACTION, sender = "VM-SHOPPY-S")
+            Thread.sleep(SETTLE_MS)
+            assertEquals(before, queued())
+
             receive(TRANSACTION)
             Thread.sleep(SETTLE_MS)
             assertEquals(before + 1, queued())
@@ -52,24 +56,38 @@ class SmsReceiverTest {
         .get()
         .size
 
-    private fun receive(body: String) {
+    private fun receive(body: String, sender: String = "VM-HDFCBK-S") {
         val intent = Intent(Telephony.Sms.Intents.SMS_RECEIVED_ACTION)
-            .putExtra("pdus", arrayOf<Any>(deliverPdu(body)))
+            .putExtra("pdus", arrayOf<Any>(deliverPdu(sender, body)))
             .putExtra("format", "3gpp")
         SmsReceiver().onReceive(context, intent)
     }
 
-    /** A single-part SMS-DELIVER message from 5550100, with a UCS-2 body of up to 70 characters. */
-    private fun deliverPdu(body: String): ByteArray {
+    /** A single-part SMS-DELIVER message with a UCS-2 body of up to 70 characters. */
+    private fun deliverPdu(sender: String, body: String): ByteArray {
         val text = body.toByteArray(Charsets.UTF_16BE)
         return ByteArrayOutputStream().apply {
-            // No service centre, SMS-DELIVER, then the sender's 7 digits as an international number
-            write(byteArrayOf(0x00, 0x04, 0x07, 0x91.toByte(), 0x55, 0x05, 0x01, 0xF0.toByte()))
+            // No service centre, SMS-DELIVER, then the sender as a name: its length in half bytes
+            val name = packSevenBit(sender)
+            write(byteArrayOf(0x00, 0x04, ((sender.length * 7 + 3) / 4).toByte(), 0xD0.toByte()))
+            write(name)
             // Protocol, UCS-2 coding and the time it was sent
             write(byteArrayOf(0x00, 0x08, 0x62, 0x21, 0x42, 0x01, 0x00, 0x00, 0x00))
             write(text.size)
             write(text)
         }.toByteArray()
+    }
+
+    /** Letters, digits and hyphens have the same codes in the GSM alphabet as in ASCII. */
+    private fun packSevenBit(text: String): ByteArray {
+        val packed = ByteArray((text.length * 7 + 7) / 8)
+        text.forEachIndexed { index, char ->
+            val bit = index * 7
+            val value = char.code shl (bit % 8)
+            packed[bit / 8] = (packed[bit / 8].toInt() or value).toByte()
+            if (bit % 8 > 1) packed[bit / 8 + 1] = (value shr 8).toByte()
+        }
+        return packed
     }
 
     private companion object {

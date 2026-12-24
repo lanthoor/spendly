@@ -144,7 +144,7 @@ class SmsParserTest {
     @Test
     fun `SBI without decimal parsed correctly`() {
         val sms = "Rs 50 debited from Acct XX9012 on 15Dec24"
-        val parsed = SmsParser.parseBankSms(sms, "SBI", timestamp)
+        val parsed = SmsParser.parseBankSms(sms, "SBIBNK", timestamp)
 
         assertNotNull(parsed)
         assertEquals(5000L, parsed!!.amount)  // 50 rupees = 5000 paise
@@ -170,7 +170,7 @@ class SmsParserTest {
     @Test
     fun `Axis credit transaction parsed correctly`() {
         val sms = "Rs.1000 credited to A/c **6789 on 15-Dec-24"
-        val parsed = SmsParser.parseBankSms(sms, "AXIS", timestamp)
+        val parsed = SmsParser.parseBankSms(sms, "AXISBK", timestamp)
 
         assertNotNull(parsed)
         assertEquals(100000L, parsed!!.amount)
@@ -206,7 +206,7 @@ class SmsParserTest {
     @Test
     fun `Kotak credit transaction parsed correctly`() {
         val sms = "INR 2000 credited to A/c **7890 on 17-Dec-24"
-        val parsed = SmsParser.parseBankSms(sms, "KOTAK", timestamp)
+        val parsed = SmsParser.parseBankSms(sms, "KOTAKB", timestamp)
 
         assertNotNull(parsed)
         assertEquals(200000L, parsed!!.amount)
@@ -401,17 +401,11 @@ class SmsParserTest {
     }
 
     @Test
-    fun `Unknown sender should be parsed with generic parser`() {
+    fun `a message from an unknown sender is ignored`() {
         val sms = "INR 500 debited from A/c **1234"
-        val parsed = SmsParser.parseBankSms(sms, "SPAM-123", timestamp)
-
-        assertNotNull(parsed)  // Now parses unknown senders with amount + type
-        assertEquals(50000L, parsed!!.amount)  // 500 rupees = 50000 paise
-        assertEquals(TransactionType.EXPENSE, parsed.transactionType)
-        assertEquals("Bank Transaction (SMS)", parsed.description)
-        assertEquals(0.9f, parsed.confidence, 0.01f)  // 0.4 (amount) + 0.3 (type) + 0.2 (account)
-        assertEquals("1234", parsed.accountHint)  // Generic parser now extracts account hints
-        assertNull(parsed.merchantName)  // No merchant in this SMS
+        for (sender in listOf("SPAM-123", "VM-SHOPPY-S", "+919000000000", "")) {
+            assertNull(sender, SmsParser.parseBankSms(sms, sender, timestamp))
+        }
     }
 
     @Test
@@ -516,7 +510,7 @@ class SmsParserTest {
         val smsTimestamp = buildTimestamp(2026, Calendar.FEBRUARY, 5, 9, 12, 45, 120)
         val sms = "INR 899 debited from A/c **7788 on 13/12/24"
 
-        val parsed = SmsParser.parseBankSms(sms, "SPAM-123", smsTimestamp)
+        val parsed = SmsParser.parseBankSms(sms, "YESBNK", smsTimestamp)
 
         assertNotNull(parsed)
         val parsedCalendar = Calendar.getInstance().apply { timeInMillis = parsed!!.date }
@@ -534,7 +528,7 @@ class SmsParserTest {
         val smsTimestamp = buildTimestamp(1999, Calendar.DECEMBER, 20, 11, 10, 9, 8)
         val sms = "INR 899 debited from A/c **7788 on 13/12/99"
 
-        val parsed = SmsParser.parseBankSms(sms, "SPAM-123", smsTimestamp)
+        val parsed = SmsParser.parseBankSms(sms, "YESBNK", smsTimestamp)
 
         assertNotNull(parsed)
         val parsedCalendar = Calendar.getInstance().apply { timeInMillis = parsed!!.date }
@@ -563,7 +557,7 @@ class SmsParserTest {
         val smsTimestamp = buildTimestamp(2025, Calendar.MARCH, 10, 8, 15, 0, 0)
         val sms = "INR 899 debited from A/c **7788 on 13/12/26"
 
-        val parsed = SmsParser.parseBankSms(sms, "SPAM-123", smsTimestamp)
+        val parsed = SmsParser.parseBankSms(sms, "YESBNK", smsTimestamp)
 
         assertNotNull(parsed)
         assertEquals(smsTimestamp, parsed!!.date)
@@ -609,21 +603,21 @@ class SmsParserTest {
     @Test
     fun `isKnownBankSender recognizes HDFC variants`() {
         assertTrue(SmsParser.isKnownBankSender("HDFCBK"))
-        assertTrue(SmsParser.isKnownBankSender("HDFC"))
+        assertFalse(SmsParser.isKnownBankSender("HDFC"))
         assertTrue(SmsParser.isKnownBankSender("AD-HDFCBK"))
     }
 
     @Test
     fun `isKnownBankSender recognizes ICICI variants`() {
         assertTrue(SmsParser.isKnownBankSender("ICICIB"))
-        assertTrue(SmsParser.isKnownBankSender("ICICI"))
-        assertTrue(SmsParser.isKnownBankSender("iMobile"))
+        assertFalse(SmsParser.isKnownBankSender("ICICI"))
+        assertFalse(SmsParser.isKnownBankSender("iMobile"))
     }
 
     @Test
     fun `isKnownBankSender recognizes SBI variants`() {
         assertTrue(SmsParser.isKnownBankSender("SBISMS"))
-        assertTrue(SmsParser.isKnownBankSender("SBI"))
+        assertFalse(SmsParser.isKnownBankSender("SBI"))
         assertTrue(SmsParser.isKnownBankSender("SBIUPI"))
     }
 

@@ -10,25 +10,19 @@ import java.util.Locale
  *
  * @param senderIds named by the bank itself, or listed for it in the telecom regulator's register
  * @param unprovenSenderIds taken from older versions of the app or from memory, with no source yet
- * @param loosePattern also accepts senders that merely contain a name, as older versions did, so
- *   that nothing recognised before is lost while unlisted senders are still read
  */
 enum class BankIdentifier(
     val senderIds: Set<String> = emptySet(),
-    val unprovenSenderIds: Set<String> = emptySet(),
-    private val loosePattern: Regex? = null
+    val unprovenSenderIds: Set<String> = emptySet()
 ) {
-    HDFC(setOf("HDFCBK", "HDFCBN"), loosePattern = Regex("(?i)HDFC")),
-    ICICI(setOf("ICICIB", "ICICBK"), setOf("ICICIT", "ICICIO"), Regex("(?i)ICICI|iMobile")),
-    SBI(setOf("SBIINB", "SBIPSG", "SBIUPI", "CBSSBI", "ATMSBI", "SBIBNK"), setOf("SBISMS"), Regex("(?i)SBI")),
+    HDFC(setOf("HDFCBK", "HDFCBN")),
+    ICICI(setOf("ICICIB", "ICICBK"), setOf("ICICIT", "ICICIO")),
+    SBI(setOf("SBIINB", "SBIPSG", "SBIUPI", "CBSSBI", "ATMSBI", "SBIBNK"), setOf("SBISMS")),
     SBI_CARD(setOf("SBICRD")),
-    AXIS(setOf("AXSBKT", "AXSBKS", "AXISBK"), loosePattern = Regex("(?i)AXIS")),
-    KOTAK(setOf("KOTAKB"), setOf("KOTAKM"), Regex("(?i)KOTAK")),
+    AXIS(setOf("AXSBKT", "AXSBKS", "AXISBK")),
+    KOTAK(setOf("KOTAKB"), setOf("KOTAKM")),
     FEDERAL(setOf("FEDBNK")),
-    SCAPIA(
-        unprovenSenderIds = setOf("FEDSCP", "SCAPIA"),
-        loosePattern = Regex("(?i)(?:^|[-_])(?:FEDSCP|SCAPIA)(?:[-_]|$)")
-    ),
+    SCAPIA(unprovenSenderIds = setOf("FEDSCP", "SCAPIA")),
     PNB(setOf("PNBSMS"), setOf("PUNBNK")),
     BANK_OF_BARODA(setOf("BOBSMS", "BOBTXN", "BOBUPI")),
     CANARA(setOf("CANBNK")),
@@ -65,10 +59,10 @@ enum class BankIdentifier(
     // Payments banks and payment apps
     AIRTEL_PAYMENTS(setOf("AIRBNK")),
     INDIA_POST_PAYMENTS(setOf("IPBMSG")),
-    UPI_NPCI(unprovenSenderIds = setOf("BHIMUPI", "NPCI"), loosePattern = Regex("(?i)NPCI|BHIMUPI")),
-    UPI_PAYTM(setOf("PAYTMB"), setOf("PAYTM", "PYTMBA"), Regex("(?i)PAYTM|PYTMBA")),
-    UPI_PHONEPE(unprovenSenderIds = setOf("PHONPE", "PHONEPE", "PHNEPE"), loosePattern = Regex("(?i)PHONEPE|PHNEPE")),
-    UPI_GPAY(unprovenSenderIds = setOf("GPAY"), loosePattern = Regex("(?i)GPAY|GooglePay")),
+    UPI_NPCI(unprovenSenderIds = setOf("BHIMUPI", "NPCI")),
+    UPI_PAYTM(setOf("PAYTMB"), setOf("PAYTM", "PYTMBA")),
+    UPI_PHONEPE(unprovenSenderIds = setOf("PHONPE", "PHONEPE", "PHNEPE")),
+    UPI_GPAY(unprovenSenderIds = setOf("GPAY")),
 
     UNKNOWN;
 
@@ -83,9 +77,6 @@ enum class BankIdentifier(
         fun senderId(sender: String): String =
             sender.trim().uppercase(Locale.ROOT).replace(operatorPrefix, "").replace(categorySuffix, "")
 
-        fun identify(sender: String): BankIdentifier =
-            byId[senderId(sender)]
-                ?: entries.firstOrNull { it.loosePattern?.containsMatchIn(sender) == true }
-                ?: UNKNOWN
+        fun identify(sender: String): BankIdentifier = byId[senderId(sender)] ?: UNKNOWN
     }
 }
