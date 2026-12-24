@@ -44,6 +44,77 @@ class RecurringTransactionProcessorTest {
         assertEquals("Rent" to day, added.description to added.date.toLocalDate())
     }
 
+    private fun runs(row: RecurringTransaction, vararg on: LocalDate): FakeRecurring {
+        val table = FakeRecurring(row)
+        val processor = RecurringTransactionProcessor(table, expenses, incomes)
+        runBlocking { on.forEach { processor.processRecurringTransactions(it.startMillis()) } }
+        return table
+    }
+
+    private fun addedOn() = expenses.table.all.map { it.date.toLocalDate() }
+
+    @Test
+    fun `the next date is counted from the scheduled one, however late it runs`() {
+        val due = LocalDate.of(2026, 3, 10)
+        val late = LocalDate.of(2026, 3, 13)
+        assertEquals(LocalDate.of(2026, 4, 10), process(recurring("MONTHLY", due), late).next())
+        assertEquals(LocalDate.of(2026, 3, 17), process(recurring("WEEKLY", due), late).next())
+        assertEquals(LocalDate.of(2026, 3, 14), process(recurring("DAILY", due), late).next())
+    }
+
+    @Test
+    fun `the 31st comes back after February`() {
+        val jan = LocalDate.of(2027, 1, 31)
+        val table = runs(
+            recurring("MONTHLY", jan), jan, LocalDate.of(2027, 2, 28), LocalDate.of(2027, 3, 31),
+            LocalDate.of(2027, 4, 30)
+        )
+        val months = listOf(jan, LocalDate.of(2027, 2, 28), LocalDate.of(2027, 3, 31), LocalDate.of(2027, 4, 30))
+        assertEquals(months, addedOn())
+        assertEquals(LocalDate.of(2027, 5, 31), table.next())
+    }
+
+    @Test
+    fun `the 29th uses the 28th only when there is no 29th`() {
+        val leap = LocalDate.of(2028, 1, 29)
+        assertEquals(LocalDate.of(2028, 2, 29), runs(recurring("MONTHLY", leap), leap).next())
+        val common = LocalDate.of(2027, 1, 29)
+        val table = runs(recurring("MONTHLY", common), common, LocalDate.of(2027, 2, 28))
+        assertEquals(LocalDate.of(2027, 3, 29), table.next())
+    }
+
+    @Test
+    fun `several missed months keep to the day`() {
+        val row = recurring("MONTHLY", next = LocalDate.of(2027, 1, 31), last = LocalDate.of(2026, 12, 31))
+        val table = process(row, on = LocalDate.of(2027, 4, 10))
+        assertEquals(
+            listOf(LocalDate.of(2027, 1, 31), LocalDate.of(2027, 2, 28), LocalDate.of(2027, 3, 31)), addedOn()
+        )
+        assertEquals(LocalDate.of(2027, 4, 30), table.next())
+    }
+
+    @Test
+    fun `several missed weeks keep to the weekday`() {
+        val row = recurring("WEEKLY", next = LocalDate.of(2026, 3, 2), last = LocalDate.of(2026, 2, 23))
+        assertEquals(LocalDate.of(2026, 3, 23), process(row, on = LocalDate.of(2026, 3, 19)).next())
+        assertEquals(listOf(2, 9, 16), addedOn().map { it.dayOfMonth })
+    }
+
+    @Test
+    fun `one never added gets a single entry and stays on its schedule`() {
+        val row = recurring("MONTHLY", LocalDate.of(2027, 1, 31))
+        assertEquals(LocalDate.of(2027, 4, 30), process(row, on = LocalDate.of(2027, 4, 10)).next())
+        assertEquals(listOf(LocalDate.of(2027, 1, 31)), addedOn())
+    }
+
+    @Test
+    fun `a next date later in the day is due that day`() {
+        val day = LocalDate.of(2026, 3, 10)
+        val row = recurring("DAILY", day).copy(nextDate = day.startMillis() + 15 * 3_600_000L)
+        process(row, on = day)
+        assertEquals(listOf(day), addedOn())
+    }
+
     @Test
     fun `the end of a long month becomes the end of a short one`() {
         val day = LocalDate.of(2026, 1, 31)

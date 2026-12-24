@@ -174,5 +174,6 @@ data class RecurringTransactionExport(
     val nextDate: Long,
     val lastProcessed: Long?,
     val createdAt: Long,
-    val modifiedAt: Long
+    val modifiedAt: Long,
+    val dayOfMonth: Int = 0  // Missing in backups made before it was kept
 )

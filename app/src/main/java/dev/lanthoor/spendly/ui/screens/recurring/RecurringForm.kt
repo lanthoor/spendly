@@ -53,6 +53,7 @@ data class RecurringForm(
             description = note.trim().ifEmpty { categories.find { it.id == categoryId }?.name.orEmpty() },
             frequency = frequency.name,
             nextDate = next,
+            dayOfMonth = if (keepsSchedule) original.dayOfMonth else next.toLocalDate().dayOfMonth,
             // Missed days are filled in from here, so a new schedule starts afresh
             lastProcessed = if (keepsSchedule) original.lastProcessed else null,
             createdAt = original?.createdAt ?: now,

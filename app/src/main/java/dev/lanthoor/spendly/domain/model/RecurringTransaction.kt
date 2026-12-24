@@ -17,7 +17,8 @@ data class RecurringTransaction(
     val nextDate: Long, // Unix timestamp for next occurrence
     val lastProcessed: Long?, // Unix timestamp when last transaction was created
     val createdAt: Long,
-    val modifiedAt: Long
+    val modifiedAt: Long,
+    val dayOfMonth: Int = 0 // Day a monthly one falls on; 0 means the day of nextDate
 ) {
     /**
      * Converts amount from paise to rupees for display

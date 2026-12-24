@@ -55,7 +55,8 @@ object DatabaseModule {
                 SpendlyDatabase.MIGRATION_2_3,
                 SpendlyDatabase.MIGRATION_3_4,
                 SpendlyDatabase.MIGRATION_4_5,
-                SpendlyDatabase.MIGRATION_5_6
+                SpendlyDatabase.MIGRATION_5_6,
+                SpendlyDatabase.MIGRATION_6_7
             )
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onOpen(db: SupportSQLiteDatabase) {

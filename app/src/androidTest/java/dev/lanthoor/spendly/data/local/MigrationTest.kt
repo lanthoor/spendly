@@ -56,6 +56,36 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun from6To7_keepsEveryRecurringTransaction_withNoDayOfTheMonthYet() {
+        helper.createDatabase(DB_NAME, 6).use { db ->
+            db.execSQL(
+                "INSERT INTO accounts (id, name, type, icon, color, is_custom, sort_order, created_at, modified_at) " +
+                    "VALUES (1, 'My Account', 'BANK', 'bank', 0, 0, 1, 0, 0)"
+            )
+            db.execSQL(
+                "INSERT INTO categories (id, name, icon, color, is_custom, sort_order) " +
+                    "VALUES (3, 'Bills', 'bills', 0, 0, 1)"
+            )
+            db.execSQL(
+                "INSERT INTO recurring_transactions (id, transaction_type, amount, category_id, account_id, " +
+                    "description, frequency, next_date, last_processed, created_at, modified_at) " +
+                    "VALUES (5, 'EXPENSE', 50000, 3, 1, 'Rent', 'MONTHLY', 1000, 500, 1, 2)"
+            )
+        }
+
+        val db = helper.runMigrationsAndValidate(DB_NAME, 7, true, SpendlyDatabase.MIGRATION_6_7)
+
+        db.query("SELECT description, amount, next_date, day_of_month FROM recurring_transactions").use { row ->
+            assertEquals(1, row.count)
+            assertTrue(row.moveToFirst())
+            assertEquals("Rent", row.getString(0))
+            assertEquals(50000L, row.getLong(1))
+            assertEquals(1000L, row.getLong(2))
+            assertEquals(0, row.getInt(3))
+        }
+    }
+
     private companion object {
         const val DB_NAME = "migration-test"
     }

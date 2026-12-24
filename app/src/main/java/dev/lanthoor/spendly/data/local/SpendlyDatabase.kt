@@ -70,7 +70,7 @@ import dev.lanthoor.spendly.data.local.entities.TransactionAiEnrichmentEntity
         AccountEntity::class,
         TransactionAiEnrichmentEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 abstract class SpendlyDatabase : RoomDatabase() {
@@ -348,6 +348,15 @@ abstract class SpendlyDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE expenses ADD COLUMN sms_reviewed INTEGER NOT NULL DEFAULT 1")
                 db.execSQL("ALTER TABLE income ADD COLUMN sms_reviewed INTEGER NOT NULL DEFAULT 1")
+            }
+        }
+
+        /**
+         * Keeps the day of the month a recurring transaction falls on. 0 means the day of its next date.
+         */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE recurring_transactions ADD COLUMN day_of_month INTEGER NOT NULL DEFAULT 0")
             }
         }
     }

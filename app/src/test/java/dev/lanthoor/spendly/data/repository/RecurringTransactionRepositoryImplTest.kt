@@ -1,6 +1,7 @@
 package dev.lanthoor.spendly.data.repository
 
 import androidx.room.InvalidationTracker
+import dev.lanthoor.spendly.data.exportimport.RecurringTransactionExport
 import dev.lanthoor.spendly.data.local.SpendlyDatabase
 import dev.lanthoor.spendly.data.local.dao.AccountDao
 import dev.lanthoor.spendly.data.local.dao.BudgetDao
@@ -10,10 +11,16 @@ import dev.lanthoor.spendly.data.local.dao.IncomeDao
 import dev.lanthoor.spendly.data.local.dao.ReceiptDao
 import dev.lanthoor.spendly.data.local.dao.RecurringTransactionDao
 import dev.lanthoor.spendly.data.local.dao.TransactionAiEnrichmentDao
+import dev.lanthoor.spendly.data.local.entities.RecurringTransactionEntity
+import dev.lanthoor.spendly.testing.recurring
 import dev.lanthoor.spendly.testing.unused
 import java.io.IOException
 import java.util.concurrent.Executor
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -37,6 +44,38 @@ class RecurringTransactionRepositoryImplTest {
         }
 
         assertEquals(listOf("begin", "end"), database.steps)
+    }
+
+    @Test
+    fun `the day of the month is saved and read back`() = runBlocking {
+        var stored: RecurringTransactionEntity? = null
+        val saving = RecurringTransactionRepositoryImpl(object : RecurringTransactionDao by unused() {
+            override suspend fun insert(recurringTransaction: RecurringTransactionEntity): Long {
+                stored = recurringTransaction
+                return 1
+            }
+
+            override fun getRecurringTransactionById(id: Long) = flowOf(stored)
+        }, database)
+        val rent = recurring(1).copy(dayOfMonth = 31)
+
+        saving.insertRecurringTransaction(rent)
+
+        assertEquals(rent, saving.getRecurringTransactionById(1).first())
+    }
+
+    @Test
+    fun `a backup keeps the day of the month, and an older one without it can still be read`() {
+        val entity = RecurringTransactionEntity(
+            id = 1, transactionType = "EXPENSE", amount = 1, categoryId = 3, accountId = 1, description = "Rent",
+            frequency = "MONTHLY", nextDate = 1, lastProcessed = null, createdAt = 1, modifiedAt = 1, dayOfMonth = 31
+        )
+        val mappings = IdMappings(mutableMapOf(3L to 3L), mutableMapOf(1L to 1L))
+        val json = Json.encodeToString(entity.toExport())
+
+        assertEquals(31, Json.decodeFromString<RecurringTransactionExport>(json).toEntity(mappings).dayOfMonth)
+        val older = json.replace(",\"dayOfMonth\":31", "")
+        assertEquals(0, Json.decodeFromString<RecurringTransactionExport>(older).toEntity(mappings).dayOfMonth)
     }
 
     /** Notes where a transaction starts and ends. */
