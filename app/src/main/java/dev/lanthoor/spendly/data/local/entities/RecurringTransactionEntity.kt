@@ -24,6 +24,7 @@ import androidx.room.PrimaryKey
  * @property lastProcessed When last transaction was created (Unix timestamp)
  * @property createdAt Record creation timestamp
  * @property modifiedAt Last modification timestamp
+ * @property dayOfMonth The day a monthly one falls on, kept through shorter months. 0 means the day of [nextDate].
  */
 @Entity(
     tableName = "recurring_transactions",
@@ -82,5 +83,8 @@ data class RecurringTransactionEntity(
     val createdAt: Long,
 
     @ColumnInfo(name = "modified_at")
-    val modifiedAt: Long
+    val modifiedAt: Long,
+
+    @ColumnInfo(name = "day_of_month", defaultValue = "0")
+    val dayOfMonth: Int = 0
 )

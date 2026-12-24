@@ -48,10 +48,20 @@ class RecurringFormTest {
     }
 
     @Test
+    fun `the day of the month is kept until the schedule changes`() {
+        val onThe31st = rent.copy(nextDate = LocalDate.of(2026, 2, 28).startMillis(), dayOfMonth = 31)
+        val form = RecurringForm.of(onThe31st)
+        assertEquals(31, form.copy(note = "Flat").toRecurring(emptyList(), now)?.dayOfMonth)
+        val moved = form.copy(pickedDate = LocalDate.of(2026, 3, 5).startMillis())
+        assertEquals(5, moved.toRecurring(emptyList(), now)?.dayOfMonth)
+    }
+
+    @Test
     fun `without a note it is named after its category`() {
         val saved = RecurringForm(amount = "85000", type = TransactionType.INCOME).toRecurring(Category.PREDEFINED, now)
         assertEquals("Salary", saved?.description)
         assertEquals(8_500_000L, saved?.amount)
+        assertEquals(28, saved?.dayOfMonth)
         assertNull(RecurringForm().toRecurring(Category.PREDEFINED, now))
     }
 

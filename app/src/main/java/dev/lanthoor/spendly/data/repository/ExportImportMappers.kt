@@ -248,7 +248,8 @@ fun RecurringTransactionEntity.toExport() = RecurringTransactionExport(
     nextDate = nextDate,
     lastProcessed = lastProcessed,
     createdAt = createdAt,
-    modifiedAt = modifiedAt
+    modifiedAt = modifiedAt,
+    dayOfMonth = dayOfMonth
 )
 
 fun RecurringTransactionExport.toEntity(mappings: IdMappings) = RecurringTransactionEntity(
@@ -264,5 +265,6 @@ fun RecurringTransactionExport.toEntity(mappings: IdMappings) = RecurringTransac
     nextDate = nextDate,
     lastProcessed = lastProcessed,
     createdAt = createdAt,
-    modifiedAt = modifiedAt
+    modifiedAt = modifiedAt,
+    dayOfMonth = dayOfMonth
 )

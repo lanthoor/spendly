@@ -76,7 +76,8 @@ class RecurringTransactionRepositoryImpl @Inject constructor(
             nextDate = entity.nextDate,
             lastProcessed = entity.lastProcessed,
             createdAt = entity.createdAt,
-            modifiedAt = entity.modifiedAt
+            modifiedAt = entity.modifiedAt,
+            dayOfMonth = entity.dayOfMonth
         )
     }
 
@@ -92,7 +93,8 @@ class RecurringTransactionRepositoryImpl @Inject constructor(
             nextDate = model.nextDate,
             lastProcessed = model.lastProcessed,
             createdAt = model.createdAt,
-            modifiedAt = model.modifiedAt
+            modifiedAt = model.modifiedAt,
+            dayOfMonth = model.dayOfMonth
         )
     }
 }
