@@ -2,16 +2,13 @@ package dev.lanthoor.spendly
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -19,21 +16,21 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import dev.lanthoor.spendly.domain.model.IntegrityVerdict
 import dev.lanthoor.spendly.domain.repository.InitializationState
+import dev.lanthoor.spendly.ui.SpendlyWindow
 import dev.lanthoor.spendly.ui.components.LockScreen
+import dev.lanthoor.spendly.ui.matchLaunchWindow
 import dev.lanthoor.spendly.ui.navigation.SpendlyApp
 import dev.lanthoor.spendly.ui.screens.IntegrityBlockScreen
 import dev.lanthoor.spendly.ui.screens.SplashScreen
-import dev.lanthoor.spendly.ui.screens.settings.SettingsViewModel
-import dev.lanthoor.spendly.ui.theme.SpendlyTheme
-import dev.lanthoor.spendly.ui.theme.isDarkTheme
 import dev.lanthoor.spendly.ui.viewmodels.AppLockViewModel
+import dev.lanthoor.spendly.ui.viewmodels.AppLookViewModel
 import dev.lanthoor.spendly.ui.viewmodels.InitializationViewModel
 import dev.lanthoor.spendly.ui.viewmodels.IntegrityViewModel
 import dev.lanthoor.spendly.utils.BiometricAuthManager
 
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
-    private val settingsViewModel: SettingsViewModel by viewModels()
+    private val appLookViewModel: AppLookViewModel by viewModels()
     private val appLockViewModel: AppLockViewModel by viewModels()
     private val integrityViewModel: IntegrityViewModel by viewModels()
     private val initializationViewModel: InitializationViewModel by viewModels()
@@ -49,6 +46,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        appLookViewModel // Creating it starts reading the saved look while the rest is set up
         enableEdgeToEdge()
 
         // Request notification permission on Android 13+ (API 33+)
@@ -63,15 +61,11 @@ class MainActivity : FragmentActivity() {
         }
 
         setContent {
-            val theme by settingsViewModel.theme.collectAsStateWithLifecycle()
-            val colorScheme by settingsViewModel.colorScheme.collectAsStateWithLifecycle()
+            val look by appLookViewModel.look.collectAsStateWithLifecycle()
             val integrityVerdict by integrityViewModel.verdict.collectAsStateWithLifecycle()
             val initializationState by initializationViewModel.initializationState.collectAsStateWithLifecycle()
 
-            val isDark = isDarkTheme(theme)
-            LaunchedEffect(isDark) { matchSystemBars(isDark) }
-
-            SpendlyTheme(theme, colorScheme) {
+            SpendlyWindow(look, onTheme = ::matchLaunchWindow) {
                 when (integrityVerdict) {
                     is IntegrityVerdict.Red -> {
                         IntegrityBlockScreen(
@@ -103,12 +97,6 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
-    }
-
-    /** The theme can be set in the app, so the status bar icons follow it rather than the phone. */
-    private fun matchSystemBars(isDark: Boolean) {
-        val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { isDark }
-        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
 
     override fun onResume() {
