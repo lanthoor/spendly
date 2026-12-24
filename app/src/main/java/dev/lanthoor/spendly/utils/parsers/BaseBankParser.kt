@@ -2,6 +2,7 @@ package dev.lanthoor.spendly.utils.parsers
 
 import android.util.Log
 import dev.lanthoor.spendly.utils.ParsedTransaction
+import dev.lanthoor.spendly.utils.PaymentOutcome
 import dev.lanthoor.spendly.core.model.finance.TransactionType
 
 /**
@@ -30,7 +31,9 @@ abstract class BaseBankParser {
         val amount = extractAmount(smsBody)
         if (amount != null) confidence += 0.4f
 
-        val transactionType = extractTransactionType(smsBody)
+        // Money coming back is received, though the message also says it was debited
+        val transactionType =
+            if (PaymentOutcome.isMoneyBack(smsBody)) TransactionType.INCOME else extractTransactionType(smsBody)
         if (transactionType != null) confidence += 0.3f
 
         val accountHint = extractAccountHint(smsBody)

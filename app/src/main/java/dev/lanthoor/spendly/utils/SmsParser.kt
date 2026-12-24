@@ -100,6 +100,8 @@ object SmsParser {
     private fun shouldRejectSms(smsBody: String): Boolean {
         val lowerBody = smsBody.lowercase()
 
+        if (PaymentOutcome.didNotHappen(smsBody)) return true
+
         if (lowerBody.contains("will be debited")) return true
         if (lowerBody.contains("will be credited")) return true
         if (lowerBody.contains("due on")) return true
