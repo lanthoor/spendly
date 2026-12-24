@@ -8,9 +8,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.lanthoor.spendly.data.local.SpendlyDatabase
 import dev.lanthoor.spendly.domain.repository.BackupProblem
 import dev.lanthoor.spendly.domain.repository.ExportResult
+import dev.lanthoor.spendly.domain.repository.ImportProgress
 import dev.lanthoor.spendly.domain.repository.ImportResult
 import dev.lanthoor.spendly.domain.usecase.transactions.AiEnrichmentEngine
 import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
+import dev.lanthoor.spendly.utils.LeftoverReceiptCleaner
 import dev.lanthoor.spendly.utils.TestDataBuilders
 import dev.lanthoor.spendly.utils.ai.MlKitPromptTransactionAiModelGateway
 import dev.lanthoor.spendly.utils.createTestDatabase
@@ -26,6 +28,8 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 
 /** Saves and restores a backup. Uses its own database and folder, because importing replaces everything. */
 @RunWith(AndroidJUnit4::class)
@@ -117,6 +121,66 @@ class BackupRoundTripTest {
         assertEquals("Fresh Mart", database.expenseDao().getAllSnapshot().single().description)
         assertEquals(1, database.receiptDao().getAllSnapshot().size)
     }
+
+    @Test
+    fun restoreThatFailsAtAnyStep_keepsTheDataAndTheReceiptFiles() = runBlocking {
+        addSmsExpense()
+        val backup = export()
+        val expense = database.expenseDao().getAllSnapshot().single()
+        val receipt = database.receiptDao().getAllSnapshot().single()
+
+        for (failAt in listOf(
+            ImportProgress.ClearingData::class, ImportProgress.ImportingMasterData::class,
+            ImportProgress.ImportingReceipts::class, ImportProgress.ImportingRecurring::class,
+            ImportProgress.Finalizing::class
+        )) {
+            for (error in listOf(IOException("stopped"), CancellationException("closed"))) {
+                val result = runCatching {
+                    repository.importAllData(backup.byteInputStream(), { if (failAt.isInstance(it)) throw error })
+                }
+
+                assertFalse("$failAt", result.getOrNull() is ImportResult.Success)
+                assertEquals(expense, database.expenseDao().getAllSnapshot().single())
+                assertEquals(receipt, database.receiptDao().getAllSnapshot().single())
+                assertEquals(listOf("one.jpg"), receiptFiles())
+                assertEquals("picture", File(context.filesDir, receipt.filePath).readText())
+            }
+        }
+    }
+
+    @Test
+    fun restoreThatSucceeds_leavesOnlyTheRestoredReceiptFiles() = runBlocking {
+        addSmsExpense()
+        val backup = export()
+
+        assertTrue(import(backup) is ImportResult.Success)
+
+        val restored = database.receiptDao().getAllSnapshot().single()
+        assertEquals(listOf(File(restored.filePath).name), receiptFiles())
+    }
+
+    /** The app closed in the middle: the database undoes itself, and the next start removes the new files. */
+    @Test
+    fun filesLeftByARestoreThatNeverFinished_areRemovedAtTheNextStart() = runBlocking {
+        addSmsExpense()
+        File(context.filesDir, "receipts/receipt_9_1_0.jpg").writeText("half restored")
+
+        LeftoverReceiptCleaner(context, database.receiptDao()).clean()
+
+        assertEquals(listOf("one.jpg"), receiptFiles())
+    }
+
+    @Test
+    fun aStepAfterTheRestoreThatFails_doesNotFailTheRestore() = runBlocking {
+        addSmsExpense()
+        val backup = export()
+
+        val result = repository.importAllData(backup.byteInputStream(), {}) { throw IOException("no model") }
+
+        assertTrue(result is ImportResult.Success)
+    }
+
+    private fun receiptFiles() = File(context.filesDir, "receipts").list().orEmpty().sorted()
 
     private suspend fun addSmsExpense() {
         val id = database.expenseDao().insert(

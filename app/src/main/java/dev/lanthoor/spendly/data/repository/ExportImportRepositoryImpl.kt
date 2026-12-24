@@ -3,7 +3,7 @@ package dev.lanthoor.spendly.data.repository
 import android.content.Context
 import android.system.ErrnoException
 import android.system.OsConstants
-import android.util.Base64
+import java.util.Base64
 import android.util.Log
 import androidx.room.withTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -34,9 +34,12 @@ import dev.lanthoor.spendly.domain.repository.ImportProgress
 import dev.lanthoor.spendly.domain.repository.ImportResult
 import dev.lanthoor.spendly.domain.repository.ImportValidation
 import dev.lanthoor.spendly.utils.FileUtils
+import dev.lanthoor.spendly.utils.LeftoverReceiptCleaner
 import dev.lanthoor.spendly.utils.receiptFilesLock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -77,6 +80,7 @@ class ExportImportRepositoryImpl @Inject constructor(
         ignoreUnknownKeys = true
     }
     private val validator = ExportImportValidator()
+    private val leftoverReceipts = LeftoverReceiptCleaner(context, receiptDao)
     private val importOperations = ExportImportImportOperations(
         categoryDao = categoryDao,
         accountDao = accountDao,
@@ -196,7 +200,7 @@ class ExportImportRepositoryImpl @Inject constructor(
     private fun readReceipt(filePath: String): String = try {
         val file = FileUtils.getReceiptFile(context, filePath)
         if (file.exists()) {
-            Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
+            Base64.getEncoder().encodeToString(file.readBytes())
         } else {
             Log.w(TAG, "Receipt file not found: $filePath")
             ""
@@ -234,50 +238,15 @@ class ExportImportRepositoryImpl @Inject constructor(
                 return@withContext ImportResult.Failure(validation.errors.joinToString("\n"), BackupProblem.NOT_A_BACKUP)
             }
 
-            // Phase 3-10: Import data in transaction
-            database.withTransaction {
-                // Phase 3: Clear data (22%)
-                ensureActive()
-                onProgress(ImportProgress.ClearingData())
-                importOperations.clearUserData()
-
-                // Phase 4: Import master data (30%)
-                ensureActive()
-                onProgress(ImportProgress.ImportingMasterData())
-                val idMappings = importOperations.importMasterData(export)
-
-                // Phase 5: Import expenses (35-50%)
-                importOperations.importExpenses(export.expenses, idMappings, onProgress)
-
-                // Phase 6: Import receipts (50-70%)
-                importOperations.importReceipts(export.receipts, idMappings, onProgress)
-
-                // Phase 7: Import income (70-80%)
-                importOperations.importIncome(export.income, idMappings, onProgress)
-
-                // Phase 8: Import budgets (85%)
-                ensureActive()
-                onProgress(ImportProgress.ImportingBudgets())
-                importOperations.importBudgets(export.budgets, idMappings)
-
-                // Phase 9: Import recurring transactions (92%)
-                ensureActive()
-                onProgress(ImportProgress.ImportingRecurring())
-                importOperations.importRecurringTransactions(export.recurringTransactions, idMappings)
-
-                importOperations.importAiEnrichments(export.aiEnrichments, idMappings)
-
-                // Phase 10: Finalize (98%)
-                ensureActive()
-                onProgress(ImportProgress.Finalizing())
+            try {
+                replaceData(export, onProgress)
+            } finally {
+                // Saved or not, only the files that the receipts now point to are kept
+                removeUnusedReceiptFiles()
             }
 
             val recordCounts = export.metadata.recordCounts
-
-            if (export.aiEnrichments.isEmpty()) {
-                enrichSmsTransactionsUseCase.markImportedPendingIfMissing()
-            }
-            onAfterImport?.invoke()
+            finishRestore(export, onAfterImport)
 
             val result = ImportResult.Success(recordCounts)
             onProgress(ImportProgress.Success(recordCounts))
@@ -291,6 +260,68 @@ class ExportImportRepositoryImpl @Inject constructor(
             Log.e(TAG, "Import failed", e)
             val problem = (e as? BackupReadException)?.problem ?: BackupProblem.OTHER
             ImportResult.Failure(e.message ?: "Unknown error", problem)
+        }
+    }
+
+    /** Phases 3 to 10: swaps everything saved for what is in the backup, all of it or nothing. */
+    private suspend fun replaceData(export: SpendlyExport, onProgress: (ImportProgress) -> Unit) =
+        database.withTransaction {
+            // Phase 3: Clear data (22%)
+            currentCoroutineContext().ensureActive()
+            onProgress(ImportProgress.ClearingData())
+            importOperations.clearUserData()
+
+            // Phase 4: Import master data (30%)
+            currentCoroutineContext().ensureActive()
+            onProgress(ImportProgress.ImportingMasterData())
+            val idMappings = importOperations.importMasterData(export)
+
+            // Phase 5: Import expenses (35-50%)
+            importOperations.importExpenses(export.expenses, idMappings, onProgress)
+
+            // Phase 6: Import receipts (50-70%)
+            importOperations.importReceipts(export.receipts, idMappings, onProgress)
+
+            // Phase 7: Import income (70-80%)
+            importOperations.importIncome(export.income, idMappings, onProgress)
+
+            // Phase 8: Import budgets (85%)
+            currentCoroutineContext().ensureActive()
+            onProgress(ImportProgress.ImportingBudgets())
+            importOperations.importBudgets(export.budgets, idMappings)
+
+            // Phase 9: Import recurring transactions (92%)
+            currentCoroutineContext().ensureActive()
+            onProgress(ImportProgress.ImportingRecurring())
+            importOperations.importRecurringTransactions(export.recurringTransactions, idMappings)
+
+            importOperations.importAiEnrichments(export.aiEnrichments, idMappings)
+
+            // Phase 10: Finalize (98%)
+            currentCoroutineContext().ensureActive()
+            onProgress(ImportProgress.Finalizing())
+        }
+
+    /** Should this not get to run, the same clean-up happens at the next start. */
+    private suspend fun removeUnusedReceiptFiles() = withContext(NonCancellable) {
+        try {
+            leftoverReceipts.removeUnused()
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to remove unused receipt files", e)
+        }
+    }
+
+    /** The data is restored by now, so a failure here does not make the restore a failed one. */
+    private suspend fun finishRestore(export: SpendlyExport, onAfterImport: (suspend () -> Unit)?) {
+        try {
+            if (export.aiEnrichments.isEmpty()) {
+                enrichSmsTransactionsUseCase.markImportedPendingIfMissing()
+            }
+            onAfterImport?.invoke()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Restored, but the step after it failed", e)
         }
     }
 
