@@ -7,10 +7,34 @@ import dev.lanthoor.spendly.core.model.finance.TransactionType
  */
 class SbiParser : BaseBankParser() {
 
+    /** "A/C X1234 debited by 750.0 on date 20Dec26 trf to SWIGGY Refno", with or without "Rs". */
+    private val upiDebit = Regex(
+        """debited by\s*(?:Rs\.?\s*|INR\s*)?([\d,]+(?:\.\d+)?)\s*on date\s+\S+\s+trf to\s+(.+?)\s*Ref""",
+        RegexOption.IGNORE_CASE
+    )
+
+    /** "spent on your SBI Credit Card ending 1234 at SHOP on 20/12/26" */
+    private val cardSpend = Regex(
+        """SBI Credit Card ending(?: with)?\s*(\d{4})(?:\s+at\s+(.+?)\s+on\s+\d)?""",
+        RegexOption.IGNORE_CASE
+    )
+
+    override fun extractAmount(smsBody: String): Long? {
+        return upiDebit.find(smsBody)?.groupValues?.get(1)?.let { parseAmountToPaise(it) }
+            ?: super.extractAmount(smsBody)
+    }
+
     override fun extractAccountHint(smsBody: String): String? {
-        val sbiPattern = Regex("""Acct\s*XX(\d{4})""", RegexOption.IGNORE_CASE)
-        return sbiPattern.find(smsBody)?.groupValues?.get(1)
+        val sbiPattern = Regex("""(?:Acct\s*XX|A/C\s*X+)(\d{4})""", RegexOption.IGNORE_CASE)
+        return cardSpend.find(smsBody)?.groupValues?.get(1)
+            ?: sbiPattern.find(smsBody)?.groupValues?.get(1)
             ?: super.extractAccountHint(smsBody)
+    }
+
+    override fun extractMerchant(smsBody: String): String? {
+        return upiDebit.find(smsBody)?.groupValues?.get(2)?.trim()
+            ?: cardSpend.find(smsBody)?.groups?.get(2)?.value?.trim()
+            ?: super.extractMerchant(smsBody)
     }
 
     override fun extractDate(smsBody: String, smsTimestamp: Long): Long? {

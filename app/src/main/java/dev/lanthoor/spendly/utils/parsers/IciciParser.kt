@@ -14,8 +14,14 @@ class IciciParser : BaseBankParser() {
     }
 
     override fun extractMerchant(smsBody: String): String? {
-        val iciciPattern = Regex("""for\s+(?:UPI/)?(.+?)(?:\.|$)""", RegexOption.IGNORE_CASE)
-        return iciciPattern.find(smsBody)?.groupValues?.get(1)?.trim()
+        val patterns = listOf(
+            // UPI payment: "debited for Rs 500 on 20-Dec-26; SHOP credited."
+            Regex(""";\s*([^;]+?)\s+credited\b""", RegexOption.IGNORE_CASE),
+            // UPI receipt: "credited with Rs 500 on 20-Dec-26 from NAME. UPI:"
+            Regex("""credited with\b.+?\bfrom\s+(.+?)\.\s*UPI""", RegexOption.IGNORE_CASE),
+            Regex("""for\s+(?:UPI/)?(.+?)(?:\.|$)""", RegexOption.IGNORE_CASE)
+        )
+        return patterns.firstNotNullOfOrNull { it.find(smsBody)?.groupValues?.get(1)?.trim() }
             ?: super.extractMerchant(smsBody)
     }
 
