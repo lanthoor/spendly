@@ -1,5 +1,8 @@
 package dev.lanthoor.spendly.ui
 
+import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -9,12 +12,19 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.domain.repository.InitializationRepository
 import dev.lanthoor.spendly.domain.repository.InitializationState
+import dev.lanthoor.spendly.testing.FakeExpenses
+import dev.lanthoor.spendly.testing.FakeIncomes
+import dev.lanthoor.spendly.testing.FakeRecurring
 import dev.lanthoor.spendly.ui.components.LockScreen
 import dev.lanthoor.spendly.ui.screens.IntegrityBlockScreen
 import dev.lanthoor.spendly.ui.screens.SplashScreen
 import dev.lanthoor.spendly.ui.theme.SpendlyTheme
+import dev.lanthoor.spendly.ui.viewmodels.InitializationViewModel
 import dev.lanthoor.spendly.utils.BiometricAuthManager
+import dev.lanthoor.spendly.utils.RecurringTransactionProcessor
+import kotlinx.coroutines.flow.flow
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -46,6 +56,34 @@ class StartScreensTest {
         compose.onNodeWithText(text(R.string.msg_initialization_failed)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.button_try_again)).performClick()
         assertEquals(1, retries)
+    }
+
+    @Test
+    fun aFailedStart_opensTheAppOnceTryingAgainWorks() {
+        val starts = object : InitializationRepository {
+            var count = 0
+            override fun initialize() = flow {
+                emit(InitializationState.Loading)
+                emit(if (++count < 3) InitializationState.Error("boom") else InitializationState.Success(true, true))
+            }
+
+            override suspend fun isInitialized() = false
+        }
+        val viewModel = InitializationViewModel(
+            starts, RecurringTransactionProcessor(FakeRecurring(), FakeExpenses(), FakeIncomes())
+        )
+        compose.setContent {
+            val state by viewModel.initializationState.collectAsState()
+            SpendlyTheme {
+                if (state is InitializationState.Success) Text("The app") else SplashScreen(state, viewModel::retry)
+            }
+        }
+
+        compose.onNodeWithText(text(R.string.button_try_again)).performClick()
+        compose.onNodeWithText(text(R.string.msg_initialization_failed)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.button_try_again)).performClick()
+        compose.onNodeWithText("The app").assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.msg_initialization_failed)).assertDoesNotExist()
     }
 
     @Test
