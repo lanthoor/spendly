@@ -14,6 +14,7 @@ import dev.lanthoor.spendly.data.repository.InitializationRepositoryImpl
 import dev.lanthoor.spendly.data.repository.PreferencesRepositoryImpl
 import dev.lanthoor.spendly.data.repository.ReceiptRepositoryImpl
 import dev.lanthoor.spendly.data.repository.RecurringTransactionRepositoryImpl
+import dev.lanthoor.spendly.data.repository.ScreenLockRepositoryImpl
 import dev.lanthoor.spendly.data.repository.TransactionAiEnrichmentRepositoryImpl
 import dev.lanthoor.spendly.domain.repository.AccountRepository
 import dev.lanthoor.spendly.domain.repository.BudgetRepository
@@ -25,6 +26,7 @@ import dev.lanthoor.spendly.domain.repository.InitializationRepository
 import dev.lanthoor.spendly.domain.repository.PreferencesRepository
 import dev.lanthoor.spendly.domain.repository.ReceiptRepository
 import dev.lanthoor.spendly.domain.repository.RecurringTransactionRepository
+import dev.lanthoor.spendly.domain.repository.ScreenLockRepository
 import dev.lanthoor.spendly.domain.repository.TransactionAiEnrichmentRepository
 import javax.inject.Singleton
 
@@ -131,4 +133,10 @@ abstract class RepositoryModule {
     abstract fun bindTransactionAiEnrichmentRepository(
         impl: TransactionAiEnrichmentRepositoryImpl
     ): TransactionAiEnrichmentRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindScreenLockRepository(
+        impl: ScreenLockRepositoryImpl
+    ): ScreenLockRepository
 }

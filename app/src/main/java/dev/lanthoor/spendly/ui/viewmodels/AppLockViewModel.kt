@@ -3,8 +3,9 @@ package dev.lanthoor.spendly.ui.viewmodels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.lanthoor.spendly.domain.repository.PreferencesRepository
 import dev.lanthoor.spendly.core.model.preferences.LockTimeout
+import dev.lanthoor.spendly.domain.repository.PreferencesRepository
+import dev.lanthoor.spendly.domain.repository.ScreenLockRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -19,8 +20,15 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class AppLockViewModel @Inject constructor(
-    private val preferencesRepository: PreferencesRepository
+    private val preferencesRepository: PreferencesRepository,
+    private val screenLock: ScreenLockRepository
 ) : ViewModel() {
+
+    /**
+     * Whether the phone has a screen lock. Without one nobody could unlock the app again,
+     * so it stays open and keeps the setting for when the phone has a lock again.
+     */
+    private val _hasScreenLock = MutableStateFlow(screenLock.hasScreenLock())
 
     /**
      * Whether app lock is enabled in settings.
@@ -66,23 +74,20 @@ class AppLockViewModel @Inject constructor(
 
     /**
      * Combined flow that determines if the app should show the lock screen.
-     * Only shows lock if: lock is enabled AND app is in locked state.
+     * Only shows lock if: the phone has a screen lock AND lock is enabled AND app is in locked state.
      * Shows lock by default (secure) while preference is loading (null).
      */
     val isLocked: StateFlow<Boolean> = combine(
+        _hasScreenLock,
         _isLockEnabled,
         _shouldLock
-    ) { enabled, shouldLock ->
+    ) { hasScreenLock, enabled, shouldLock ->
         // If preference not loaded yet (null), assume locked for security
-        if (enabled == null) {
-            true
-        } else {
-            enabled && shouldLock
-        }
+        hasScreenLock && (enabled == null || (enabled && shouldLock))
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
-        initialValue = true
+        initialValue = _hasScreenLock.value
     )
 
     /**
@@ -105,6 +110,7 @@ class AppLockViewModel @Inject constructor(
      * @param time Current time in milliseconds (from System.currentTimeMillis())
      */
     fun onForeground(time: Long) {
+        _hasScreenLock.value = screenLock.hasScreenLock()
         val enabled = _isLockEnabled.value
 
         // If preference not loaded yet, wait for it

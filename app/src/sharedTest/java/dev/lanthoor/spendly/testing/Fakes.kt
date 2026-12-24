@@ -24,6 +24,7 @@ import dev.lanthoor.spendly.domain.repository.IncomeRepository
 import dev.lanthoor.spendly.domain.repository.PreferencesRepository
 import dev.lanthoor.spendly.domain.repository.ReceiptRepository
 import dev.lanthoor.spendly.domain.repository.RecurringTransactionRepository
+import dev.lanthoor.spendly.domain.repository.ScreenLockRepository
 import dev.lanthoor.spendly.domain.repository.TransactionAiEnrichmentRepository
 import dev.lanthoor.spendly.domain.repository.TransactionAiModelGateway
 import kotlinx.coroutines.flow.Flow
@@ -217,3 +218,8 @@ fun recurring(id: Long, accountId: Long = 1) = RecurringTransaction(
     id = id, transactionType = "EXPENSE", amount = 50_000, categoryId = 3, accountId = accountId,
     description = "Rent", frequency = "MONTHLY", nextDate = today, lastProcessed = null, createdAt = 1, modifiedAt = 1
 )
+
+/** A phone whose screen lock can be added and removed. */
+class FakeScreenLock(var isSet: Boolean = true) : ScreenLockRepository {
+    override fun hasScreenLock() = isSet
+}

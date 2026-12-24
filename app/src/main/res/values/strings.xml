@@ -127,6 +127,7 @@
     <string name="section_security">Security</string>
     <string name="settings_app_lock">App lock</string>
     <string name="settings_app_lock_desc">Ask for fingerprint or PIN</string>
+    <string name="settings_app_lock_unavailable">Needs a screen lock on your phone first</string>
     <string name="msg_app_lock_timeout_desc">Spendly locks when you have been away for this long.</string>
 
     <string name="label_theme">Theme</string>

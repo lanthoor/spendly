@@ -11,11 +11,14 @@ import dev.lanthoor.spendly.domain.repository.BudgetRepository
 import dev.lanthoor.spendly.domain.repository.ExpenseRepository
 import dev.lanthoor.spendly.domain.repository.PreferencesRepository
 import dev.lanthoor.spendly.domain.repository.RecurringTransactionRepository
+import dev.lanthoor.spendly.domain.repository.ScreenLockRepository
 import dev.lanthoor.spendly.domain.usecase.budgets.BudgetListStateInput
 import dev.lanthoor.spendly.domain.usecase.budgets.BuildBudgetListStateUseCase
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -41,12 +44,21 @@ class SettingsViewModel @Inject constructor(
     budgetRepository: BudgetRepository,
     expenseRepository: ExpenseRepository,
     recurringRepository: RecurringTransactionRepository,
-    private val buildBudgetList: BuildBudgetListStateUseCase
+    private val buildBudgetList: BuildBudgetListStateUseCase,
+    private val screenLock: ScreenLockRepository
 ) : ViewModel() {
+    private val _hasScreenLock = MutableStateFlow(screenLock.hasScreenLock())
+
     val theme: StateFlow<AppTheme> = preferences.getTheme().asState(AppTheme.SYSTEM)
     val colorScheme: StateFlow<AppColorScheme> = preferences.getColorScheme().asState(AppColorScheme.DEFAULT)
     val readsSms: StateFlow<Boolean> = preferences.getSmsAutoDetectionEnabled().asState(false)
-    val isLockOn: StateFlow<Boolean> = preferences.getAppLockEnabled().asState(false)
+
+    /** Whether the phone has the PIN, pattern or password that the app lock asks for. */
+    val hasScreenLock: StateFlow<Boolean> = _hasScreenLock.asStateFlow()
+
+    /** Off while the phone has no screen lock. What was chosen is kept for when it has one again. */
+    val isLockOn: StateFlow<Boolean> =
+        combine(preferences.getAppLockEnabled(), _hasScreenLock) { isOn, canLock -> isOn && canLock }.asState(false)
     val lockTimeout: StateFlow<LockTimeout> = preferences.getLockTimeout().asState(LockTimeout.IMMEDIATELY)
 
     /** Null until it is known. The rows then simply say less. */
@@ -79,6 +91,11 @@ class SettingsViewModel @Inject constructor(
 
     fun setReadsSms(isOn: Boolean) {
         viewModelScope.launch { preferences.setSmsAutoDetectionEnabled(isOn) }
+    }
+
+    /** The screen lock can be added or removed while someone is away in the phone's settings. */
+    fun checkScreenLock() {
+        _hasScreenLock.value = screenLock.hasScreenLock()
     }
 
     fun setLockOn(isOn: Boolean) {

@@ -10,11 +10,13 @@ import dev.lanthoor.spendly.testing.FakeBudgets
 import dev.lanthoor.spendly.testing.FakeExpenses
 import dev.lanthoor.spendly.testing.FakePreferences
 import dev.lanthoor.spendly.testing.FakeRecurring
+import dev.lanthoor.spendly.testing.FakeScreenLock
 import dev.lanthoor.spendly.testing.MainThreadRule
 import dev.lanthoor.spendly.testing.await
 import dev.lanthoor.spendly.testing.expense
 import dev.lanthoor.spendly.testing.recurring
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
@@ -25,9 +27,11 @@ class SettingsViewModelTest {
 
     private val today = LocalDate.now()
     private val accounts = FakeAccounts()
+    private val preferences = FakePreferences()
+    private val screenLock = FakeScreenLock()
     private val viewModel by lazy {
         SettingsViewModel(
-            FakePreferences(),
+            preferences,
             accounts,
             FakeBudgets(
                 Budget(1, null, 100_000, today.monthValue, today.year),
@@ -35,7 +39,8 @@ class SettingsViewModelTest {
             ),
             FakeExpenses(expense(1, 300)),
             FakeRecurring(recurring(1)),
-            BuildBudgetListStateUseCase()
+            BuildBudgetListStateUseCase(),
+            screenLock
         )
     }
 
@@ -58,5 +63,19 @@ class SettingsViewModelTest {
         assertEquals(LockTimeout.IMMEDIATELY, viewModel.lockTimeout.await())
         viewModel.setLockTimeout(LockTimeout.FIVE_MINUTES)
         viewModel.lockTimeout.await { it == LockTimeout.FIVE_MINUTES }
+    }
+
+    @Test
+    fun `the app lock shows as off while the phone has no screen lock`() {
+        preferences.isLockOn.value = true
+        viewModel.isLockOn.await { it }
+        screenLock.isSet = false
+        viewModel.checkScreenLock()
+        viewModel.isLockOn.await { !it }
+        viewModel.hasScreenLock.await { !it }
+        assertTrue("the choice is kept", preferences.isLockOn.value)
+        screenLock.isSet = true
+        viewModel.checkScreenLock()
+        viewModel.isLockOn.await { it }
     }
 }
