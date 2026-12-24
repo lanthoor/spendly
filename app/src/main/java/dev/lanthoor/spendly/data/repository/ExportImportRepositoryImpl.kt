@@ -1,6 +1,8 @@
 package dev.lanthoor.spendly.data.repository
 
 import android.content.Context
+import android.system.ErrnoException
+import android.system.OsConstants
 import android.util.Base64
 import android.util.Log
 import androidx.room.withTransaction
@@ -12,7 +14,6 @@ import dev.lanthoor.spendly.data.exportimport.CategoryExport
 import dev.lanthoor.spendly.data.exportimport.ExpenseExport
 import dev.lanthoor.spendly.data.exportimport.ExportMetadata
 import dev.lanthoor.spendly.data.exportimport.IncomeExport
-import dev.lanthoor.spendly.data.exportimport.ReceiptExport
 import dev.lanthoor.spendly.data.exportimport.RecurringTransactionExport
 import dev.lanthoor.spendly.data.exportimport.SpendlyExport
 import dev.lanthoor.spendly.data.local.SpendlyDatabase
@@ -25,19 +26,21 @@ import dev.lanthoor.spendly.data.local.dao.ReceiptDao
 import dev.lanthoor.spendly.data.local.dao.RecurringTransactionDao
 import dev.lanthoor.spendly.data.local.dao.TransactionAiEnrichmentDao
 import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
+import dev.lanthoor.spendly.domain.repository.BackupProblem
 import dev.lanthoor.spendly.domain.repository.ExportImportRepository
 import dev.lanthoor.spendly.domain.repository.ExportProgress
 import dev.lanthoor.spendly.domain.repository.ExportResult
 import dev.lanthoor.spendly.domain.repository.ImportProgress
 import dev.lanthoor.spendly.domain.repository.ImportResult
 import dev.lanthoor.spendly.domain.repository.ImportValidation
+import dev.lanthoor.spendly.utils.FileUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import javax.inject.Inject
@@ -107,26 +110,10 @@ class ExportImportRepositoryImpl @Inject constructor(
             val aiEnrichments = transactionAiEnrichmentDao.getAllSnapshot()
 
             // Phase 2: Process receipts with Base64 encoding (10-70%)
-            val receiptExports = mutableListOf<ReceiptExport>()
-            receipts.forEachIndexed { index, receipt ->
+            val receiptExports = receipts.mapIndexed { index, receipt ->
                 ensureActive()
                 onProgress(ExportProgress.ProcessingReceipts(index + 1, receipts.size))
-
-                val base64Data = try {
-                    val file = File(context.filesDir, receipt.filePath)
-                    if (file.exists()) {
-                        val bytes = file.readBytes()
-                        Base64.encodeToString(bytes, Base64.NO_WRAP)
-                    } else {
-                        Log.w(TAG, "Receipt file not found: ${receipt.filePath}")
-                        "" // Empty string for missing files
-                    }
-                } catch (e: Exception) {
-                    Log.e(TAG, "Error reading receipt file: ${receipt.filePath}", e)
-                    ""
-                }
-
-                receiptExports.add(receipt.toExport(base64Data))
+                receipt.toExport(readReceipt(receipt.filePath))
             }
 
             // Phase 3: Build export object (75%)
@@ -173,7 +160,8 @@ class ExportImportRepositoryImpl @Inject constructor(
             val jsonBytes = jsonString.toByteArray()
             if (jsonBytes.size > MAX_BACKUP_SIZE_BYTES) {
                 return@withContext ExportResult.Failure(
-                    "Export too large: ${jsonBytes.size / 1024 / 1024}MB (max ${MAX_BACKUP_SIZE_MB}MB)"
+                    "Export too large: ${jsonBytes.size / 1024 / 1024}MB (max ${MAX_BACKUP_SIZE_MB}MB)",
+                    BackupProblem.TOO_LARGE
                 )
             }
 
@@ -193,12 +181,27 @@ class ExportImportRepositoryImpl @Inject constructor(
             Log.i(TAG, "Export completed: $totalRecords records, ${jsonBytes.size / 1024}KB")
             result
 
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Export failed", e)
-            val error = ExportProgress.Error(e.message ?: "Unknown error")
-            onProgress(error)
-            ExportResult.Failure(e.message ?: "Unknown error")
+            val problem = if (e.isOutOfSpace()) BackupProblem.NO_SPACE else BackupProblem.OTHER
+            ExportResult.Failure(e.message ?: "Unknown error", problem)
         }
+    }
+
+    /** The file as Base64, or empty when it is missing or can't be read. */
+    private fun readReceipt(filePath: String): String = try {
+        val file = FileUtils.getReceiptFile(context, filePath)
+        if (file.exists()) {
+            Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
+        } else {
+            Log.w(TAG, "Receipt file not found: $filePath")
+            ""
+        }
+    } catch (e: Exception) {
+        Log.e(TAG, "Error reading receipt file: $filePath", e)
+        ""
     }
 
     override suspend fun importAllData(
@@ -220,7 +223,7 @@ class ExportImportRepositoryImpl @Inject constructor(
 
             val validation = validateExport(export)
             if (validation is ImportValidation.Invalid) {
-                return@withContext ImportResult.Failure(validation.errors.joinToString("\n"))
+                return@withContext ImportResult.Failure(validation.errors.joinToString("\n"), BackupProblem.NOT_A_BACKUP)
             }
 
             // Phase 3-10: Import data in transaction
@@ -274,11 +277,12 @@ class ExportImportRepositoryImpl @Inject constructor(
             Log.i(TAG, "Import completed: ${recordCounts.values.sum()} records")
             result
 
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Import failed", e)
-            val error = ImportProgress.Error(e.message ?: "Unknown error")
-            onProgress(error)
-            ImportResult.Failure(e.message ?: "Unknown error")
+            val problem = (e as? BackupReadException)?.problem ?: BackupProblem.OTHER
+            ImportResult.Failure(e.message ?: "Unknown error", problem)
         }
     }
 
@@ -292,6 +296,9 @@ class ExportImportRepositoryImpl @Inject constructor(
             ImportValidation.Invalid(listOf("Validation error: ${e.message}"))
         }
     }
+
+    private fun Throwable.isOutOfSpace(): Boolean =
+        generateSequence(this) { it.cause }.any { it is ErrnoException && it.errno == OsConstants.ENOSPC }
 
     private fun validateExport(export: SpendlyExport): ImportValidation {
         return validator.validateExport(export)

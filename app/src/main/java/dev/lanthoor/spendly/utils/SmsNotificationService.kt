@@ -11,8 +11,6 @@ import dev.lanthoor.spendly.R
 import javax.inject.Inject
 import javax.inject.Singleton
 
-import dev.lanthoor.spendly.core.model.finance.TransactionType
-
 /**
  * Service for showing notifications when SMS transactions are detected.
  *
@@ -52,16 +50,10 @@ class SmsNotificationService @Inject constructor(
             this.context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         // Build notification text
-        val typeEmoji = if (parsed.transactionType == TransactionType.EXPENSE) "💸" else "💰"
-        val amountStr = CurrencyUtils.paiseToRupeeString(parsed.amount)
-        val title = this.context.getString(R.string.notification_transaction_added, typeEmoji)
-        val actionWord =
-            if (parsed.transactionType == TransactionType.EXPENSE) this.context.getString(R.string.label_spent) else this.context.getString(
-                R.string.label_received
-            )
-        val merchantPart =
-            parsed.merchantName?.let { this.context.getString(R.string.msg_at_merchant, it) } ?: ""
-        val text = "$amountStr $actionWord$merchantPart"
+        val title = this.context.getString(smsNotificationTitle(parsed.transactionType))
+        val text = smsNotificationText(parsed.transactionType, parsed.amount, parsed.merchantName) { id, args ->
+            this.context.getString(id, *args)
+        }
 
         // Create intent to open main app
         val intent = Intent(this.context, MainActivity::class.java).apply {

@@ -1,254 +1,275 @@
 package dev.lanthoor.spendly.ui.screens.settings
 
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
-import com.adamglin.PhosphorIcons
-import com.adamglin.phosphoricons.Regular
-import com.adamglin.phosphoricons.regular.ArrowsClockwise
-import com.adamglin.phosphoricons.regular.Bank
-import com.adamglin.phosphoricons.regular.ChartBar
-import com.adamglin.phosphoricons.regular.ChatText
-import com.adamglin.phosphoricons.regular.Download
-import com.adamglin.phosphoricons.regular.Export
-import com.adamglin.phosphoricons.regular.Info
-import com.adamglin.phosphoricons.regular.Lock
 import dev.lanthoor.spendly.R
-import dev.lanthoor.spendly.ui.screens.settings.components.AppLockTimeoutInfo
-import dev.lanthoor.spendly.ui.screens.settings.components.SettingsDialogs
-import dev.lanthoor.spendly.ui.screens.settings.components.SettingsItems
-import dev.lanthoor.spendly.ui.screens.settings.components.SettingsSectionHeader
-import dev.lanthoor.spendly.ui.screens.settings.components.ThemeSettingsSection
-import dev.lanthoor.spendly.ui.screens.settings.model.SettingsDialogState
+import dev.lanthoor.spendly.core.model.preferences.AppTheme
+import dev.lanthoor.spendly.core.model.preferences.LockTimeout
+import dev.lanthoor.spendly.core.ui.format.formatRupees
+import dev.lanthoor.spendly.ui.components.GroupCard
+import dev.lanthoor.spendly.ui.components.IconTile
+import dev.lanthoor.spendly.ui.components.ListRow
+import dev.lanthoor.spendly.ui.components.LocalToaster
+import dev.lanthoor.spendly.ui.components.MainTitleBar
+import dev.lanthoor.spendly.ui.components.OptionRow
+import dev.lanthoor.spendly.ui.components.QuietButton
+import dev.lanthoor.spendly.ui.components.SectionLabel
+import dev.lanthoor.spendly.ui.components.SegmentedControl
+import dev.lanthoor.spendly.ui.components.SpendlyIcons
+import dev.lanthoor.spendly.ui.components.SpendlySheet
+import dev.lanthoor.spendly.ui.components.SwitchRow
+import dev.lanthoor.spendly.ui.components.floatingBarPadding
+import dev.lanthoor.spendly.ui.components.label
+import dev.lanthoor.spendly.ui.screens.settings.components.ColorSchemePicker
 import dev.lanthoor.spendly.utils.BiometricAuthManager
 import dev.lanthoor.spendly.workers.HistoricalSmsScanWorker
 
-@OptIn(ExperimentalMaterial3Api::class)
+private val smsPermissions = arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS)
+
+private enum class SettingsPopup { SMS_ACCESS, SCREEN_LOCK, LOCK_AFTER }
+
+/** Where the rows of the Settings screen lead. */
+data class SettingsLinks(
+    val onAccounts: () -> Unit,
+    val onBudgets: () -> Unit,
+    val onRecurring: () -> Unit,
+    val onImportExport: () -> Unit,
+    val onAbout: () -> Unit
+)
+
 @Composable
-fun SettingsScreen(
-    onNavigateToAccounts: () -> Unit,
-    onNavigateToBudgets: () -> Unit,
-    onNavigateToRecurringTransactions: () -> Unit,
-    onNavigateToAbout: () -> Unit,
-    onNavigateToDataManagement: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val viewModel: SettingsViewModel = hiltViewModel()
-    val theme by viewModel.theme.collectAsStateWithLifecycle()
-    val smsAutoDetectionEnabled by viewModel.smsAutoDetectionEnabled.collectAsStateWithLifecycle()
-    val appLockEnabled by viewModel.appLockEnabled.collectAsStateWithLifecycle()
-    val lockTimeout by viewModel.lockTimeout.collectAsStateWithLifecycle()
-
+fun SettingsScreen(links: SettingsLinks, viewModel: SettingsViewModel = hiltViewModel()) {
     val context = LocalContext.current
-    var dialogState by remember { mutableStateOf<SettingsDialogState>(SettingsDialogState.None) }
+    val theme by viewModel.theme.collectAsStateWithLifecycle()
+    val colorScheme by viewModel.colorScheme.collectAsStateWithLifecycle()
+    var popup by remember { mutableStateOf<SettingsPopup?>(null) }
 
-    val smsPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        val allGranted = permissions.values.all { it }
-        if (allGranted) {
-            viewModel.setSmsAutoDetectionEnabled(true)
-        } else {
-            dialogState = SettingsDialogState.SmsPermissionRequired
-        }
-    }
-
-    val scanNowLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        val allGranted = permissions.values.all { it }
-        if (allGranted) {
-            val wm = WorkManager.getInstance(context)
-            val request = OneTimeWorkRequestBuilder<HistoricalSmsScanWorker>()
-                .addTag(HistoricalSmsScanWorker.WORK_TAG)
-                .build()
-            wm.enqueue(request)
-        } else {
-            dialogState = SettingsDialogState.SmsPermissionRequired
-        }
-    }
-
-    Scaffold(modifier = modifier) { paddingValues ->
-        LazyColumn(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(paddingValues),
-            contentPadding = PaddingValues(vertical = 16.dp)
+    Column(Modifier.fillMaxSize()) {
+        MainTitleBar(stringResource(R.string.title_settings))
+        Column(
+            Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(floatingBarPadding())
         ) {
-            item {
-                SettingsSectionHeader(text = stringResource(R.string.section_account_management))
-            }
-            item {
-                SettingsItems.Navigation(
-                    icon = PhosphorIcons.Regular.Bank,
-                    title = stringResource(R.string.settings_manage_accounts),
-                    subtitle = stringResource(R.string.settings_manage_accounts_desc),
-                    onClick = onNavigateToAccounts
+            MoneyLinks(viewModel, links)
+            SmsSettings(viewModel, onDenied = { popup = SettingsPopup.SMS_ACCESS })
+            LockSettings(viewModel, onOpen = { popup = it })
+            SectionLabel(stringResource(R.string.label_theme))
+            SegmentedControl(
+                options = listOf(AppTheme.SYSTEM, AppTheme.LIGHT, AppTheme.DARK),
+                selected = theme,
+                onSelect = viewModel::setTheme,
+                label = { it.label() }
+            )
+            ColorSchemePicker(selected = colorScheme, onSelect = viewModel::setColorScheme)
+            SectionLabel(stringResource(R.string.label_more))
+            GroupCard {
+                LinkRow(
+                    SpendlyIcons.Export,
+                    stringResource(R.string.screen_data_management_title),
+                    stringResource(R.string.settings_data_management_desc),
+                    links.onImportExport
                 )
-            }
-            item {
-                SettingsItems.Navigation(
-                    icon = PhosphorIcons.Regular.ChartBar,
-                    title = stringResource(R.string.settings_manage_budgets),
-                    subtitle = stringResource(R.string.settings_manage_budgets_desc),
-                    onClick = onNavigateToBudgets
-                )
-            }
-            item {
-                SettingsItems.Navigation(
-                    icon = PhosphorIcons.Regular.ArrowsClockwise,
-                    title = stringResource(R.string.settings_recurring_transactions),
-                    subtitle = stringResource(R.string.settings_recurring_transactions_desc),
-                    onClick = onNavigateToRecurringTransactions
-                )
-            }
-            item { SettingsItems.SectionDivider() }
-
-            item {
-                SettingsSectionHeader(text = stringResource(R.string.section_sms_auto_detection))
-            }
-            item {
-                SettingsItems.Toggle(
-                    icon = PhosphorIcons.Regular.ChatText,
-                    title = stringResource(R.string.settings_enable_sms_auto_detection),
-                    subtitle = stringResource(R.string.settings_enable_sms_auto_detection_desc),
-                    checked = smsAutoDetectionEnabled,
-                    onCheckedChange = { enabled ->
-                        if (enabled) {
-                            smsPermissionLauncher.launch(SettingsScreenPermissions.Sms)
-                        } else {
-                            viewModel.setSmsAutoDetectionEnabled(false)
-                        }
-                    }
-                )
-            }
-            item {
-                SettingsItems.Navigation(
-                    icon = PhosphorIcons.Regular.Download,
-                    title = stringResource(R.string.settings_scan_historical_sms),
-                    subtitle = stringResource(R.string.settings_scan_historical_sms_desc),
-                    onClick = {
-                        scanNowLauncher.launch(SettingsScreenPermissions.Sms)
-                    }
-                )
-            }
-            item { SettingsItems.SectionDivider() }
-
-            item {
-                SettingsSectionHeader(text = stringResource(R.string.section_security))
-            }
-            item {
-                val biometricAuthManager = remember { BiometricAuthManager(context) }
-                SettingsItems.Toggle(
-                    icon = PhosphorIcons.Regular.Lock,
-                    title = stringResource(R.string.settings_app_lock),
-                    subtitle = stringResource(R.string.settings_app_lock_desc),
-                    checked = appLockEnabled,
-                    onCheckedChange = { enabled ->
-                        if (enabled) {
-                            if (biometricAuthManager.isDeviceSecure()) {
-                                viewModel.setAppLockEnabled(true)
-                            } else {
-                                dialogState = SettingsDialogState.DeviceSecurityRequired
-                            }
-                        } else {
-                            viewModel.setAppLockEnabled(false)
-                        }
-                    }
-                )
-            }
-            if (appLockEnabled) {
-                item {
-                    SettingsItems.LockTimeout(
-                        selectedTimeout = lockTimeout,
-                        onTimeoutSelected = { viewModel.setLockTimeout(it) },
-                        label = stringResource(R.string.label_lock_timeout)
-                    )
-                }
-                item { AppLockTimeoutInfo() }
-            }
-            item { SettingsItems.SectionDivider() }
-
-            item {
-                SettingsSectionHeader(text = stringResource(R.string.section_appearance))
-            }
-            item {
-                ThemeSettingsSection(
-                    selectedTheme = theme,
-                    onThemeSelected = { viewModel.updateTheme(it) },
-                    label = stringResource(R.string.label_theme)
-                )
-            }
-            item { SettingsItems.SectionDivider() }
-
-            item {
-                SettingsSectionHeader(text = stringResource(R.string.screen_data_management_title))
-            }
-            item {
-                SettingsItems.Navigation(
-                    icon = PhosphorIcons.Regular.Export,
-                    title = stringResource(R.string.screen_data_management_title),
-                    subtitle = stringResource(R.string.settings_data_management_desc),
-                    onClick = onNavigateToDataManagement
-                )
-            }
-            item { SettingsItems.SectionDivider() }
-
-            item {
-                SettingsSectionHeader(text = stringResource(R.string.section_about))
-            }
-            item {
-                SettingsItems.Navigation(
-                    icon = PhosphorIcons.Regular.Info,
-                    title = stringResource(R.string.settings_about_spendly),
-                    subtitle = stringResource(R.string.settings_about_desc),
-                    onClick = onNavigateToAbout
+                LinkRow(
+                    SpendlyIcons.Info,
+                    stringResource(R.string.settings_about_spendly),
+                    stringResource(R.string.settings_about_desc),
+                    links.onAbout
                 )
             }
         }
     }
 
-    SettingsDialogs(
-        state = dialogState,
-        onDismiss = { dialogState = SettingsDialogState.None },
-        onOpenAppSettings = {
-            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = Uri.fromParts("package", context.packageName, null)
-            }
-            context.startActivity(intent)
-            dialogState = SettingsDialogState.None
-        },
-        onOpenSecuritySettings = {
-            context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
-            dialogState = SettingsDialogState.None
-        }
-    )
+    val close = { popup = null }
+    when (popup) {
+        SettingsPopup.SMS_ACCESS -> OpenSettingsDialog(
+            icon = SpendlyIcons.Sms,
+            title = stringResource(R.string.title_sms_permission_required),
+            message = stringResource(R.string.msg_sms_permission_required_desc),
+            onOpen = {
+                context.openSettings(
+                    Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", context.packageName, null)
+                    )
+                )
+            },
+            onDismiss = close
+        )
+
+        SettingsPopup.SCREEN_LOCK -> OpenSettingsDialog(
+            icon = SpendlyIcons.Lock,
+            title = stringResource(R.string.title_device_security_required),
+            message = stringResource(R.string.msg_device_security_required_desc),
+            onOpen = { context.openSettings(Intent(Settings.ACTION_SECURITY_SETTINGS)) },
+            onDismiss = close
+        )
+
+        SettingsPopup.LOCK_AFTER -> LockAfterSheet(viewModel, close)
+        null -> Unit
+    }
 }
 
-private object SettingsScreenPermissions {
-    val Sms = arrayOf(
-        android.Manifest.permission.RECEIVE_SMS,
-        android.Manifest.permission.READ_SMS
-    )
+@Composable
+private fun LinkRow(icon: ImageVector, title: String, subtitle: String?, onClick: () -> Unit) {
+    ListRow(title = title, subtitle = subtitle, leading = { IconTile(icon) }, onClick = onClick)
+}
+
+@Composable
+private fun MoneyLinks(viewModel: SettingsViewModel, links: SettingsLinks) {
+    val money by viewModel.money.collectAsStateWithLifecycle()
+    SectionLabel(stringResource(R.string.section_money), topPadding = 4.dp)
+    GroupCard {
+        LinkRow(
+            SpendlyIcons.Bank,
+            stringResource(R.string.title_accounts),
+            money?.accountCount?.let { pluralStringResource(R.plurals.account_count, it, it) },
+            links.onAccounts
+        )
+        LinkRow(
+            SpendlyIcons.Budgets,
+            stringResource(R.string.title_budgets),
+            money?.let { budgetSummary(it) },
+            links.onBudgets
+        )
+        LinkRow(
+            SpendlyIcons.Recurring,
+            stringResource(R.string.settings_recurring_transactions),
+            money?.recurringCount?.let {
+                if (it == 0) stringResource(R.string.none_yet) else stringResource(R.string.active_count, it)
+            },
+            links.onRecurring
+        )
+    }
+}
+
+@Composable
+private fun budgetSummary(money: MoneySummary): String {
+    val left = money.budgetLeft
+    return when {
+        left != null && left >= 0 -> stringResource(R.string.budget_left_this_month, formatRupees(left))
+        left != null -> stringResource(R.string.budget_over_this_month, formatRupees(-left))
+        money.budgetCount == 0 -> stringResource(R.string.none_yet)
+        else -> pluralStringResource(R.plurals.category_budget_count, money.budgetCount, money.budgetCount)
+    }
+}
+
+@Composable
+private fun SmsSettings(viewModel: SettingsViewModel, onDenied: () -> Unit) {
+    val context = LocalContext.current
+    val toaster = LocalToaster.current
+    val scanStarted = stringResource(R.string.msg_scan_started)
+    val readsSms by viewModel.readsSms.collectAsStateWithLifecycle()
+
+    val turnOn = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        if (granted.values.all { it }) viewModel.setReadsSms(true) else onDenied()
+    }
+    val scan = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        if (granted.values.all { it }) {
+            WorkManager.getInstance(context).enqueue(
+                OneTimeWorkRequestBuilder<HistoricalSmsScanWorker>().addTag(HistoricalSmsScanWorker.WORK_TAG).build()
+            )
+            toaster.info(scanStarted, SpendlyIcons.Scan)
+        } else {
+            onDenied()
+        }
+    }
+
+    SectionLabel(stringResource(R.string.section_sms_auto_detection))
+    GroupCard {
+        SwitchRow(
+            icon = SpendlyIcons.Sms,
+            title = stringResource(R.string.settings_enable_sms_auto_detection),
+            subtitle = stringResource(R.string.settings_enable_sms_auto_detection_desc),
+            isOn = readsSms,
+            onChange = { isOn -> if (isOn) turnOn.launch(smsPermissions) else viewModel.setReadsSms(false) }
+        )
+        ListRow(
+            title = stringResource(R.string.settings_scan_historical_sms),
+            subtitle = stringResource(R.string.settings_scan_historical_sms_desc),
+            leading = { IconTile(SpendlyIcons.Scan) },
+            trailing = {
+                QuietButton(stringResource(R.string.button_scan), onClick = { scan.launch(smsPermissions) })
+            }
+        )
+    }
+}
+
+@Composable
+private fun LockSettings(viewModel: SettingsViewModel, onOpen: (SettingsPopup) -> Unit) {
+    val context = LocalContext.current
+    val auth = remember(context) { BiometricAuthManager(context) }
+    val isLockOn by viewModel.isLockOn.collectAsStateWithLifecycle()
+    val timeout by viewModel.lockTimeout.collectAsStateWithLifecycle()
+
+    SectionLabel(stringResource(R.string.section_security))
+    GroupCard {
+        SwitchRow(
+            icon = SpendlyIcons.Lock,
+            title = stringResource(R.string.settings_app_lock),
+            subtitle = stringResource(R.string.settings_app_lock_desc),
+            isOn = isLockOn,
+            onChange = { isOn ->
+                if (isOn && !auth.isDeviceSecure()) onOpen(SettingsPopup.SCREEN_LOCK) else viewModel.setLockOn(isOn)
+            }
+        )
+        if (isLockOn) {
+            LinkRow(SpendlyIcons.Clock, stringResource(R.string.label_lock_timeout), timeout.label()) {
+                onOpen(SettingsPopup.LOCK_AFTER)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LockAfterSheet(viewModel: SettingsViewModel, onDismiss: () -> Unit) {
+    val selected by viewModel.lockTimeout.collectAsStateWithLifecycle()
+    SpendlySheet(title = stringResource(R.string.label_lock_timeout), onDismiss = onDismiss) {
+        SheetNote(stringResource(R.string.msg_app_lock_timeout_desc))
+        LockTimeout.entries.forEach { timeout ->
+            OptionRow(
+                title = timeout.label(),
+                isSelected = timeout == selected,
+                onClick = {
+                    viewModel.setLockTimeout(timeout)
+                    onDismiss()
+                }
+            )
+        }
+    }
+}
+
+private fun Context.openSettings(intent: Intent) {
+    try {
+        startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        startActivity(Intent(Settings.ACTION_SETTINGS))
+    }
 }

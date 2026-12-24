@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.domain.repository
 
+import dev.lanthoor.spendly.core.model.preferences.AppColorScheme
 import dev.lanthoor.spendly.core.model.preferences.AppTheme
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
 import dev.lanthoor.spendly.core.model.preferences.AiEnrichmentSettings
@@ -24,6 +25,11 @@ interface PreferencesRepository {
      * @param theme The theme to set (LIGHT, DARK, or SYSTEM)
      */
     suspend fun setTheme(theme: AppTheme)
+
+    /** The chosen colours. Indigo if none, or one this version doesn't know, is stored. */
+    fun getColorScheme(): Flow<AppColorScheme>
+
+    suspend fun setColorScheme(scheme: AppColorScheme)
 
     /**
      * Get SMS auto-detection enabled state.

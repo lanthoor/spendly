@@ -1,10 +1,6 @@
 package dev.lanthoor.spendly.ui.viewmodel
 
 import android.content.Context
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
@@ -14,17 +10,11 @@ import dev.lanthoor.spendly.data.repository.BudgetRepositoryImpl
 import dev.lanthoor.spendly.data.repository.CategoryRepositoryImpl
 import dev.lanthoor.spendly.data.repository.ExpenseRepositoryImpl
 import dev.lanthoor.spendly.data.repository.IncomeRepositoryImpl
-import dev.lanthoor.spendly.data.repository.PreferencesRepositoryImpl
 import dev.lanthoor.spendly.domain.usecase.dashboard.BuildDashboardSummaryUseCase
 import dev.lanthoor.spendly.ui.screens.dashboard.DashboardUiState
 import dev.lanthoor.spendly.ui.screens.dashboard.DashboardViewModel
 import dev.lanthoor.spendly.utils.TestDataBuilders
-import dev.lanthoor.spendly.core.model.preferences.YearType
 import dev.lanthoor.spendly.utils.createTestDatabase
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -58,9 +48,6 @@ class DashboardViewModelMonthSelectorTest {
     private lateinit var categoryRepository: CategoryRepositoryImpl
     private lateinit var accountRepository: AccountRepositoryImpl
     private lateinit var budgetRepository: BudgetRepositoryImpl
-    private lateinit var preferencesRepository: PreferencesRepositoryImpl
-    private lateinit var dataStore: DataStore<Preferences>
-    private lateinit var testScope: CoroutineScope
     private lateinit var viewModel: DashboardViewModel
 
     // DAOs for direct entity insertion in tests
@@ -71,13 +58,6 @@ class DashboardViewModelMonthSelectorTest {
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         database = createTestDatabase()
-        testScope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
-
-        // Create test DataStore
-        dataStore = PreferenceDataStoreFactory.create(
-            scope = testScope,
-            produceFile = { context.preferencesDataStoreFile("test_prefs_${System.currentTimeMillis()}") }
-        )
 
         // Initialize DAOs
         expenseDao = database.expenseDao()
@@ -89,7 +69,6 @@ class DashboardViewModelMonthSelectorTest {
         categoryRepository = CategoryRepositoryImpl(database.categoryDao())
         accountRepository = AccountRepositoryImpl(database.accountDao())
         budgetRepository = BudgetRepositoryImpl(database.budgetDao())
-        preferencesRepository = PreferencesRepositoryImpl(dataStore)
 
         // Create ViewModel
         viewModel = DashboardViewModel(
@@ -98,7 +77,6 @@ class DashboardViewModelMonthSelectorTest {
             categoryRepository = categoryRepository,
             accountRepository = accountRepository,
             budgetRepository = budgetRepository,
-            preferencesRepository = preferencesRepository,
             buildDashboardSummaryUseCase = BuildDashboardSummaryUseCase()
         )
     }
@@ -106,7 +84,6 @@ class DashboardViewModelMonthSelectorTest {
     @After
     fun tearDown() {
         database.close()
-        testScope.cancel()
     }
 
     @Test
@@ -148,9 +125,9 @@ class DashboardViewModelMonthSelectorTest {
             viewModel.dashboardState.test {
                 val state = awaitItem()
                 if (state is DashboardUiState.Success) {
-                    assertEquals(3, state.financialSummary.selectedMonth)
-                    assertEquals(2025, state.financialSummary.selectedYear)
-                    assertEquals(10000L, state.financialSummary.monthExpenses)
+                    assertEquals(3, viewModel.selectedMonth.value)
+                    assertEquals(2025, viewModel.selectedYear.value)
+                    assertEquals(10000L, state.overview.month.expenses)
                 }
                 cancelAndIgnoreRemainingEvents()
             }
@@ -158,9 +135,6 @@ class DashboardViewModelMonthSelectorTest {
 
     @Test
     fun dashboardState_calendarYearYTD_calculatesFromJanuary() = runTest(timeout = 10.seconds) {
-        // Arrange - Set year type to CALENDAR
-        preferencesRepository.setYearType(YearType.CALENDAR)
-
         // Create expenses across Jan-Mar 2025
         val janExpense = TestDataBuilders.createTestExpenseEntity(
             amount = 5000L,
@@ -188,9 +162,8 @@ class DashboardViewModelMonthSelectorTest {
         viewModel.dashboardState.test {
             val state = awaitItem()
             if (state is DashboardUiState.Success) {
-                assertEquals(YearType.CALENDAR, state.financialSummary.yearType)
-                assertEquals(10000L, state.financialSummary.monthExpenses) // March only
-                assertEquals(22000L, state.financialSummary.ytdExpenses)  // Jan + Feb + Mar
+                assertEquals(10000L, state.overview.month.expenses) // March only
+                assertEquals(22000L, state.overview.calendarYear.expenses)  // Jan + Feb + Mar
             }
             cancelAndIgnoreRemainingEvents()
         }
@@ -198,9 +171,6 @@ class DashboardViewModelMonthSelectorTest {
 
     @Test
     fun dashboardState_financialYearYTD_calculatesFromApril() = runTest(timeout = 10.seconds) {
-        // Arrange - Set year type to FINANCIAL
-        preferencesRepository.setYearType(YearType.FINANCIAL)
-
         // Create expenses from Apr 2024 to Mar 2025
         val aprExpense = TestDataBuilders.createTestExpenseEntity(
             amount = 3000L,
@@ -228,9 +198,8 @@ class DashboardViewModelMonthSelectorTest {
         viewModel.dashboardState.test {
             val state = awaitItem()
             if (state is DashboardUiState.Success) {
-                assertEquals(YearType.FINANCIAL, state.financialSummary.yearType)
-                assertEquals(10000L, state.financialSummary.monthExpenses) // March only
-                assertEquals(18000L, state.financialSummary.ytdExpenses)  // Apr + Jan + Mar
+                assertEquals(10000L, state.overview.month.expenses) // March only
+                assertEquals(18000L, state.overview.financialYear.expenses)  // Apr + Jan + Mar
             }
             cancelAndIgnoreRemainingEvents()
         }
@@ -239,9 +208,6 @@ class DashboardViewModelMonthSelectorTest {
     @Test
     fun dashboardState_financialYearFirstMonth_ytdEqualsMonthExpenses() =
         runTest(timeout = 10.seconds) {
-            // Arrange - Set year type to FINANCIAL
-            preferencesRepository.setYearType(YearType.FINANCIAL)
-
             // Create expense for April 2025 only
             val aprExpense = TestDataBuilders.createTestExpenseEntity(
                 amount = 10000L,
@@ -258,8 +224,8 @@ class DashboardViewModelMonthSelectorTest {
             viewModel.dashboardState.test {
                 val state = awaitItem()
                 if (state is DashboardUiState.Success) {
-                    assertEquals(10000L, state.financialSummary.monthExpenses)
-                    assertEquals(10000L, state.financialSummary.ytdExpenses)
+                    assertEquals(10000L, state.overview.month.expenses)
+                    assertEquals(10000L, state.overview.financialYear.expenses)
                 }
                 cancelAndIgnoreRemainingEvents()
             }
@@ -293,9 +259,9 @@ class DashboardViewModelMonthSelectorTest {
             viewModel.dashboardState.test {
                 val state = awaitItem()
                 if (state is DashboardUiState.Success) {
-                    assertEquals(50000L, state.financialSummary.monthIncome)
-                    assertEquals(10000L, state.financialSummary.monthExpenses)
-                    assertEquals(40000L, state.financialSummary.monthNetBalance)
+                    assertEquals(50000L, state.overview.month.income)
+                    assertEquals(10000L, state.overview.month.expenses)
+                    assertEquals(40000L, state.overview.month.balance)
                 }
                 cancelAndIgnoreRemainingEvents()
             }
@@ -319,9 +285,9 @@ class DashboardViewModelMonthSelectorTest {
         viewModel.dashboardState.test {
             val state = awaitItem()
             if (state is DashboardUiState.Success) {
-                assertEquals(0L, state.financialSummary.monthExpenses)
-                assertEquals(0L, state.financialSummary.monthIncome)
-                assertEquals(0L, state.financialSummary.monthNetBalance)
+                assertEquals(0L, state.overview.month.expenses)
+                assertEquals(0L, state.overview.month.income)
+                assertEquals(0L, state.overview.month.balance)
             }
             cancelAndIgnoreRemainingEvents()
         }

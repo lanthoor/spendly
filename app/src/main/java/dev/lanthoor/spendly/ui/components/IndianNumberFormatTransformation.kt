@@ -82,7 +82,7 @@ class IndianNumberFormatTransformation : VisualTransformation {
  * @param number Number string to format (should not contain decimal point)
  * @return Formatted string with Indian comma placement
  */
-private fun formatIndianNumber(number: String): String {
+internal fun formatIndianNumber(number: String): String {
     if (number.isEmpty() || number.length <= 3) {
         return number
     }

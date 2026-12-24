@@ -101,5 +101,8 @@ data class IncomeEntity(
     val smsConfidence: Float? = null, // Parsing confidence score (0.0-1.0)
 
     @ColumnInfo(name = "sms_timestamp")
-    val smsTimestamp: Long? = null // When SMS was received (Unix timestamp)
+    val smsTimestamp: Long? = null, // When SMS was received (Unix timestamp)
+
+    @ColumnInfo(name = "sms_reviewed", defaultValue = "1")
+    val smsReviewed: Boolean = true // False until someone has checked a transaction read from an SMS
 )

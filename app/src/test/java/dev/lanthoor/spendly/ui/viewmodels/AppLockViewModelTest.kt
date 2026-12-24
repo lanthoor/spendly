@@ -1,0 +1,68 @@
+package dev.lanthoor.spendly.ui.viewmodels
+
+import dev.lanthoor.spendly.core.model.preferences.LockTimeout
+import dev.lanthoor.spendly.domain.repository.PreferencesRepository
+import dev.lanthoor.spendly.testing.FakePreferences
+import dev.lanthoor.spendly.testing.MainThreadRule
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+private const val LEFT_AT = 1_000_000L
+private const val MINUTE = 60_000L
+
+class AppLockViewModelTest {
+    @get:Rule
+    val mainThread = MainThreadRule()
+
+    private val preferences = FakePreferences().apply { isLockOn.value = true }
+    private val viewModel by lazy { AppLockViewModel(preferences) }
+
+    private fun comeBackAfter(millis: Long): Boolean {
+        viewModel.unlock()
+        viewModel.onBackground(LEFT_AT)
+        viewModel.onForeground(LEFT_AT + millis)
+        return viewModel.isLocked.value
+    }
+
+    @Test
+    fun `the app starts locked and opens once unlocked`() {
+        assertTrue(viewModel.isLocked.value)
+        viewModel.onForeground(LEFT_AT)
+        assertTrue(viewModel.isLocked.value)
+        viewModel.unlock()
+        assertFalse(viewModel.isLocked.value)
+    }
+
+    @Test
+    fun `coming back locks the app once the chosen time is over`() {
+        preferences.timeout.value = LockTimeout.ONE_MINUTE
+        assertFalse(comeBackAfter(MINUTE - 1))
+        assertTrue(comeBackAfter(MINUTE))
+
+        preferences.timeout.value = LockTimeout.IMMEDIATELY
+        assertTrue(comeBackAfter(0))
+    }
+
+    @Test
+    fun `without the lock the app is never locked`() {
+        preferences.isLockOn.value = false
+        assertFalse(viewModel.isLocked.value)
+        assertFalse(comeBackAfter(60 * MINUTE))
+    }
+
+    @Test
+    fun `until the setting is known the app stays locked`() {
+        val slow = object : PreferencesRepository by preferences {
+            override fun getAppLockEnabled(): Flow<Boolean> = flow { awaitCancellation() }
+        }
+        val waiting = AppLockViewModel(slow)
+        waiting.onBackground(LEFT_AT)
+        waiting.onForeground(LEFT_AT + 1)
+        assertTrue(waiting.isLocked.value)
+    }
+}

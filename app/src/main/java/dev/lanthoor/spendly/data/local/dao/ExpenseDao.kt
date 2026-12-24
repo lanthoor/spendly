@@ -25,6 +25,10 @@ interface ExpenseDao {
     @Update
     suspend fun update(expense: ExpenseEntity)
 
+    /** Records whether someone has checked a transaction that was read from an SMS. */
+    @Query("UPDATE expenses SET sms_reviewed = :reviewed WHERE id = :id")
+    suspend fun setSmsReviewed(id: Long, reviewed: Boolean)
+
     @Delete
     suspend fun delete(expense: ExpenseEntity)
 

@@ -1,55 +1,57 @@
 #!/usr/bin/env python3
 """
-Test Data Generator for Spendly App
-Generates 130 transactions per month (30 SMS + 100 DB) spread across 4 random days for the last 6 months
+Test data generator for the Spendly app.
 
-IMPORTANT REQUIREMENTS:
-- Android SDK platform-tools (adb) must be in your PATH
-- Emulator must use a "Google APIs" image (not "Google Play") for rooting
-- sqlite3 must be available on the emulator
-- SMS sending uses time-shift method for accurate timestamps (requires root)
+Makes 130 transactions a month: 100 written straight to the app's database and 30 sent as bank SMS,
+which the app reads the way it reads real ones. The bank SMS land on 4 random days of each month.
 
-STRATEGY:
-For each day:
-  1. Set device date to target day (10 AM)
-  2. Kill the Spendly app
-  3. Launch the Spendly app
-  4. Send all SMS for that day (each SMS body contains the date in format "13-Dec-24")
-  5. Wait for app to process SMS
-  6. Repeat for next day
+Works on a running Android emulator only, never on a phone, and needs a debug build of the app.
+Needs the adbutils package (see TEST_DATA_README.md). --dry-run needs neither.
 
-DEBUGGING:
-If transactions are still showing current date instead of historical dates:
-1. Check the debug output - it will show:
-   - Device date after setting
-   - SMS date embedded in message body
-2. The SMS body MUST contain dates in format "13-Dec-24" (or "13Dec24" for SBI)
-3. The Spendly app parser looks for this pattern in the SMS text
-4. If the date pattern doesn't match, it falls back to SMS receipt timestamp
+How it works:
+- Database: the app is stopped, its database is copied to this computer, changed and checked here, and
+  copied back. A backup is kept under logs/test-input-backups/, and is put back if anything fails.
+- SMS: sent through the emulator's own console. The app takes the date from the message text, so the
+  emulator's clock is left alone and no root access is needed.
 """
 
-import subprocess
-import json
-import random
 import argparse
+import calendar
+import hashlib
+import json
+import os
+import random
+import shutil
+import socket
+import sqlite3
 import sys
-from datetime import datetime
-from pathlib import Path
 import time
+from collections import namedtuple
+from contextlib import closing
+from datetime import datetime, timedelta
+from pathlib import Path
 
 # =============== CONFIGURATION ===============
 
-# Use adb from PATH (ensure Android SDK platform-tools is in your PATH)
-ADB_PATH = "adb"
+APP = "dev.lanthoor.spendly"
+APP_ACTIVITY = ".MainActivity"
+DATABASE = "databases/spendly_database"
+SETTINGS = "files/datastore/settings.preferences_pb"
+SMS_SETTING = b"sms_auto_detection"
+SMS_PERMISSIONS = ("android.permission.RECEIVE_SMS", "android.permission.READ_SMS")
 
-PROJECT_DIR = Path(__file__).parent
+PROJECT_DIR = Path(__file__).resolve().parent
 DATA_DIR = PROJECT_DIR / "data"
+BACKUP_DIR = PROJECT_DIR / "logs" / "test-input-backups"
 
-# Transaction configuration (defaults)
-TRANSACTIONS_PER_MONTH = 30
 SMS_PER_MONTH = 30
 DB_PER_MONTH = 100
 DAYS_PER_MONTH = 4  # Spread SMS across 4 random days per month
+EARLIEST_HOUR = 8
+
+
+class ScriptError(Exception):
+    """A problem to explain to whoever runs the script, without a stack trace."""
 
 # Base category distributions (will be randomized per month)
 BASE_EXPENSE_CATEGORY_WEIGHTS = {
@@ -111,39 +113,18 @@ ACCOUNT_DISTRIBUTION = {
 
 def load_merchants():
     """Load merchant data from JSON file"""
-    with open(DATA_DIR / "merchants.json", "r") as f:
+    with open(DATA_DIR / "merchants.json", "r", encoding="utf-8") as f:
         return json.load(f)
 
 def load_sms_templates():
     """Load SMS templates from JSON file"""
-    with open(DATA_DIR / "sms_templates.json", "r") as f:
+    with open(DATA_DIR / "sms_templates.json", "r", encoding="utf-8") as f:
         return json.load(f)
 
 MERCHANTS_DATA = load_merchants()
 SMS_TEMPLATES_DATA = load_sms_templates()
 
 # =============== UTILITY FUNCTIONS ===============
-
-def run_adb_command(command, description="", check=True):
-    """Execute ADB command and return output"""
-    full_command = f"{ADB_PATH} {command}"
-    try:
-        result = subprocess.run(
-            full_command,
-            shell=True,
-            capture_output=True,
-            text=True,
-            check=check
-        )
-        return result.stdout.strip()
-    except subprocess.CalledProcessError as e:
-        print(f"❌ Error executing: {description}")
-        print(f"   Command: {full_command}")
-        print(f"   Error: {e.stderr}")
-        if check:
-            sys.exit(1)
-        return None
-
 
 def format_amount_for_sms(amount_in_paise):
     """Format amount in Indian currency format for SMS (e.g., 1,234.50)"""
@@ -195,83 +176,39 @@ def generate_description(category_id, merchant, is_income=False):
 
     return random.choice(descriptions)
 
-def generate_random_date(month, year, existing_dates):
-    """Generate random datetime for given month, avoiding heavy clustering"""
-    month_num = datetime.strptime(month, "%b").month
-    days_in_month = 31 if month_num in [1,3,5,7,8,10,12] else 30 if month_num != 2 else 28
+def month_limit(year, month, end):
+    """The last moment of a month that may be used, never after the end date"""
+    last_day = calendar.monthrange(year, month)[1]
+    return min(datetime(year, month, last_day, 23, 59, 59), end)
 
-    # Try to find a date that's not too clustered
-    max_attempts = 10
-    for _ in range(max_attempts):
-        day = random.randint(1, days_in_month)
-        hour = random.randint(8, 23)
-        minute = random.randint(0, 59)
-        second = random.randint(0, 59)
+def is_near(moment, others, seconds):
+    return any(abs((moment - other).total_seconds()) < seconds for other in others)
 
-        dt = datetime(year, month_num, day, hour, minute, second)
+def random_moment(start, limit):
+    """Random time between start and limit, during the day where possible"""
+    seconds = max(0, int((limit - start).total_seconds()))
+    for _ in range(50):
+        moment = start + timedelta(seconds=random.randint(0, seconds))
+        if moment.hour >= EARLIEST_HOUR:
+            return moment
+    return start + timedelta(seconds=random.randint(0, seconds))
 
-        # Check if this datetime is too close to existing ones (within 5 minutes)
-        too_close = any(abs((dt - existing).total_seconds()) < 300 for existing in existing_dates)
-        if not too_close:
-            return dt
+def random_spaced_moment(start, limit, existing, gap_seconds):
+    """Like random_moment, but away from the moments already used, if there is room"""
+    for _ in range(10):
+        moment = random_moment(start, limit)
+        if not is_near(moment, existing, gap_seconds):
+            return moment
+    return random_moment(start, limit)
 
-    # If all attempts failed, just return a random datetime
-    day = random.randint(1, days_in_month)
-    hour = random.randint(8, 23)
-    minute = random.randint(0, 59)
-    second = random.randint(0, 59)
-    return datetime(year, month_num, day, hour, minute, second)
-
-def generate_random_days(month, year, num_days):
-    """Generate random days in a month for spreading transactions"""
-    month_num = datetime.strptime(month, "%b").month
-    days_in_month = 31 if month_num in [1,3,5,7,8,10,12] else 30 if month_num != 2 else 28
-
-    # Generate unique random days
-    selected_days = random.sample(range(1, days_in_month + 1), min(num_days, days_in_month))
-    return sorted(selected_days)
-
-def generate_random_time_for_day(year, month_num, day, existing_times):
-    """Generate random time for a specific day, avoiding clustering"""
-    max_attempts = 10
-    for _ in range(max_attempts):
-        hour = random.randint(8, 23)
-        minute = random.randint(0, 59)
-        second = random.randint(0, 59)
-
-        dt = datetime(year, month_num, day, hour, minute, second)
-
-        # Check if this time is too close to existing ones (within 2 minutes)
-        too_close = any(abs((dt - existing).total_seconds()) < 120 for existing in existing_times)
-        if not too_close:
-            return dt
-
-    # If all attempts failed, just return a random time
-    hour = random.randint(8, 23)
-    minute = random.randint(0, 59)
-    second = random.randint(0, 59)
-    return datetime(year, month_num, day, hour, minute, second)
+def generate_random_days(limit, num_days):
+    """Random days of the month, up to the limit"""
+    return sorted(random.sample(range(1, limit.day + 1), min(num_days, limit.day)))
 
 def format_date_for_sms(dt, bank_key):
-    """Format date based on bank requirements"""
-    if bank_key == "SBIPSG":
-        # SBI uses no dashes: 13Dec24
-        # Ensure month is capitalized (e.g., "Dec" not "DEC" or "dec")
-        month = dt.strftime("%b")  # Get abbreviated month name
-        day = dt.strftime("%d")
-        year = dt.strftime("%y")
-        # Capitalize first letter, lowercase rest (matches parser regex)
-        month = month[0].upper() + month[1:].lower()
-        return f"{day}{month}{year}"
-    else:
-        # Most banks use: 13-Dec-24
-        # Ensure month is capitalized (e.g., "Dec" not "DEC" or "dec")
-        month = dt.strftime("%b")  # Get abbreviated month name
-        day = dt.strftime("%d")
-        year = dt.strftime("%y")
-        # Capitalize first letter, lowercase rest (matches parser regex)
-        month = month[0].upper() + month[1:].lower()
-        return f"{day}-{month}-{year}"
+    """Format date based on bank requirements: 13Dec24 for SBI, 13-Dec-24 for the others"""
+    day, month, year = f"{dt.day:02d}", calendar.month_abbr[dt.month], f"{dt.year % 100:02d}"
+    return f"{day}{month}{year}" if bank_key == "SBIPSG" else f"{day}-{month}-{year}"
 
 def generate_reference_number():
     """Generate random UPI reference number"""
@@ -281,35 +218,12 @@ def generate_balance():
     """Generate random account balance for SMS"""
     return f"{random.randint(10000, 150000):,.2f}"
 
-def generate_month_list(months_back, end_date=None):
-    """Generate list of (month, year) tuples going back from end_date"""
-    if end_date is None:
-        end_date = datetime.now()
+def generate_month_list(months_back, end):
+    """(year, month) pairs ending with the end date's month, oldest first"""
+    last = end.year * 12 + end.month - 1
+    return [(index // 12, index % 12 + 1) for index in range(last - months_back + 1, last + 1)]
 
-    month_list = []
-    current_date = end_date
-
-    for _ in range(months_back):
-        month_list.append((current_date.strftime("%b"), current_date.year))
-        # Go back one month
-        if current_date.month == 1:
-            current_date = current_date.replace(year=current_date.year - 1, month=12)
-        else:
-            # Handle day overflow (e.g., Jan 31 -> Feb 28)
-            try:
-                current_date = current_date.replace(month=current_date.month - 1)
-            except ValueError:
-                # Day doesn't exist in previous month (e.g., Jan 31 -> Feb 31)
-                # Set to last day of previous month
-                if current_date.month == 1:
-                    current_date = current_date.replace(year=current_date.year - 1, month=12, day=28)
-                else:
-                    current_date = current_date.replace(month=current_date.month - 1, day=28)
-
-    # Reverse to go chronologically (oldest first)
-    return list(reversed(month_list))
-
-def randomize_category_distribution(base_weights, total_count, variation=0.3):
+def randomize_category_distribution(base_weights, total_count, variation):
     """
     Generate randomized category distribution based on base weights
     variation: 0.0-1.0, how much to vary from base (0.3 = ±30%)
@@ -364,7 +278,7 @@ def generate_sms_message(bank_key, is_expense, amount_in_paise, merchant, date, 
 
     # Format date
     date_str = format_date_for_sms(date, bank_key)
-    date_nosep = date.strftime("%d%b%y")
+    date_nosep = format_date_for_sms(date, "SBIPSG")
 
     # Generate description
     description = merchant if is_expense else (source if source else merchant)
@@ -391,19 +305,18 @@ def generate_sms_message(bank_key, is_expense, amount_in_paise, merchant, date, 
 
     return sender, message
 
-def generate_sms_transactions(month, year, count, account_ids, days_per_month):
-    """Generate SMS transactions for a month, grouped by day"""
-    month_num = datetime.strptime(month, "%b").month
+Sms = namedtuple("Sms", "sender message timestamp")
 
-    # Select random days for this month
-    selected_days = generate_random_days(month, year, days_per_month)
+def generate_sms_transactions(year, month, count, days_per_month, variation, end):
+    """Generate the SMS of a month, oldest first"""
+    limit = month_limit(year, month, end)
+    selected_days = generate_random_days(limit, days_per_month)
 
     # Distribute count across days
     sms_per_day = count // len(selected_days)
     remainder = count % len(selected_days)
 
-    # Group SMS by day
-    sms_by_day = {}
+    messages = []
 
     # Calculate expense/income split (85% expense, 15% income)
     expense_count = int(count * 0.85)
@@ -411,10 +324,10 @@ def generate_sms_transactions(month, year, count, account_ids, days_per_month):
 
     # Generate randomized distributions for this month
     expense_distribution = randomize_category_distribution(
-        BASE_EXPENSE_CATEGORY_WEIGHTS, expense_count, variation=0.3
+        BASE_EXPENSE_CATEGORY_WEIGHTS, expense_count, variation
     )
     income_distribution = randomize_category_distribution(
-        BASE_INCOME_CATEGORY_WEIGHTS, income_count, variation=0.3
+        BASE_INCOME_CATEGORY_WEIGHTS, income_count, variation
     )
 
     # Get bank distribution
@@ -484,7 +397,8 @@ def generate_sms_transactions(month, year, count, account_ids, days_per_month):
         # Calculate how many SMS for this day
         day_count = sms_per_day + (1 if day_idx < remainder else 0)
 
-        day_sms = []
+        day_start = datetime(year, month, day)
+        day_limit = min(day_start.replace(hour=23, minute=59, second=59), limit)
         existing_times = []
 
         for _ in range(day_count):
@@ -495,7 +409,7 @@ def generate_sms_transactions(month, year, count, account_ids, days_per_month):
             txn_index += 1
 
             # Generate time for this transaction
-            date = generate_random_time_for_day(year, month_num, day, existing_times)
+            date = random_spaced_moment(day_start, day_limit, existing_times, 120)
             existing_times.append(date)
 
             # Generate SMS
@@ -510,22 +424,20 @@ def generate_sms_transactions(month, year, count, account_ids, days_per_month):
                     date, txn["account_hint"], txn["balance"], source=txn["source"]
                 )
 
-            timestamp_ms = int(date.timestamp() * 1000)
-            day_sms.append((sender, message, timestamp_ms))
+            messages.append(Sms(sender, message, int(date.timestamp() * 1000)))
 
-        # Sort by timestamp within the day
-        day_sms.sort(key=lambda x: x[2])
-
-        # Store with day as key
-        day_date = datetime(year, month_num, day)
-        sms_by_day[day_date] = day_sms
-
-    return sms_by_day
+    return sorted(messages, key=lambda sms: sms.timestamp)
 
 # =============== DATABASE TRANSACTION GENERATION ===============
 
-def generate_db_transactions(month, year, count, account_ids):
+# Must match the names in the app's IncomeSource enum
+INCOME_SOURCES = {
+    101: "SALARY", 102: "FREELANCE", 103: "BUSINESS", 106: "INTEREST", 108: "REFUND", 109: "BONUS",
+}
+
+def generate_db_transactions(year, month, count, account_ids, variation, end):
     """Generate database transactions for a month"""
+    start, limit = datetime(year, month, 1), month_limit(year, month, end)
     transactions = []
     existing_dates = []
 
@@ -535,10 +447,10 @@ def generate_db_transactions(month, year, count, account_ids):
 
     # Generate randomized distributions for this month
     expense_distribution = randomize_category_distribution(
-        BASE_EXPENSE_CATEGORY_WEIGHTS, expense_count, variation=0.3
+        BASE_EXPENSE_CATEGORY_WEIGHTS, expense_count, variation
     )
     income_distribution = randomize_category_distribution(
-        BASE_INCOME_CATEGORY_WEIGHTS, income_count, variation=0.3
+        BASE_INCOME_CATEGORY_WEIGHTS, income_count, variation
     )
 
     # Generate expenses
@@ -553,7 +465,7 @@ def generate_db_transactions(month, year, count, account_ids):
         amount = generate_random_amount(category_id)
         merchant = generate_merchant(category_id, is_income=False)
         description = generate_description(category_id, merchant, is_income=False)
-        date = generate_random_date(month, year, existing_dates)
+        date = random_spaced_moment(start, limit, existing_dates, 300)
         existing_dates.append(date)
         account_id = generate_random_account(account_ids)
 
@@ -583,42 +495,18 @@ def generate_db_transactions(month, year, count, account_ids):
         amount = generate_random_amount(category_id)
         source = generate_merchant(category_id, is_income=True)
         description = generate_description(category_id, source, is_income=True)
-        date = generate_random_date(month, year, existing_dates)
+        date = random_spaced_moment(start, limit, existing_dates, 300)
         existing_dates.append(date)
         account_id = generate_random_account(account_ids)
 
         timestamp_ms = int(date.timestamp() * 1000)
         created_at = int(time.time() * 1000)
 
-        # Determine income source enum (must match IncomeSource enum in Enums.kt)
-        # Valid values: SALARY, FREELANCE, INVESTMENT, GIFTS, REFUND, BUSINESS, RENTAL, INTEREST, BONUS, OTHER
-        # Category ID to IncomeSource mapping:
-        if category_id == 101:
-            source_enum = "SALARY"
-        elif category_id == 102:
-            source_enum = "FREELANCE"
-        elif category_id == 103:
-            source_enum = "BUSINESS"
-        elif category_id == 106:
-            source_enum = "INTEREST"
-        elif category_id == 108:
-            source_enum = "REFUND"
-        elif category_id == 109:
-            source_enum = "BONUS"  # Bonus/Incentive category
-        elif category_id == 11:
-            source_enum = "INVESTMENT"  # Investment category
-        elif category_id == 9:
-            source_enum = "GIFTS"  # Gift Received category
-        elif category_id == 3:
-            source_enum = "RENTAL"  # Rental Income category
-        else:
-            source_enum = "OTHER"
-
         transactions.append({
             "type": "income",
             "amount": amount,
             "category_id": category_id,
-            "source": source_enum,
+            "source": INCOME_SOURCES.get(category_id, "OTHER"),
             "date": timestamp_ms,
             "description": description,
             "account_id": account_id,
@@ -631,501 +519,384 @@ def generate_db_transactions(month, year, count, account_ids):
 
     return transactions
 
-# =============== SMS SENDING WITH TIME-SHIFT ===============
+# =============== EMULATOR ===============
 
-def root_device():
-    """Root the device/emulator for time manipulation"""
-    print("\n🔓 Rooting device for time manipulation...")
-    result = run_adb_command("root", "Root device", check=False)
-    if result is None:
-        print("   ⚠️  Warning: Failed to root device. SMS timestamps may not work correctly.")
-        print("   Make sure you're using a 'Google APIs' emulator image, not 'Google Play'.")
-        return False
-    time.sleep(2)  # Wait for root to take effect
-    print("   ✅ Device rooted")
-    return True
+def find_adb():
+    """The Android SDK's own adb, so that only one version of its server runs"""
+    if os.environ.get("ADBUTILS_ADB_PATH"):
+        return
+    name = "adb.exe" if os.name == "nt" else "adb"
+    roots = [os.environ.get("ANDROID_HOME"), os.environ.get("ANDROID_SDK_ROOT")]
+    if os.environ.get("LOCALAPPDATA"):
+        roots.append(Path(os.environ["LOCALAPPDATA"]) / "Android" / "Sdk")
+    roots += [Path.home() / "Library" / "Android" / "sdk", Path.home() / "Android" / "Sdk"]
+    for root in filter(None, roots):
+        adb = Path(root) / "platform-tools" / name
+        if adb.is_file():
+            os.environ["ADBUTILS_ADB_PATH"] = str(adb)
+            return
 
-def disable_auto_time():
-    """Disable automatic time synchronization"""
-    print("   Disabling automatic time sync...")
-    run_adb_command("shell settings put global auto_time 0", check=False)
-    run_adb_command("shell settings put global auto_time_zone 0", check=False)
-
-def enable_auto_time():
-    """Re-enable automatic time synchronization"""
-    print("\n🕐 Re-enabling automatic time sync...")
-    run_adb_command("shell settings put global auto_time 1", check=False)
-    run_adb_command("shell settings put global auto_time_zone 1", check=False)
-
-def set_device_date(target_date):
-    """Set the device/emulator system time to a specific date (10 AM)"""
-    # Set to 10 AM of the target date
-    dt = datetime(target_date.year, target_date.month, target_date.day, 10, 0, 0)
-    # Format: MMDDhhmm[[CC]YY][.ss]
-    date_str = dt.strftime("%m%d%H%M%Y.%S")
-    run_adb_command(f"shell date {date_str}", "Set device date", check=False)
-    # Broadcast time change to notify apps
-    run_adb_command("shell am broadcast -a android.intent.action.TIME_SET", check=False)
-    time.sleep(2)  # Wait longer for time to take effect
-
-    # Verify the date was set correctly
-    verify_date = run_adb_command("shell date", "Verify device date", check=False)
-    if verify_date:
-        print(f"         Device date verified: {verify_date}")
-
-def get_current_host_time():
-    """Get current host system time in emulator date format"""
-    return datetime.now().strftime("%m%d%H%M%Y.%S")
-
-def reset_device_time():
-    """Reset device time to current host time"""
-    current_time = get_current_host_time()
-    run_adb_command(f"shell date {current_time}", check=False)
-    run_adb_command("shell am broadcast -a android.intent.action.TIME_SET", check=False)
-
-def kill_app():
-    """Force stop the Spendly app"""
-    run_adb_command("shell am force-stop dev.lanthoor.spendly", "Kill app", check=False)
-    time.sleep(1)
-
-def launch_app():
-    """Launch the Spendly app"""
-    run_adb_command("shell am start -n dev.lanthoor.spendly/.MainActivity", "Launch app", check=False)
-    time.sleep(5)  # Wait longer for app to fully initialize and register SMS receiver
-
-def send_sms_simple(sender, message, debug=False):
-    """Send single SMS via ADB without time manipulation"""
-    if debug:
-        # Extract date from message for debugging
-        import re
-        date_match = re.search(r'(\d{2}-\w{3}-\d{2})', message)
-        if date_match:
-            print(f"         SMS contains date: {date_match.group(1)}")
-        else:
-            print(f"         WARNING: No date found in SMS body!")
-
-    # Escape single quotes in message
-    escaped_message = message.replace("'", "'\\''")
-    command = f"emu sms send {sender} '{escaped_message}'"
-    run_adb_command(command, check=False)
-    time.sleep(0.3)  # Brief delay between SMS
-
-def send_sms_by_day(sms_by_day):
-    """Send SMS messages grouped by day, restarting app for each day"""
-    total_days = len(sms_by_day)
-    total_sms = sum(len(sms_list) for sms_list in sms_by_day.values())
-
-    print(f"\n📱 Sending {total_sms} SMS messages across {total_days} days...")
-    print("   Strategy: Set date → Kill app → Launch app → Send SMS for that day")
-
-    # Root device and disable auto time
-    if not root_device():
-        print("   ⚠️  Warning: Continuing without root. Timestamps may be incorrect.")
-    disable_auto_time()
-
-    # Sort days chronologically
-    sorted_days = sorted(sms_by_day.keys())
-
-    total_sent = 0
-    total_failed = 0
-
-    for day_idx, day_date in enumerate(sorted_days, 1):
-        sms_list = sms_by_day[day_date]
-        day_str = day_date.strftime("%Y-%m-%d")
-
-        print(f"\n   📅 Day {day_idx}/{total_days}: {day_str} ({len(sms_list)} messages)")
-
-        # 1. Set device date
-        print(f"      Setting device date to {day_str}...")
-        set_device_date(day_date)
-
-        # 2. Kill app
-        print(f"      Killing app...")
-        kill_app()
-
-        # 3. Launch app
-        print(f"      Launching app...")
-        launch_app()
-
-        # 4. Send all SMS for this day
-        print(f"      Sending {len(sms_list)} SMS...")
-        for idx, (sender, message, timestamp_ms) in enumerate(sms_list):
-            try:
-                # Debug first SMS of each day
-                debug = (idx == 0)
-                if debug:
-                    sms_date = datetime.fromtimestamp(timestamp_ms / 1000)
-                    print(f"         First SMS timestamp: {sms_date.strftime('%Y-%m-%d %H:%M:%S')}")
-                send_sms_simple(sender, message, debug=debug)
-                total_sent += 1
-            except Exception as e:
-                print(f"         ❌ Failed: {str(e)[:50]}")
-                total_failed += 1
-
-        # 5. Wait for app to process
-        print(f"      Waiting for app to process SMS...")
-        time.sleep(5)  # Wait longer to ensure all SMS are processed
-
-    # Reset device time to current time
-    print("\n🕐 Resetting device time to current...")
-    reset_device_time()
-    enable_auto_time()
-
-    print(f"\n   ✅ Total Sent: {total_sent}, ❌ Total Failed: {total_failed}")
-    return total_sent, total_failed
-
-# =============== DATABASE INSERTION ===============
-
-def inject_transaction_batch(transactions, batch_size=100):
-    """Inject transactions into database in batches"""
-    total = len(transactions)
-    inserted = 0
-    failed = 0
-
-    print(f"\n💾 Inserting {total} database transactions...")
-
-    # Process in batches using heredoc to avoid escaping issues
-    for i in range(0, total, batch_size):
-        batch = transactions[i:i+batch_size]
-
-        # Build SQL statements for batch
-        sql_lines = ["BEGIN TRANSACTION;"]
-
-        for txn in batch:
-            # Escape single quotes in description by doubling them (SQL standard)
-            description = txn['description'].replace("'", "''")
-
-            if txn["type"] == "expense":
-                sql = f"INSERT INTO expenses (amount, category_id, date, description, account_id, created_at, modified_at, sms_source_id, sms_body, sms_confidence, sms_timestamp) VALUES ({txn['amount']}, {txn['category_id']}, {txn['date']}, '{description}', {txn['account_id']}, {txn['created_at']}, {txn['modified_at']}, NULL, NULL, NULL, NULL);"
-            else:
-                source = txn['source'].replace("'", "''")
-                sql = f"INSERT INTO income (amount, category_id, source, date, description, account_id, is_recurring, linked_expense_id, created_at, modified_at, sms_source_id, sms_body, sms_confidence, sms_timestamp) VALUES ({txn['amount']}, {txn['category_id']}, '{source}', {txn['date']}, '{description}', {txn['account_id']}, 0, NULL, {txn['created_at']}, {txn['modified_at']}, NULL, NULL, NULL, NULL);"
-
-            sql_lines.append(sql)
-
-        sql_lines.append("COMMIT;")
-        full_sql = "\n".join(sql_lines)
-
-        # Use heredoc to pass SQL without shell escaping issues
-        heredoc_command = f"""shell << 'EOF'
-run-as dev.lanthoor.spendly sqlite3 /data/data/dev.lanthoor.spendly/databases/spendly_database << 'SQL'
-{full_sql}
-SQL
-EOF
-"""
-
-        # Execute batch using subprocess with shell=True and stdin
-        try:
-            process = subprocess.run(
-                f"{ADB_PATH} {heredoc_command}",
-                shell=True,
-                capture_output=True,
-                text=True,
-                timeout=30
-            )
-
-            if process.returncode == 0:
-                inserted += len(batch)
-                print(f"   Batch {i//batch_size + 1}/{(total + batch_size - 1)//batch_size} ✅ ({len(batch)} transactions)")
-            else:
-                failed += len(batch)
-                print(f"   Batch {i//batch_size + 1}/{(total + batch_size - 1)//batch_size} ❌ Error: {process.stderr[:100]}")
-        except Exception as e:
-            failed += len(batch)
-            print(f"   Batch {i//batch_size + 1}/{(total + batch_size - 1)//batch_size} ❌ Exception: {str(e)[:100]}")
-
-    print(f"   ✅ Total Inserted: {inserted}, ❌ Total Failed: {failed}")
-    return inserted
-
-# =============== SETUP & INITIALIZATION ===============
-
-def verify_adb_connection():
-    """Verify ADB is connected to device"""
-    print("🔌 Verifying ADB connection...")
-    result = run_adb_command("devices", "Check ADB devices")
-
-    if "emulator" not in result and "device" not in result:
-        print("❌ No device/emulator connected. Please start the emulator first.")
-        sys.exit(1)
-
-    print("   ✅ Device connected")
-
-def grant_permissions():
-    """Grant required permissions to app"""
-    print("\n🔐 Granting permissions...")
-
-    # Core SMS permissions (required)
-    required_permissions = [
-        "android.permission.RECEIVE_SMS",
-        "android.permission.READ_SMS",
-    ]
-
-    # Optional permissions (may not exist on older Android versions)
-    optional_permissions = [
-        "android.permission.POST_NOTIFICATIONS",  # Android 13+ only
-    ]
-
-    # Grant required permissions
-    for perm in required_permissions:
-        run_adb_command(f"shell pm grant dev.lanthoor.spendly {perm}", f"Grant {perm}")
-
-    # Grant optional permissions (ignore errors)
-    for perm in optional_permissions:
-        result = run_adb_command(f"shell pm grant dev.lanthoor.spendly {perm}", f"Grant {perm}", check=False)
-        if result is None:
-            print(f"   ⚠️  Skipped {perm} (not available on this Android version)")
-
-    print("   ✅ Permissions granted")
-
-def setup_app():
-    """Initial app setup"""
-    print("\n🚀 Setting up Spendly app...")
-    # Launch once to ensure app is installed and initialized
-    run_adb_command("shell am start -n dev.lanthoor.spendly/.MainActivity", "Launch app")
-    print("   ⏳ Waiting for app initialization...")
-    time.sleep(5)
-    run_adb_command("shell am force-stop dev.lanthoor.spendly", "Stop app", check=False)
-    print("   ✅ App setup complete")
-
-def create_custom_accounts():
-    """Create custom accounts (Credit Card, Debit Card) if they don't exist"""
-    print("\n💳 Creating custom accounts...")
-
-    timestamp = int(time.time() * 1000)
-
-    # SQL to create accounts if they don't exist
-    sql_statements = ["BEGIN TRANSACTION;"]
-
-    # Credit Card account
-    sql_statements.append(
-        f"INSERT OR IGNORE INTO accounts (name, type, icon, color, is_custom, sort_order, created_at, modified_at) "
-        f"VALUES ('Credit Card', 'CARD', 'creditcard', -65536, 1, 2, {timestamp}, {timestamp});"
-    )
-
-    # Debit Card account
-    sql_statements.append(
-        f"INSERT OR IGNORE INTO accounts (name, type, icon, color, is_custom, sort_order, created_at, modified_at) "
-        f"VALUES ('Debit Card', 'CARD', 'creditcard', -16776961, 1, 3, {timestamp}, {timestamp});"
-    )
-
-    sql_statements.append("COMMIT;")
-    full_sql = "\n".join(sql_statements)
-
-    # Execute using heredoc
-    heredoc_command = f"""shell << 'EOF'
-run-as dev.lanthoor.spendly sqlite3 /data/data/dev.lanthoor.spendly/databases/spendly_database << 'SQL'
-{full_sql}
-SQL
-EOF
-"""
-
+def connect(serial):
+    """The emulator to use. Phones are always refused, because this script changes the app's data."""
+    find_adb()
     try:
-        process = subprocess.run(
-            f"{ADB_PATH} {heredoc_command}",
-            shell=True,
-            capture_output=True,
-            text=True,
-            timeout=30
+        import adbutils
+    except ImportError:
+        raise ScriptError("The adbutils package is missing. TEST_DATA_README.md says how to install it.")
+
+    running = [d.serial for d in adbutils.adb.list() if d.state == "device" and d.serial.startswith("emulator-")]
+    if serial is None:
+        if not running:
+            raise ScriptError("No emulator is running. Start one and try again.")
+        if len(running) > 1:
+            raise ScriptError(f"Several emulators are running ({', '.join(running)}). Pick one with --serial.")
+        serial = running[0]
+    elif not serial.startswith("emulator-"):
+        raise ScriptError(f"{serial} is not an emulator. This script never changes a real phone.")
+    elif serial not in running:
+        raise ScriptError(f"{serial} is not running. Running emulators: {', '.join(running) or 'none'}.")
+
+    device = adbutils.adb.device(serial=serial)
+    if run(device, ["getprop", "ro.boot.qemu"]).strip() != "1" and run(device, ["getprop", "ro.kernel.qemu"]).strip() != "1":
+        raise ScriptError(f"{serial} does not look like an emulator. Nothing was changed.")
+    if device.shell2(["run-as", APP, "id"], v2=True).returncode != 0:
+        raise ScriptError(f"Install a debug build of {APP} on {serial} first.")
+    return device
+
+def run(device, command):
+    """Run a command on the emulator and return what it printed. Fails when the command fails."""
+    result = device.shell2(command, v2=True)
+    if result.returncode != 0:
+        raise ScriptError(f"A command failed on the emulator: {result.command}\n{result.stderr or result.stdout}")
+    return result.stdout
+
+def read_app_file(device, path):
+    """The bytes of a file in the app's private folder, or None when there is no such file"""
+    if device.shell2(["run-as", APP, "test", "-f", path], v2=True).returncode != 0:
+        return None
+    result = device.shell2(["run-as", APP, "cat", path], v2=True, encoding=None)
+    if result.returncode != 0:
+        raise ScriptError(f"Couldn't read {path} from the app.")
+    return result.stdout
+
+def start_app(device):
+    device.app_start(APP, APP_ACTIVITY)
+
+# =============== DATABASE ===============
+
+def copy_database(device, folder):
+    """Copy the database, with changes that are still in its log, into a folder. Returns its path."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for suffix in ("", "-wal", "-shm"):
+        content = read_app_file(device, DATABASE + suffix)
+        if content is not None:
+            (folder / ("spendly_database" + suffix)).write_bytes(content)
+    path = folder / "spendly_database"
+    if not path.is_file():
+        raise ScriptError("The app has no database yet. Open Spendly once on the emulator, then try again.")
+    return path
+
+def check_database(connection):
+    problems = connection.execute("PRAGMA integrity_check").fetchall()
+    if problems != [("ok",)]:
+        raise ScriptError(f"The database is damaged: {problems[:3]}")
+    broken = connection.execute("PRAGMA foreign_key_check").fetchall()
+    if broken:
+        raise ScriptError(f"{len(broken)} rows point at something that doesn't exist: {broken[:3]}")
+
+def count_rows(connection):
+    """Rows as the app sees them: added directly, and read from SMS"""
+    counts = {}
+    for table in ("expenses", "income"):
+        for kind, test in (("direct", "IS NULL"), ("sms", "IS NOT NULL")):
+            query = f"SELECT COUNT(*) FROM {table} WHERE sms_body {test}"
+            counts[f"{table}_{kind}"] = connection.execute(query).fetchone()[0]
+    return counts
+
+def put_database(device, path):
+    """Replace the app's database with a finished copy. The app must be stopped."""
+    temporary = f"/data/local/tmp/spendly_test_{os.getpid()}"
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    try:
+        device.sync.push(path, temporary, 0o644)
+        # Writing into the existing file keeps its owner and permissions
+        run(device, f"cat {temporary} | run-as {APP} sh -c 'cat > {DATABASE}'")
+        run(device, ["run-as", APP, "rm", "-f", DATABASE + "-wal", DATABASE + "-shm"])
+        if run(device, ["run-as", APP, "sha256sum", DATABASE]).split()[0] != digest:
+            raise ScriptError("The database on the emulator differs from the one that was sent.")
+    finally:
+        device.shell2(["rm", "-f", temporary], v2=True)
+
+def flatten(path):
+    """Move changes from the log into the database file, so that one file holds everything"""
+    with closing(sqlite3.connect(path)) as connection:
+        busy = connection.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]
+        if busy:
+            raise ScriptError("The copied database is in use on this computer.")
+    for suffix in ("-wal", "-shm"):
+        Path(f"{path}{suffix}").unlink(missing_ok=True)
+
+def add_accounts(connection):
+    """Create the Credit Card and Debit Card accounts if needed. Returns the ids of all three."""
+    now = int(time.time() * 1000)
+    for name, color, order in (("Credit Card", -65536, 2), ("Debit Card", -16776961, 3)):
+        connection.execute(
+            "INSERT OR IGNORE INTO accounts (name, type, icon, color, is_custom, sort_order, created_at, modified_at) "
+            "VALUES (?, 'CARD', 'creditcard', ?, 1, ?, ?, ?)",
+            (name, color, order, now, now)
         )
-
-        if process.returncode == 0:
-            print("   ✅ Custom accounts created")
-        else:
-            print(f"   ⚠️  Warning: {process.stderr[:100]}")
-    except Exception as e:
-        print(f"   ⚠️  Warning: {str(e)[:100]}")
-
-def query_account_ids():
-    """Query account IDs from database"""
-    print("\n🔍 Querying account IDs...")
-
-    # Query My Account
-    my_account_result = run_adb_command(
-        'shell "run-as dev.lanthoor.spendly sqlite3 /data/data/dev.lanthoor.spendly/databases/spendly_database \\"SELECT id FROM accounts WHERE name=\'My Account\'\\"\"',
-        "Query My Account ID",
-        check=False
-    )
-
-    # Query Credit Card
-    credit_card_result = run_adb_command(
-        'shell "run-as dev.lanthoor.spendly sqlite3 /data/data/dev.lanthoor.spendly/databases/spendly_database \\"SELECT id FROM accounts WHERE name=\'Credit Card\'\\"\"',
-        "Query Credit Card ID",
-        check=False
-    )
-
-    # Query Debit Card
-    debit_card_result = run_adb_command(
-        'shell "run-as dev.lanthoor.spendly sqlite3 /data/data/dev.lanthoor.spendly/databases/spendly_database \\"SELECT id FROM accounts WHERE name=\'Debit Card\'\\"\"',
-        "Query Debit Card ID",
-        check=False
-    )
-
-    account_ids = {
-        "MY_ACCOUNT": int(my_account_result.strip()) if my_account_result and my_account_result.strip().isdigit() else 1,
-        "CREDIT_CARD": int(credit_card_result.strip()) if credit_card_result and credit_card_result.strip().isdigit() else 1,  # Fallback to My Account
-        "DEBIT_CARD": int(debit_card_result.strip()) if debit_card_result and debit_card_result.strip().isdigit() else 1,  # Fallback to My Account
+    ids = dict(connection.execute("SELECT name, id FROM accounts"))
+    return {
+        "MY_ACCOUNT": 1,  # The app's default account, which can be renamed but not deleted
+        "CREDIT_CARD": ids["Credit Card"],
+        "DEBIT_CARD": ids["Debit Card"],
     }
 
-    print(f"   My Account ID: {account_ids['MY_ACCOUNT']}")
-    print(f"   Credit Card ID: {account_ids['CREDIT_CARD']}")
-    print(f"   Debit Card ID: {account_ids['DEBIT_CARD']}")
+def insert_transactions(connection, transactions):
+    for txn in transactions:
+        values = [txn[key] for key in ("amount", "category_id", "date", "description", "account_id", "created_at", "modified_at")]
+        if txn["type"] == "expense":
+            connection.execute(
+                "INSERT INTO expenses (amount, category_id, date, description, account_id, created_at, modified_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)", values
+            )
+        else:
+            connection.execute(
+                "INSERT INTO income (amount, category_id, date, description, account_id, created_at, modified_at, "
+                "source, is_recurring) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)", values + [txn["source"]]
+            )
 
-    return account_ids
+def write_to_database(device, make_transactions):
+    """Add transactions to the app's database, all or none. Returns the transactions."""
+    folder = BACKUP_DIR / datetime.now().strftime("%Y%m%d-%H%M%S")
+    device.app_stop(APP)
+    backup = copy_database(device, folder / "before")
+    print(f"   Backup: {backup.parent}")
+    shutil.copytree(folder / "before", folder / "work")
+    work = folder / "work" / backup.name
 
-# =============== MAIN EXECUTION ===============
+    with closing(sqlite3.connect(work)) as connection:
+        connection.execute("PRAGMA foreign_keys = ON")
+        check_database(connection)
+        with connection:
+            transactions = make_transactions(add_accounts(connection))
+            insert_transactions(connection, transactions)
+        check_database(connection)
+    flatten(work)
+    # From here on the backup is one file too, ready to be put back
+    flatten(backup)
+
+    try:
+        put_database(device, work)
+    except BaseException:
+        put_database(device, backup)
+        print("❌ Copying to the emulator failed, so the backup was put back. The app has its old data.")
+        raise
+    shutil.rmtree(folder / "work")
+    return transactions
+
+def read_counts(device):
+    """Counts read back from the emulator, not worked out from what was sent"""
+    folder = BACKUP_DIR / f"check-{os.getpid()}"
+    try:
+        with closing(sqlite3.connect(copy_database(device, folder))) as connection:
+            check_database(connection)
+            return count_rows(connection)
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+# =============== SMS SENDING ===============
+
+class EmulatorConsole:
+    """The emulator's own text console. It listens on this computer only."""
+
+    def __init__(self, serial):
+        port = int(serial.removeprefix("emulator-"))
+        self._socket = socket.create_connection(("127.0.0.1", port), timeout=15)
+        self._lines = self._socket.makefile("r", encoding="utf-8", newline="\n")
+
+    def __enter__(self):
+        try:
+            self._answer()
+            token = Path.home() / ".emulator_console_auth_token"
+            if not token.is_file():
+                raise ScriptError("The emulator's console token is missing. Start the emulator once from Android Studio.")
+            self.send("auth", token.read_text().strip(), label="signing in to the emulator's console")
+        except BaseException:
+            self._socket.close()
+            raise
+        return self
+
+    def __exit__(self, *_):
+        self._socket.close()
+
+    def send(self, *words, label):
+        """Send one command. The label is used in errors, so that the command itself is never shown."""
+        line = " ".join(words)
+        if "\n" in line or "\r" in line:
+            raise ScriptError(f"Line breaks are not allowed: {label}")
+        self._socket.sendall((line + "\n").encode("utf-8"))
+        self._answer(label)
+
+    def _answer(self, label="connecting to the emulator's console"):
+        for line in self._lines:
+            if line.startswith("OK"):
+                return
+            if line.startswith("KO"):
+                raise ScriptError(f"Failed: {label}")
+        raise ScriptError(f"The console closed: {label}")
+
+def why_sms_is_off(device):
+    """What stops the app from reading bank SMS, or None. Nothing is turned on here."""
+    settings = read_app_file(device, SETTINGS) or b""
+    # A saved "true" is the setting's name, then a 2-byte value holding a 1
+    if SMS_SETTING + b"\x12\x02\x08\x01" not in settings:
+        return "Reading bank SMS is off. Turn it on in the app's Settings."
+    granted = run(device, ["dumpsys", "package", APP])
+    if any(f"{permission}: granted=true" not in granted for permission in SMS_PERMISSIONS):
+        return "The app isn't allowed to read SMS. Allow it in the emulator's app settings."
+    return None
+
+def wait_for_app(device):
+    """Wait until the number of transactions read from SMS stops changing"""
+    previous, unchanged = None, 0
+    for _ in range(20):
+        time.sleep(3)
+        try:
+            counts = read_counts(device)
+        except (ScriptError, sqlite3.DatabaseError):
+            continue  # The app was writing while the files were copied
+        unchanged = unchanged + 1 if counts == previous else 0
+        if unchanged == 2:
+            return
+        previous = counts
+
+def send_sms(device, messages):
+    print(f"\n📱 Sending {len(messages)} SMS...")
+    start_app(device)
+    time.sleep(5)
+    with EmulatorConsole(device.serial) as console:
+        for index, sms in enumerate(messages, 1):
+            console.send("sms send", sms.sender, sms.message, label=f"SMS {index} from {sms.sender}")
+            time.sleep(0.3)
+            if index % 30 == 0:
+                print(f"   {index} of {len(messages)}")
+    print("   Waiting for the app to read them...")
+    wait_for_app(device)
+
+# =============== MAIN ===============
+
+def parse_arguments():
+    parser = argparse.ArgumentParser(description="Generate test data for the Spendly app on an emulator")
+    parser.add_argument("--months", type=int, default=6, help="Number of months to generate (default: 6)")
+    only = parser.add_mutually_exclusive_group()
+    only.add_argument("--sms-only", action="store_true", help="Only send SMS, leave the database alone")
+    only.add_argument("--db-only", action="store_true", help="Only write to the database, send no SMS")
+    parser.add_argument("--dry-run", action="store_true", help="Generate data without touching an emulator")
+    parser.add_argument("--output", type=str, help="Save the generated data to a JSON file")
+    parser.add_argument("--end-date", type=str, help="Last date to use (YYYY-MM-DD, default: now)")
+    parser.add_argument("--variation", type=float, default=0.3, help="How much spending varies by month (0.0-1.0, default: 0.3)")
+    parser.add_argument("--serial", type=str, help="Emulator to use, such as emulator-5554 (default: the only one running)")
+    args = parser.parse_args()
+    if args.months < 1:
+        parser.error("--months must be at least 1")
+    if not 0.0 <= args.variation <= 1.0:
+        parser.error("--variation must be between 0.0 and 1.0")
+    try:
+        args.end = (
+            datetime.strptime(args.end_date, "%Y-%m-%d").replace(hour=23, minute=59, second=59)
+            if args.end_date else datetime.now().replace(microsecond=0)
+        )
+    except ValueError:
+        parser.error("--end-date must look like 2026-12-31")
+    return args
+
+def make_all(months, make_month):
+    return [item for year, month in months for item in make_month(year, month)]
+
+def export(path, args, months, messages, transactions):
+    data = {
+        "metadata": {
+            "generated_at": datetime.now().isoformat(),
+            "months": [f"{year}-{month:02d}" for year, month in months],
+            "total_sms": len(messages),
+            "total_db_transactions": len(transactions),
+            "variation": args.variation,
+            "days_per_month": DAYS_PER_MONTH,
+        },
+        "sms": [sms._asdict() for sms in messages],
+        "db_transactions": transactions,
+    }
+    Path(path).write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"\n💾 Saved the generated data to {path}")
 
 def main():
-    parser = argparse.ArgumentParser(description="Generate test data for Spendly app")
-    parser.add_argument("--months", type=int, default=6, help="Number of months to generate (default: 6)")
-    parser.add_argument("--sms-only", action="store_true", help="Only send SMS, skip DB injection")
-    parser.add_argument("--db-only", action="store_true", help="Only inject DB, skip SMS")
-    parser.add_argument("--dry-run", action="store_true", help="Generate data without executing")
-    parser.add_argument("--output", type=str, help="Export generated data to JSON file")
-    parser.add_argument("--end-date", type=str, help="End date for generation (YYYY-MM-DD, default: today)")
-    parser.add_argument("--variation", type=float, default=0.3, help="Spending pattern variation (0.0-1.0, default: 0.3)")
-
-    args = parser.parse_args()
-
-    # Validate months
-    if args.months < 1:
-        print("❌ Months must be at least 1")
-        sys.exit(1)
-
-    # Validate variation
-    if args.variation < 0.0 or args.variation > 1.0:
-        print("❌ Variation must be between 0.0 and 1.0")
-        sys.exit(1)
-
-    # Parse end date
-    if args.end_date:
-        try:
-            end_date = datetime.strptime(args.end_date, "%Y-%m-%d")
-        except ValueError:
-            print("❌ Invalid end date format. Use YYYY-MM-DD")
-            sys.exit(1)
-    else:
-        end_date = datetime.now()
-
-    # Generate month list
-    selected_months = generate_month_list(args.months, end_date)
-
-    print("=" * 60)
+    args = parse_arguments()
+    months = generate_month_list(args.months, args.end)
     print("🎯 SPENDLY TEST DATA GENERATOR")
-    print("=" * 60)
-    first_month, first_year = selected_months[0]
-    last_month, last_year = selected_months[-1]
-    print(f"Period: {first_month} {first_year} - {last_month} {last_year} ({len(selected_months)} months)")
-    print(f"Transactions per month: {TRANSACTIONS_PER_MONTH}")
-    print(f"  - SMS: {SMS_PER_MONTH} (spread across {DAYS_PER_MONTH} random days)")
-    print(f"  - Database: {DB_PER_MONTH}")
-    print(f"Total SMS days: {len(selected_months) * DAYS_PER_MONTH}")
-    print(f"Total transactions: {len(selected_months) * TRANSACTIONS_PER_MONTH}")
-    print(f"Spending variation: ±{args.variation * 100:.0f}% per month")
-    print("\nStrategy: For each day, set device date → kill app → launch app → send SMS")
-    print("=" * 60)
+    print(f"Period: {months[0][0]}-{months[0][1]:02d} to {args.end:%Y-%m-%d} ({len(months)} months)")
+
+    def make_transactions(account_ids):
+        return make_all(months, lambda year, month: generate_db_transactions(
+            year, month, DB_PER_MONTH, account_ids, args.variation, args.end))
+
+    messages = [] if args.db_only else make_all(months, lambda year, month: generate_sms_transactions(
+        year, month, SMS_PER_MONTH, DAYS_PER_MONTH, args.variation, args.end))
+    transactions = []
 
     if args.dry_run:
-        print("\n🏃 DRY RUN MODE - No execution, only data generation")
-
-    # Setup
-    if not args.dry_run:
-        verify_adb_connection()
-        grant_permissions()
-        setup_app()
-        create_custom_accounts()  # Create Credit Card and Debit Card accounts
-        account_ids = query_account_ids()
-    else:
-        account_ids = {"MY_ACCOUNT": 1, "CREDIT_CARD": 2, "DEBIT_CARD": 3}
-
-    # Generate data for all months
-    all_sms_by_day = {}
-    all_db_transactions = []
-
-    for month, year in selected_months:
-        print(f"\n{'='*60}")
-        print(f"📅 Generating data for {month} {year}")
-        print(f"{'='*60}")
-
-        if not args.db_only:
-            print(f"   Generating {SMS_PER_MONTH} SMS messages across {DAYS_PER_MONTH} days...")
-            sms_by_day = generate_sms_transactions(month, year, SMS_PER_MONTH, account_ids, DAYS_PER_MONTH)
-            # Merge into all_sms_by_day
-            all_sms_by_day.update(sms_by_day)
-            total_generated = sum(len(sms_list) for sms_list in sms_by_day.values())
-            print(f"   ✅ Generated {total_generated} SMS messages")
-
         if not args.sms_only:
-            print(f"   Generating {DB_PER_MONTH} database transactions...")
-            db_txns = generate_db_transactions(month, year, DB_PER_MONTH, account_ids)
-            all_db_transactions.extend(db_txns)
-            print(f"   ✅ Generated {len(db_txns)} database transactions")
+            transactions = make_transactions({"MY_ACCOUNT": 1, "CREDIT_CARD": 2, "DEBIT_CARD": 3})
+        print(f"\n🏃 Dry run: {len(messages)} SMS and {len(transactions)} database transactions generated. Nothing was sent.")
+        if args.output:
+            export(args.output, args, months, messages, transactions)
+        return
 
-    # Flatten SMS for export
-    all_sms_flat = []
-    for day_date, sms_list in sorted(all_sms_by_day.items()):
-        all_sms_flat.extend(sms_list)
+    device = connect(args.serial)
+    print(f"Emulator: {device.serial}")
+    sms_problem = why_sms_is_off(device) if messages else None
+    if sms_problem and args.sms_only:
+        raise ScriptError(f"{sms_problem} No SMS were sent.")
 
-    # Export if requested
+    try:
+        device.app_stop(APP)
+        before = read_counts(device)
+        if not args.sms_only:
+            print("\n💾 Writing to the database...")
+            transactions = write_to_database(device, make_transactions)
+        if messages and not sms_problem:
+            send_sms(device, messages)
+        device.app_stop(APP)
+        after = read_counts(device)
+    finally:
+        start_app(device)
+
     if args.output:
-        print(f"\n💾 Exporting data to {args.output}...")
-        first_month, first_year = selected_months[0]
-        last_month, last_year = selected_months[-1]
-        export_data = {
-            "metadata": {
-                "generated_at": datetime.now().isoformat(),
-                "months": [{"month": m, "year": y} for m, y in selected_months],
-                "period": f"{first_month} {first_year} - {last_month} {last_year}",
-                "total_months": len(selected_months),
-                "total_sms": len(all_sms_flat),
-                "total_db_transactions": len(all_db_transactions),
-                "variation": args.variation,
-                "days_per_month": DAYS_PER_MONTH,
-            },
-            "sms": [{"sender": s, "message": m, "timestamp": t} for s, m, t in all_sms_flat],
-            "db_transactions": all_db_transactions,
-        }
+        export(args.output, args, months, [] if sms_problem else messages, transactions)
+    report(before, after, transactions, messages, sms_problem)
 
-        with open(args.output, "w") as f:
-            json.dump(export_data, f, indent=2)
-
-        print(f"   ✅ Exported to {args.output}")
-
-    # Execute if not dry run
-    if not args.dry_run:
-        # Send SMS (with time-shift and app restart for accurate timestamps)
-        if not args.db_only and all_sms_by_day:
-            sent, failed = send_sms_by_day(all_sms_by_day)
-
-        # Inject DB transactions
-        if not args.sms_only and all_db_transactions:
-            inserted = inject_transaction_batch(all_db_transactions, batch_size=100)
-
-    # Print summary
-    print("\n" + "=" * 60)
-    print("✅ TEST DATA GENERATION COMPLETED!")
-    print("=" * 60)
-    print(f"📊 Summary:")
-    first_month, first_year = selected_months[0]
-    last_month, last_year = selected_months[-1]
-    print(f"  - Months: {len(selected_months)} ({first_month} {first_year} - {last_month} {last_year})")
-    print(f"  - Total Days: {len(all_sms_by_day)}")
-    print(f"  - Total SMS: {len(all_sms_flat)}")
-    print(f"  - Total DB Transactions: {len(all_db_transactions)}")
-    print(f"  - Grand Total: {len(all_sms_flat) + len(all_db_transactions)}")
-    print("=" * 60)
-    print("\n📱 Open Spendly app to see all transactions!")
-
-    if args.dry_run:
-        print("\n💡 Run without --dry-run to execute on device")
+def report(before, after, transactions, messages, sms_problem):
+    print("\n📊 In the app's database now (before):")
+    names = {
+        "expenses_direct": "Expenses added directly", "income_direct": "Income added directly",
+        "expenses_sms": "Expenses read from SMS", "income_sms": "Income read from SMS",
+    }
+    for key, name in names.items():
+        print(f"   {name}: {after[key]} ({before[key]})")
+    added = {key: after[key] - before[key] for key in after}
+    print(f"   Written directly: {added['expenses_direct'] + added['income_direct']} of {len(transactions)}")
+    if sms_problem:
+        raise ScriptError(f"{sms_problem} No SMS were sent.")
+    print(f"   Read from SMS: {added['expenses_sms'] + added['income_sms']} of {len(messages)} sent")
+    if added["expenses_direct"] + added["income_direct"] != len(transactions):
+        raise ScriptError("Not every transaction reached the database.")
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     try:
         main()
     except KeyboardInterrupt:
-        print("\n\n⚠️  Operation cancelled by user")
-        sys.exit(0)
-    except Exception as e:
-        print(f"\n\n❌ Unexpected error: {e}")
-        import traceback
-        traceback.print_exc()
-        sys.exit(1)
+        sys.exit("\n⚠️  Stopped")
+    except ScriptError as problem:
+        sys.exit(f"\n❌ {problem}")

@@ -1,0 +1,384 @@
+package dev.lanthoor.spendly.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.core.ui.format.isAmountInput
+import dev.lanthoor.spendly.ui.theme.spendlyColors
+
+private val FieldShape = RoundedCornerShape(16.dp)
+private const val SHRINK_STEP = 0.92f
+private const val SMALLEST_SCALE = 0.3f
+
+/** Where a field sits: on the page (white fields) or inside a sheet (page-coloured fields). */
+enum class FieldSurface { PAGE, SHEET }
+
+@Composable
+fun fieldColor(surface: FieldSurface): Color = when (surface) {
+    FieldSurface.PAGE -> MaterialTheme.colorScheme.surface
+    FieldSurface.SHEET -> MaterialTheme.colorScheme.background
+}
+
+/** A field that opens a picker when tapped. */
+@Composable
+fun PickerField(
+    label: String,
+    value: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    surface: FieldSurface = FieldSurface.PAGE,
+    icon: ImageVector? = null,
+    leading: (@Composable () -> Unit)? = null,
+    showArrow: Boolean = true,
+    isPlaceholder: Boolean = false,
+    errorText: String? = null
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(FieldShape)
+                .background(fieldColor(surface))
+                .then(errorBorder(errorText))
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { if (errorText != null) error(errorText) }
+                .heightIn(min = 58.dp)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (leading != null) {
+                leading()
+            } else if (icon != null) {
+                Icon(icon, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (isPlaceholder) scheme.onSurfaceVariant else scheme.onSurface,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+            if (showArrow) {
+                Icon(
+                    SpendlyIcons.Expand,
+                    null,
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+        FieldError(errorText)
+    }
+}
+
+/** A text field in the same shape as [PickerField]. */
+@Composable
+fun InputField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    surface: FieldSurface = FieldSurface.PAGE,
+    icon: ImageVector? = SpendlyIcons.Note,
+    placeholder: String = "",
+    errorText: String? = null,
+    singleLine: Boolean = true
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier) {
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = singleLine,
+            maxLines = if (singleLine) 1 else 4,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
+            cursorBrush = SolidColor(scheme.primary),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics {
+                    contentDescription = label
+                    if (errorText != null) error(errorText)
+                },
+            decorationBox = { innerField ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(FieldShape)
+                        .background(fieldColor(surface))
+                        .then(errorBorder(errorText))
+                        .heightIn(min = 58.dp)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    if (icon != null) {
+                        Icon(icon, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(label, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                        Box(Modifier.padding(top = 2.dp)) {
+                            if (value.isEmpty() && placeholder.isNotEmpty()) {
+                                Text(
+                                    text = placeholder,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = scheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            innerField()
+                        }
+                    }
+                }
+            }
+        )
+        FieldError(errorText)
+    }
+}
+
+/** The big centred amount in edit forms. Shrinks as the number grows, so no digit is cut off. */
+@Composable
+fun AmountField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    surface: FieldSurface = FieldSurface.PAGE,
+    errorText: String? = null
+) {
+    val scheme = MaterialTheme.colorScheme
+    val symbol = stringResource(R.string.label_currency_symbol)
+    val focus = remember { FocusRequester() }
+    Column(modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(CardShape)
+                .background(fieldColor(surface))
+                .then(errorBorder(errorText, CardShape))
+                // A tap anywhere on the card starts typing
+                .pointerInput(Unit) { detectTapGestures { focus.requestFocus() } }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(label, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val style = fittedStyle(
+                    text = "$symbol$value,,,,",
+                    style = MaterialTheme.typography.displayMedium,
+                    maxWidth = maxWidth
+                ).copy(color = scheme.onSurface, textAlign = TextAlign.Center)
+                BasicTextField(
+                    value = value,
+                    onValueChange = { if (isAmountInput(it)) onValueChange(it) },
+                    singleLine = true,
+                    textStyle = style,
+                    cursorBrush = SolidColor(scheme.primary),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    visualTransformation = RupeeAmountTransformation(symbol),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focus)
+                        .semantics {
+                            contentDescription = label
+                            if (errorText != null) error(errorText)
+                        }
+                )
+            }
+        }
+        FieldError(errorText)
+    }
+}
+
+/** The largest version of [style], down to a readable limit, in which [text] fits on one line. */
+@Composable
+private fun fittedStyle(text: String, style: TextStyle, maxWidth: Dp): TextStyle {
+    val measurer = rememberTextMeasurer()
+    val available = with(LocalDensity.current) { maxWidth.toPx() }
+    var scale = 1f
+    while (scale > SMALLEST_SCALE) {
+        val candidate = style.scaled(scale)
+        if (measurer.measure(text, candidate, softWrap = false, maxLines = 1).size.width <= available) break
+        scale *= SHRINK_STEP
+    }
+    return style.scaled(scale)
+}
+
+private fun TextStyle.scaled(scale: Float) =
+    copy(fontSize = fontSize * scale, lineHeight = lineHeight * scale)
+
+private fun errorBorderStroke(color: Color) = BorderStroke(1.5.dp, color)
+
+@Composable
+private fun errorBorder(errorText: String?, shape: RoundedCornerShape = FieldShape): Modifier =
+    if (errorText == null) {
+        Modifier
+    } else {
+        Modifier.border(errorBorderStroke(MaterialTheme.colorScheme.error), shape)
+    }
+
+@Composable
+fun FieldError(errorText: String?) {
+    if (errorText != null) {
+        Text(
+            text = errorText,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 4.dp)
+        )
+    }
+}
+
+/** Small label above a control that has no label of its own. */
+@Composable
+fun FieldLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+    )
+}
+
+/** Two to four choices side by side, one always on. */
+@Composable
+fun <T> SegmentedControl(
+    options: List<T>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    label: @Composable (T) -> String,
+    modifier: Modifier = Modifier,
+    surface: FieldSurface = FieldSurface.PAGE
+) {
+    val colors = MaterialTheme.spendlyColors
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .background(
+                if (surface == FieldSurface.SHEET) colors.segmentTrackInSheet else colors.segmentTrack,
+                FieldShape
+            )
+            .selectableGroup()
+    ) {
+        options.forEach { option ->
+            val isSelected = option == selected
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(FieldShape)
+                    .selectable(
+                        selected = isSelected,
+                        role = Role.RadioButton,
+                        onClick = { onSelect(option) }
+                    )
+                    .padding(4.dp)
+                    .background(
+                        if (isSelected) colors.segmentSelected else Color.Transparent,
+                        RoundedCornerShape(12.dp)
+                    )
+                    .padding(horizontal = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                FittedText(
+                    text = label(option),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    smallest = SMALLEST_LABEL
+                )
+            }
+        }
+    }
+}
+
+/** Pill-shaped filter that is either on or off. Looks 36dp tall but is easy to tap at 48dp. */
+@Composable
+fun ChoiceChip(
+    text: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    showArrow: Boolean = false,
+    visibleHeight: Dp = 36.dp
+) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(24.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .selectable(selected = isSelected, role = Role.Checkbox, onClick = onClick)
+            .heightIn(min = 48.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            modifier = Modifier
+                .heightIn(min = visibleHeight)
+                .clip(shape)
+                .background(if (isSelected) scheme.primary else Color.Transparent)
+                .border(1.dp, if (isSelected) scheme.primary else scheme.outlineVariant, shape)
+                .padding(start = 14.dp, end = if (showArrow) 10.dp else 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            val color = if (isSelected) scheme.onPrimary else scheme.onBackground
+            if (icon != null) Icon(icon, null, tint = color, modifier = Modifier.size(17.dp))
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = color, maxLines = 1)
+            if (showArrow) Icon(SpendlyIcons.Expand, null, tint = color, modifier = Modifier.size(15.dp))
+        }
+    }
+}

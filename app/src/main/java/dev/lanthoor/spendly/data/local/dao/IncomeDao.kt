@@ -25,6 +25,10 @@ interface IncomeDao {
     @Update
     suspend fun update(income: IncomeEntity)
 
+    /** Records whether someone has checked a transaction that was read from an SMS. */
+    @Query("UPDATE income SET sms_reviewed = :reviewed WHERE id = :id")
+    suspend fun setSmsReviewed(id: Long, reviewed: Boolean)
+
     @Delete
     suspend fun delete(income: IncomeEntity)
 

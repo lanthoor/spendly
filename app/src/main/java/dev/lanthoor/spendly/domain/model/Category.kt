@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.domain.model
 
+import dev.lanthoor.spendly.core.model.finance.TransactionType
+
 /**
  * Domain model representing a category used for both income and expense transactions.
  * Type distinction is made at the transaction level, not the category level.
@@ -49,5 +51,41 @@ data class Category(
          * Default category ID for transactions without a specific category.
          */
         const val OTHERS_CATEGORY_ID = 13L
+        const val SALARY_CATEGORY_ID = 101L
+
+        /** Where a new expense or income starts, until another category is picked. */
+        fun defaultIdFor(type: TransactionType): Long =
+            if (type == TransactionType.EXPENSE) OTHERS_CATEGORY_ID else SALARY_CATEGORY_ID
+
+        private val usualIds = mapOf(
+            // Food, Groceries, Travel, Shopping, Utilities, Rent, Healthcare, Services, Media, Gifts, ...
+            TransactionType.EXPENSE to listOf(1L, 12L, 2L, 6L, 4L, 3L, 8L, 5L, 7L, 9L, 10L, 11L),
+            // Salary, Freelance, Business, Interest, Refund, Bonus, Gifts, Investments
+            TransactionType.INCOME to listOf(SALARY_CATEGORY_ID, 102L, 103L, 106L, 108L, 109L, 9L, 11L)
+        )
+
+        /**
+         * The categories that suit [type], then the user's own, with Others last. A [selectedId] that
+         * belongs to the other type is kept too, so a choice made earlier stays visible.
+         */
+        fun usualFor(type: TransactionType, categories: List<Category>, selectedId: Long? = null): List<Category> {
+            val usual = usualIds.getValue(type)
+            return allFor(type, categories).filter {
+                it.id in usual || it.isCustom || it.id == OTHERS_CATEGORY_ID || it.id == selectedId
+            }
+        }
+
+        /** Every category: those that suit [type], the user's own, the rest, and Others last. */
+        fun allFor(type: TransactionType, categories: List<Category>): List<Category> {
+            val usual = usualIds.getValue(type)
+            return categories.sortedWith(
+                compareBy(
+                    { it.id == OTHERS_CATEGORY_ID },
+                    { usual.indexOf(it.id).takeIf { index -> index >= 0 } ?: usual.size },
+                    { !it.isCustom },
+                    { it.sortOrder }
+                )
+            )
+        }
     }
 }

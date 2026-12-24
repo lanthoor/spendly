@@ -1,316 +1,405 @@
 package dev.lanthoor.spendly.ui.screens.transactions
-import androidx.compose.foundation.clickable
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.adamglin.PhosphorIcons
-import com.adamglin.phosphoricons.Regular
-import com.adamglin.phosphoricons.regular.Funnel
-import com.adamglin.phosphoricons.regular.MagicWand
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.finance.RecentTransaction
+import dev.lanthoor.spendly.core.model.preferences.AiEnrichmentSettings
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
-import dev.lanthoor.spendly.ui.components.EditExpenseBottomSheet
-import dev.lanthoor.spendly.ui.components.EditIncomeBottomSheet
+import dev.lanthoor.spendly.core.ui.format.formatRupees
+import dev.lanthoor.spendly.ui.components.ChoiceChip
 import dev.lanthoor.spendly.ui.components.EmptyState
+import dev.lanthoor.spendly.ui.components.LoadFailedState
 import dev.lanthoor.spendly.ui.components.LoadingIndicator
-import dev.lanthoor.spendly.ui.screens.transactions.components.FilterBottomSheet
-import dev.lanthoor.spendly.ui.screens.transactions.components.TransactionListItem
+import dev.lanthoor.spendly.ui.components.LocalToaster
+import dev.lanthoor.spendly.ui.components.MainTitleBar
+import dev.lanthoor.spendly.ui.components.PrimaryButton
+import dev.lanthoor.spendly.ui.components.SecondaryButton
+import dev.lanthoor.spendly.ui.components.SpendlyIconButton
+import dev.lanthoor.spendly.ui.components.SpendlyIcons
+import dev.lanthoor.spendly.ui.components.TransactionRow
+import dev.lanthoor.spendly.ui.components.dayHeading
+import dev.lanthoor.spendly.ui.components.floatingBarPadding
+import dev.lanthoor.spendly.ui.screens.transactions.components.CategoryFilterSheet
+import dev.lanthoor.spendly.ui.screens.transactions.components.FilterSheet
+import dev.lanthoor.spendly.ui.screens.transactions.components.SmsReviewCard
+import dev.lanthoor.spendly.ui.screens.transactions.components.SmsReviewFinishedCard
+import dev.lanthoor.spendly.ui.screens.transactions.components.label
 
-/**
- * Screen showing all transactions (both expenses and income) in chronological order
- */
-@OptIn(ExperimentalMaterial3Api::class)
+private enum class OpenSheet { FILTERS, CATEGORIES }
+
+/** Every expense and income by day, with search and filters. */
 @Composable
 fun TransactionListScreen(
+    onAddTransaction: () -> Unit,
+    onOpenTransaction: (RecentTransaction) -> Unit,
     modifier: Modifier = Modifier,
-    onNavigateBack: (() -> Unit)? = null,
     viewModel: TransactionListViewModel = hiltViewModel()
 ) {
-    val transactionListState by viewModel.transactionListState.collectAsStateWithLifecycle()
-    val startDate by viewModel.startDate.collectAsStateWithLifecycle()
-    val endDate by viewModel.endDate.collectAsStateWithLifecycle()
-    val selectedType by viewModel.selectedType.collectAsStateWithLifecycle()
-    val selectedCategories by viewModel.selectedCategories.collectAsStateWithLifecycle()
-    val isEnrichmentRunning by viewModel.isEnrichmentRunning.collectAsStateWithLifecycle()
+    val state by viewModel.transactionListState.collectAsStateWithLifecycle()
+    val filters by viewModel.filters.collectAsStateWithLifecycle()
     val aiSettings by viewModel.aiSettings.collectAsStateWithLifecycle()
-    val noEligibleRowsMessage = stringResource(R.string.msg_ai_enrichment_no_eligible_rows)
+    val isEnriching by viewModel.isEnrichmentRunning.collectAsStateWithLifecycle()
+    var openSheet by remember { mutableStateOf<OpenSheet?>(null) }
+    val success = state as? TransactionListUiState.Success
 
-    // Modal sheet states
-    var showEditExpenseSheet by remember { mutableStateOf(false) }
-    var showEditIncomeSheet by remember { mutableStateOf(false) }
-    var editExpenseId by remember { mutableLongStateOf(0L) }
-    var editIncomeId by remember { mutableLongStateOf(0L) }
-    var showFilterSheet by remember { mutableStateOf(false) }
+    EnrichmentToasts(viewModel)
 
-    val filterSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    val snackbarHostState = remember { SnackbarHostState() }
-
-    LaunchedEffect(Unit) {
-        viewModel.enrichmentResultEvents.collect { result ->
-            val message = if (result.attempted == 0) {
-                noEligibleRowsMessage
-            } else {
-                "${result.enriched} enriched, ${result.failed} failed, ${result.skipped} skipped"
-            }
-            snackbarHostState.showSnackbar(message)
-        }
-    }
-
-    // Check if any filters are applied
-    val hasActiveFilters = startDate != null || endDate != null ||
-            selectedType != TransactionType.ALL ||
-            selectedCategories.isNotEmpty()
-    val isAiAvailable = aiSettings.availability == AiModelAvailability.AVAILABLE
-    val aiRateLimited = aiSettings.lastErrorCode == "QUOTA_EXCEEDED" ||
-            aiSettings.lastErrorCode == "RATE_LIMIT_EXCEEDED"
-    val canRunAiEnrichment = isAiAvailable && !isEnrichmentRunning && !aiRateLimited
-
-    val aiDisabledReason = when {
-        aiSettings.availability == AiModelAvailability.DOWNLOADABLE -> {
-            stringResource(R.string.msg_ai_enrichment_model_downloadable)
-        }
-
-        aiSettings.availability == AiModelAvailability.DOWNLOADING -> {
-            stringResource(R.string.msg_ai_enrichment_model_downloading)
-        }
-
-        aiRateLimited -> {
-            stringResource(R.string.msg_ai_enrichment_rate_limited)
-        }
-
-        aiSettings.availability == AiModelAvailability.UNAVAILABLE ||
-                aiSettings.availability == AiModelAvailability.UNKNOWN -> {
-            stringResource(R.string.msg_ai_enrichment_unavailable)
-        }
-
-        else -> null
-    }
-
-    LaunchedEffect(aiDisabledReason) {
-        if (!canRunAiEnrichment && !aiDisabledReason.isNullOrBlank()) {
-            snackbarHostState.showSnackbar(aiDisabledReason)
-        }
-    }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.screen_transactions_title)) },
-                actions = {
-                    IconButton(
-                        onClick = {
-                            val state = transactionListState
-                            if (state is TransactionListUiState.Success) {
-                                viewModel.enrichTransactions(state.transactions)
-                            }
-                        },
-                        enabled = canRunAiEnrichment
-                    ) {
-                        Icon(
-                            imageVector = PhosphorIcons.Regular.MagicWand,
-                            contentDescription = stringResource(R.string.cd_ai_enrich_transactions)
-                        )
-                    }
-                    IconButton(onClick = { showFilterSheet = true }) {
-                        BadgedBox(
-                            badge = {
-                                if (hasActiveFilters) {
-                                    Badge()
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = PhosphorIcons.Regular.Funnel,
-                                contentDescription = stringResource(R.string.label_filter)
-                            )
-                        }
-                    }
-                },
-                scrollBehavior = scrollBehavior
+    Column(modifier.fillMaxSize()) {
+        MainTitleBar(stringResource(R.string.nav_transactions)) {
+            AiDetailsButton(
+                settings = aiSettings,
+                isRunning = isEnriching,
+                onRun = { success?.let { viewModel.enrichTransactions(it.transactions) } }
             )
-        },
-        snackbarHost = {
-            SnackbarHost(hostState = snackbarHostState)
-        },
-        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
-    ) { paddingValues ->
-        when (val state = transactionListState) {
-            is TransactionListUiState.Loading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues),
-                    contentAlignment = Alignment.Center
-                ) {
-                    LoadingIndicator()
-                }
-            }
-
-            is TransactionListUiState.Success -> {
-                if (!state.hasTransactions) {
+            Box {
+                SpendlyIconButton(
+                    icon = SpendlyIcons.Filter,
+                    contentDescription = stringResource(
+                        if (filters.hasSheetFilters) R.string.cd_filter_on else R.string.label_filter
+                    ),
+                    onClick = { openSheet = OpenSheet.FILTERS },
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                if (filters.hasSheetFilters) {
                     Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(paddingValues),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        EmptyState(
-                            message = stringResource(R.string.empty_no_transactions_title),
-                            description = stringResource(R.string.empty_no_transactions_desc)
-                        )
-                    }
-                } else if (state.transactions.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(paddingValues),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        EmptyState(
-                            message = stringResource(R.string.empty_no_matching_transactions_title),
-                            description = stringResource(R.string.empty_no_matching_transactions_desc)
-                        )
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(paddingValues),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(
-                            items = state.transactions,
-                            key = { transaction ->
-                                when (transaction) {
-                                    is RecentTransaction.ExpenseTransaction -> "expense_${transaction.expense.id}"
-                                    is RecentTransaction.IncomeTransaction -> "income_${transaction.income.id}"
-                                }
-                            }
-                        ) { transaction ->
-                            TransactionListItem(
-                                transaction = transaction,
-                                categories = state.allCategories,
-                                accounts = state.allAccounts,
-                                enrichmentByKey = state.enrichmentByKey,
-                                onClick = {
-                                    when (transaction) {
-                                        is RecentTransaction.ExpenseTransaction -> {
-                                            editExpenseId = transaction.expense.id
-                                            showEditExpenseSheet = true
-                                        }
-
-                                        is RecentTransaction.IncomeTransaction -> {
-                                            editIncomeId = transaction.income.id
-                                            showEditIncomeSheet = true
-                                        }
-                                    }
-                                }
-                            )
-                            HorizontalDivider()
-                        }
-                    }
-                }
-            }
-
-            is TransactionListUiState.Error -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues),
-                    contentAlignment = Alignment.Center
-                ) {
-                    EmptyState(
-                        message = stringResource(R.string.error_loading_transactions),
-                        description = state.message
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = (-10).dp, y = 10.dp)
+                            .size(8.dp)
+                            .background(MaterialTheme.colorScheme.tertiary, CircleShape)
                     )
                 }
             }
         }
+        when (val current = state) {
+            is TransactionListUiState.Loading ->
+                LoadingIndicator(message = stringResource(R.string.msg_loading_transactions))
+
+            is TransactionListUiState.Error ->
+                LoadFailedState(stringResource(R.string.error_loading_transactions), viewModel::refresh)
+
+            is TransactionListUiState.Success -> if (current.allTransactions.isEmpty()) {
+                EmptyState(
+                    icon = SpendlyIcons.Transactions,
+                    title = stringResource(R.string.empty_no_transactions_title),
+                    description = stringResource(R.string.empty_no_transactions_desc)
+                ) {
+                    PrimaryButton(stringResource(R.string.button_add_a_transaction), onAddTransaction)
+                }
+            } else {
+                SearchField(filters.query, viewModel::setQuery)
+                FilterChips(
+                    filters = filters,
+                    onTypeSelected = viewModel::setTransactionType,
+                    onCategoryClick = { openSheet = OpenSheet.CATEGORIES }
+                )
+                TransactionList(current, filters, viewModel, onOpenTransaction)
+            }
+        }
     }
 
-    // Edit Expense Modal Bottom Sheet
-    if (showEditExpenseSheet) {
-        EditExpenseBottomSheet(
-            expenseId = editExpenseId,
-            onDismiss = { showEditExpenseSheet = false }
-        )
+    if (success != null) {
+        when (openSheet) {
+            OpenSheet.FILTERS -> FilterSheet(
+                filters = filters,
+                categories = success.allCategories,
+                countMatching = { draft ->
+                    TransactionFiltering.filter(
+                        success.allTransactions, draft, { success.titles[it.key] ?: it.note }
+                    ).size
+                },
+                onApply = {
+                    viewModel.applyFilters(it)
+                    openSheet = null
+                },
+                onClear = {
+                    viewModel.applyFilters(TransactionFilters())
+                    openSheet = null
+                },
+                onDismiss = { openSheet = null }
+            )
+
+            OpenSheet.CATEGORIES -> CategoryFilterSheet(
+                selected = filters.categories,
+                categories = success.allCategories,
+                onApply = {
+                    viewModel.setCategories(it)
+                    openSheet = null
+                },
+                onDismiss = { openSheet = null }
+            )
+
+            null -> Unit
+        }
+    }
+}
+
+@Composable
+private fun TransactionList(
+    state: TransactionListUiState.Success,
+    filters: TransactionFilters,
+    viewModel: TransactionListViewModel,
+    onOpenTransaction: (RecentTransaction) -> Unit
+) {
+    if (state.transactions.isEmpty() && filters.isActive) {
+        EmptyState(
+            icon = SpendlyIcons.Search,
+            title = stringResource(R.string.empty_no_matching_transactions_title),
+            description = stringResource(R.string.empty_no_matching_transactions_desc)
+        ) {
+            SecondaryButton(stringResource(R.string.button_clear_filters), viewModel::clearAllFilters)
+        }
+        return
+    }
+    val categories = remember(state.allCategories) { state.allCategories.associateBy { it.id } }
+    val accounts = remember(state.allAccounts) { state.allAccounts.associateBy { it.id } }
+
+    @Composable
+    fun details(transaction: RecentTransaction): String {
+        val category = categories[transaction.categoryId]?.name
+            ?: stringResource(R.string.label_unknown_category)
+        val account = accounts[transaction.accountId]?.name ?: return category
+        return stringResource(R.string.two_details, category, account)
     }
 
-    // Edit Income Modal Bottom Sheet
-    if (showEditIncomeSheet) {
-        EditIncomeBottomSheet(
-            incomeId = editIncomeId,
-            onDismiss = { showEditIncomeSheet = false }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = floatingBarPadding()) {
+        if (!filters.isActive) {
+            item(key = "review") {
+                val cardModifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp)
+                when (val review = state.review) {
+                    is SmsReviewState.Waiting -> SmsReviewCard(
+                        title = state.titles[review.transaction.key] ?: review.transaction.note,
+                        amount = review.transaction.amount,
+                        isIncome = review.transaction.isIncome,
+                        details = details(review.transaction),
+                        position = review.position,
+                        total = review.total,
+                        onConfirm = { viewModel.confirmReview(review.transaction) },
+                        onChange = { onOpenTransaction(review.transaction) },
+                        modifier = cardModifier
+                    )
+
+                    SmsReviewState.Finished -> SmsReviewFinishedCard(viewModel::undoLastReview, cardModifier)
+                    SmsReviewState.None -> Unit
+                }
+            }
+        }
+        state.days.forEach { day ->
+            item(key = day.date.toString(), contentType = "day") { DayHeader(day) }
+            items(day.transactions, key = { it.key }, contentType = { "transaction" }) { transaction ->
+                TransactionRow(
+                    title = state.titles[transaction.key] ?: transaction.note,
+                    subtitle = details(transaction),
+                    amount = transaction.amount,
+                    isIncome = transaction.isIncome,
+                    category = categories[transaction.categoryId],
+                    isFromSms = transaction.isFromSms,
+                    horizontalPadding = 16.dp,
+                    onClick = { onOpenTransaction(transaction) },
+                    modifier = Modifier.animateItem()
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayHeader(day: TransactionDay) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 2.dp)
+            .semantics(mergeDescendants = true) { heading() },
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = dayHeading(day.date),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = if (day.spent > 0 || day.received == 0L) {
+                stringResource(R.string.day_spent, formatRupees(day.spent))
+            } else {
+                stringResource(R.string.day_received, formatRupees(day.received))
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
 
-    // Filter Bottom Sheet
-    if (showFilterSheet) {
-        FilterBottomSheet(
-            startDate = startDate,
-            endDate = endDate,
-            selectedType = selectedType,
-            selectedCategories = selectedCategories,
-            allCategories = when (val state = transactionListState) {
-                is TransactionListUiState.Success -> state.allCategories
-                else -> emptyList()
+@Composable
+private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val focus = LocalFocusManager.current
+    val label = stringResource(R.string.cd_search_transactions)
+    BasicTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
+        cursorBrush = SolidColor(scheme.primary),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .semantics { contentDescription = label },
+        decorationBox = { innerField ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(scheme.surface, RoundedCornerShape(16.dp))
+                    .heightIn(min = 48.dp)
+                    .padding(start = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(SpendlyIcons.Search, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                Box(Modifier.weight(1f)) {
+                    if (query.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.hint_search_transactions),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    innerField()
+                }
+                if (query.isNotEmpty()) {
+                    SpendlyIconButton(
+                        icon = SpendlyIcons.Close,
+                        contentDescription = stringResource(R.string.cd_clear_search),
+                        onClick = { onQueryChange("") },
+                        tint = scheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    )
+}
+
+@Composable
+private fun FilterChips(
+    filters: TransactionFilters,
+    onTypeSelected: (TransactionType) -> Unit,
+    onCategoryClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .padding(top = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        TransactionType.entries.forEach { type ->
+            ChoiceChip(type.label(), isSelected = filters.type == type, onClick = { onTypeSelected(type) })
+        }
+        ChoiceChip(
+            text = if (filters.categories.isEmpty()) {
+                stringResource(R.string.label_category)
+            } else {
+                stringResource(R.string.label_categories_count, filters.categories.size)
             },
-            allTransactions = when (val state = transactionListState) {
-                is TransactionListUiState.Success -> state.allTransactions
-                else -> emptyList()
-            },
-            onApplyFilters = { start, end, type, categories ->
-                viewModel.setDateRange(start, end)
-                viewModel.setTransactionType(type)
-                // Update selected categories
-                val currentCategories = selectedCategories
-                val toRemove = currentCategories - categories
-                val toAdd = categories - currentCategories
-                toRemove.forEach { viewModel.toggleCategory(it) }
-                toAdd.forEach { viewModel.toggleCategory(it) }
-            },
-            onClearFilters = {
-                viewModel.setDateRange(null, null)
-                viewModel.setTransactionType(TransactionType.ALL)
-                viewModel.clearCategoryFilters()
-            },
-            onDismiss = { showFilterSheet = false },
-            sheetState = filterSheetState
+            isSelected = filters.categories.isNotEmpty(),
+            onClick = onCategoryClick,
+            showArrow = true
         )
+    }
+}
+
+/** Fills in SMS details with the phone's own AI, or says why it can't right now. */
+@Composable
+private fun AiDetailsButton(settings: AiEnrichmentSettings, isRunning: Boolean, onRun: () -> Unit) {
+    val toaster = LocalToaster.current
+    val downloadable = stringResource(R.string.msg_ai_enrichment_model_downloadable)
+    val downloading = stringResource(R.string.msg_ai_enrichment_model_downloading)
+    val busy = stringResource(R.string.msg_ai_enrichment_rate_limited)
+    val unavailable = stringResource(R.string.msg_ai_enrichment_unavailable)
+    val problem: Pair<String, ImageVector>? = when {
+        settings.availability == AiModelAvailability.DOWNLOADABLE -> downloadable to SpendlyIcons.Import
+        settings.availability == AiModelAvailability.DOWNLOADING -> downloading to SpendlyIcons.Clock
+        settings.isRateLimited() -> busy to SpendlyIcons.Clock
+        settings.availability != AiModelAvailability.AVAILABLE -> unavailable to SpendlyIcons.Info
+        else -> null
+    }
+    SpendlyIconButton(
+        icon = SpendlyIcons.AiDetails,
+        contentDescription = stringResource(R.string.cd_ai_enrich_transactions),
+        enabled = !isRunning,
+        onClick = { if (problem == null) onRun() else toaster.info(problem.first, problem.second) },
+        tint = if (isRunning) {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        } else {
+            MaterialTheme.colorScheme.primary
+        }
+    )
+}
+
+@Composable
+private fun EnrichmentToasts(viewModel: TransactionListViewModel) {
+    val toaster = LocalToaster.current
+    val resources = LocalResources.current
+    LaunchedEffect(viewModel, resources) {
+        viewModel.enrichmentResultEvents.collect { result ->
+            if (result.attempted == 0) {
+                toaster.info(resources.getString(R.string.msg_ai_enrichment_no_eligible_rows))
+            } else {
+                toaster.info(
+                    resources.getString(
+                        R.string.msg_ai_enrichment_result, result.enriched, result.failed, result.skipped
+                    ),
+                    SpendlyIcons.AiDetails
+                )
+            }
+        }
     }
 }

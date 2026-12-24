@@ -19,8 +19,11 @@ data class Expense(
     val smsSourceId: Long? = null, // Link to SMS that created this expense (for audit trail)
     val smsBody: String? = null, // Original SMS text for reference
     val smsConfidence: Float? = null, // Parsing confidence score (0.0-1.0)
-    val smsTimestamp: Long? = null // When SMS was received (Unix timestamp)
+    val smsTimestamp: Long? = null, // When SMS was received (Unix timestamp)
+    val smsReviewed: Boolean = true // False until someone has checked a transaction read from an SMS
 ) {
+    val isFromSms: Boolean get() = smsBody != null
+
     /**
      * Converts paise amount to rupees (Double).
      * @return Amount in rupees (e.g., 10050 paise = 100.50 rupees)

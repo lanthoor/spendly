@@ -1,103 +1,134 @@
 package dev.lanthoor.spendly.domain.usecase.analytics
 
-import dev.lanthoor.spendly.core.model.preferences.TimePeriod
-import dev.lanthoor.spendly.core.model.preferences.getDateRange
+import dev.lanthoor.spendly.domain.model.LineChartEntry
+import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.domain.model.Expense
 import dev.lanthoor.spendly.domain.model.Income
-import dev.lanthoor.spendly.domain.model.LineChartEntry
+import dev.lanthoor.spendly.domain.usecase.dashboard.DashboardCalculators
+import dev.lanthoor.spendly.domain.usecase.spending.CategoryChange
+import dev.lanthoor.spendly.domain.usecase.spending.DayRange
+import dev.lanthoor.spendly.domain.usecase.spending.SpendingComparison
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+
+private const val FINANCIAL_YEAR_FIRST_MONTH = 4
 
 data class AnalyticsStateInput(
     val expenses: List<Expense>,
     val incomes: List<Income>,
     val categories: List<Category>,
-    val period: AnalyticsPeriod
+    val budgets: List<Budget>,
+    val period: AnalyticsPeriod,
+    val today: LocalDate
 )
 
+/** Spending so far in a period, next to the same days of the period before it. */
 data class AnalyticsStateResult(
-    val period: TimePeriod,
-    val totalExpense: Long,
-    val totalIncome: Long,
-    val netBalance: Long,
-    val prevExpense: Long,
-    val prevIncome: Long,
-    val prevNetBalance: Long,
-    val expenseChange: Float,
-    val incomeChange: Float,
-    val balanceChange: Float,
-    val filteredExpenses: List<Expense>,
-    val filteredIncome: List<Income>,
-    val categories: List<Category>,
-    val expenseTrendData: List<LineChartEntry>,
-    val incomeTrendData: List<LineChartEntry>,
-    val netWorthTrendData: List<LineChartEntry>
-)
+    val period: AnalyticsPeriod,
+    /** The whole period, including days still to come. */
+    val days: DayRange,
+    val previousDays: DayRange,
+    /** The days of the previous period that [previousSpent] covers. */
+    val comparedDays: DayRange,
+    val spent: Long,
+    val previousSpent: Long,
+    /** Total spent by the end of each day so far. */
+    val runningTotals: List<Long>,
+    /** The same for every day of the previous period. */
+    val previousRunningTotals: List<Long>,
+    /** The overall budget. Months only. */
+    val budget: Long?,
+    val categoryChanges: List<CategoryChange>,
+    val expenses: List<Expense>,
+    val incomeTrend: List<LineChartEntry>,
+    val expenseTrend: List<LineChartEntry>,
+    val balanceTrend: List<LineChartEntry>
+) {
+    /** Whether there is spending to compare with. */
+    val hasPrevious: Boolean get() = previousRunningTotals.last() > 0
+
+    val isEmpty: Boolean
+        get() = spent == 0L && !hasPrevious && incomeTrend.isEmpty()
+}
 
 class BuildAnalyticsStateUseCase {
     fun execute(input: AnalyticsStateInput): AnalyticsStateResult {
-        val period = getTimePeriod(input.period)
-        val (startDate, endDate) = period.getDateRange()
-
-        val filteredExpenses = input.expenses.filter { it.date in startDate..endDate }
-        val filteredIncomes = input.incomes.filter { it.date in startDate..endDate }
-
-        val totalExpense = filteredExpenses.sumOf { it.amount }
-        val totalIncome = filteredIncomes.sumOf { it.amount }
-        val netBalance = totalIncome - totalExpense
-
-        val (prevStartDate, prevEndDate) = AnalyticsPeriodRangeCalculator.getPreviousPeriodRange(period)
-        val prevExpenses = input.expenses.filter { it.date in prevStartDate..prevEndDate }
-        val prevIncomes = input.incomes.filter { it.date in prevStartDate..prevEndDate }
-        val prevExpense = prevExpenses.sumOf { it.amount }
-        val prevIncome = prevIncomes.sumOf { it.amount }
-        val prevNetBalance = prevIncome - prevExpense
-
-        val expenseTrendData = aggregateExpensesTrend(filteredExpenses)
-        val incomeTrendData = aggregateIncomesTrend(filteredIncomes)
-        val netWorthTrendData = AnalyticsTrendCalculator.calculateNetWorthData(
-            incomeData = incomeTrendData,
-            expenseData = expenseTrendData
-        )
+        val today = input.today
+        val days = wholePeriod(input.period, today)
+        val soFar = DayRange(days.start, today)
+        val previousDays = previousPeriod(input.period, days)
+        val comparedDays = DayRange(previousDays.start, sameDayBefore(input.period, days, previousDays, today))
+        val expenses = input.expenses.filter { it.date.toDay() in soFar }
+        val incomes = input.incomes.filter { it.date.toDay() in soFar }
+        val runningTotals = runningTotals(input.expenses, soFar)
+        val expenseTrend = AnalyticsTrendCalculator.aggregateExpensesByMonth(expenses)
+        val incomeTrend = AnalyticsTrendCalculator.aggregateIncomesByMonth(incomes)
 
         return AnalyticsStateResult(
-            period = period,
-            totalExpense = totalExpense,
-            totalIncome = totalIncome,
-            netBalance = netBalance,
-            prevExpense = prevExpense,
-            prevIncome = prevIncome,
-            prevNetBalance = prevNetBalance,
-            expenseChange = calculatePercentageChange(prevExpense, totalExpense),
-            incomeChange = calculatePercentageChange(prevIncome, totalIncome),
-            balanceChange = calculatePercentageChange(prevNetBalance, netBalance),
-            filteredExpenses = filteredExpenses,
-            filteredIncome = filteredIncomes,
-            categories = input.categories,
-            expenseTrendData = expenseTrendData,
-            incomeTrendData = incomeTrendData,
-            netWorthTrendData = netWorthTrendData
+            period = input.period,
+            days = days,
+            previousDays = previousDays,
+            comparedDays = comparedDays,
+            spent = runningTotals.last(),
+            previousSpent = SpendingComparison.total(input.expenses, comparedDays),
+            runningTotals = runningTotals,
+            previousRunningTotals = runningTotals(input.expenses, previousDays),
+            budget = if (input.period == AnalyticsPeriod.MONTH) overallBudget(input) else null,
+            categoryChanges = SpendingComparison.byCategory(input.expenses, input.categories, soFar, comparedDays),
+            expenses = expenses,
+            incomeTrend = incomeTrend,
+            expenseTrend = expenseTrend,
+            balanceTrend = AnalyticsTrendCalculator.calculateNetWorthData(incomeTrend, expenseTrend)
         )
     }
 
-    private fun getTimePeriod(period: AnalyticsPeriod): TimePeriod = when (period) {
-        AnalyticsPeriod.FINANCIAL_YEAR -> TimePeriod.ThisFinancialYear
-        AnalyticsPeriod.CALENDAR_YEAR -> TimePeriod.ThisYear
-    }
-
-    private fun calculatePercentageChange(previous: Long, current: Long): Float {
-        if (previous == 0L) {
-            return if (current > 0) 100f else 0f
+    private fun wholePeriod(period: AnalyticsPeriod, today: LocalDate): DayRange = when (period) {
+        AnalyticsPeriod.MONTH -> today.withDayOfMonth(1).let { DayRange(it, it.plusMonths(1).minusDays(1)) }
+        AnalyticsPeriod.CALENDAR_YEAR -> yearFrom(LocalDate.of(today.year, 1, 1))
+        AnalyticsPeriod.FINANCIAL_YEAR -> {
+            val year = if (today.monthValue >= FINANCIAL_YEAR_FIRST_MONTH) today.year else today.year - 1
+            yearFrom(LocalDate.of(year, FINANCIAL_YEAR_FIRST_MONTH, 1))
         }
-        return ((current - previous).toFloat() / previous.toFloat()) * 100f
     }
 
-    private fun aggregateExpensesTrend(expenses: List<Expense>): List<LineChartEntry> {
-        if (expenses.isEmpty()) return emptyList()
-        return AnalyticsTrendCalculator.aggregateExpensesByMonth(expenses)
+    private fun yearFrom(start: LocalDate) = DayRange(start, start.plusYears(1).minusDays(1))
+
+    private fun previousPeriod(period: AnalyticsPeriod, days: DayRange): DayRange {
+        val start = if (period == AnalyticsPeriod.MONTH) days.start.minusMonths(1) else days.start.minusYears(1)
+        return DayRange(start, days.start.minusDays(1))
     }
 
-    private fun aggregateIncomesTrend(incomes: List<Income>): List<LineChartEntry> {
-        if (incomes.isEmpty()) return emptyList()
-        return AnalyticsTrendCalculator.aggregateIncomesByMonth(incomes)
+    /** The last day of a period is compared with the whole of the one before. */
+    private fun sameDayBefore(
+        period: AnalyticsPeriod,
+        days: DayRange,
+        previous: DayRange,
+        today: LocalDate
+    ): LocalDate = when {
+        today == days.end -> previous.end
+        period == AnalyticsPeriod.MONTH -> today.minusMonths(1)
+        else -> today.minusYears(1)
     }
+
+    private fun runningTotals(expenses: List<Expense>, days: DayRange): List<Long> {
+        val byDay = expenses.groupingBy { it.date.toDay() }.fold(0L) { sum, expense -> sum + expense.amount }
+        return (0..ChronoUnit.DAYS.between(days.start, days.end))
+            .runningFold(0L) { sum, offset -> sum + (byDay[days.start.plusDays(offset)] ?: 0L) }
+            .drop(1)
+    }
+
+    private fun overallBudget(input: AnalyticsStateInput): Long? =
+        DashboardCalculators.toBudgetsWithProgress(
+            allBudgets = input.budgets,
+            selectedMonth = input.today.monthValue,
+            selectedYear = input.today.year,
+            categories = input.categories,
+            monthExpenses = emptyList()
+        ).find { it.budget.isOverallBudget() }?.budget?.amount
+
+    private fun Long.toDay(): LocalDate =
+        Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toLocalDate()
 }

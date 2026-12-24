@@ -1,0 +1,158 @@
+package dev.lanthoor.spendly.ui.screens.datamanagement
+
+import android.net.Uri
+import android.text.format.Formatter
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.domain.repository.BackupProblem
+import dev.lanthoor.spendly.domain.repository.ExportImportRepository
+import dev.lanthoor.spendly.domain.repository.ExportProgress
+import dev.lanthoor.spendly.domain.repository.ExportResult
+import dev.lanthoor.spendly.domain.repository.ImportProgress
+import dev.lanthoor.spendly.domain.repository.ImportResult
+import dev.lanthoor.spendly.domain.usecase.transactions.AiEnrichmentEngine
+import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
+import dev.lanthoor.spendly.testing.FakeAi
+import dev.lanthoor.spendly.testing.FakeAiDetails
+import dev.lanthoor.spendly.testing.FakeCategories
+import dev.lanthoor.spendly.testing.FakeExpenses
+import dev.lanthoor.spendly.testing.FakeIncomes
+import dev.lanthoor.spendly.testing.FakePreferences
+import dev.lanthoor.spendly.testing.ScreenTest
+import dev.lanthoor.spendly.testing.unused
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+
+class DataManagementScreenTest : ScreenTest() {
+    private val backup by lazy { File(folder.root, "backup.json") }
+
+    /** Writes and reads a one-line file in place of a real backup. */
+    private val repository = object : ExportImportRepository by unused() {
+        override suspend fun exportAllData(
+            outputStream: OutputStream?,
+            onProgress: (ExportProgress) -> Unit
+        ): ExportResult {
+            outputStream!!.use { it.write("backup".toByteArray()) }
+            onProgress(ExportProgress.Success(recordCount = 3, fileSizeBytes = 6))
+            return ExportResult.Success(3, 6)
+        }
+
+        override suspend fun importAllData(
+            inputStream: InputStream,
+            onProgress: (ImportProgress) -> Unit,
+            onAfterImport: (suspend () -> Unit)?
+        ): ImportResult {
+            if (inputStream.reader().use { it.readText() } != "backup") {
+                return ImportResult.Failure("No backup", BackupProblem.NOT_A_BACKUP)
+            }
+            val counts = mapOf("expenses" to 2, "income" to 1, "receipts" to 1)
+            onProgress(ImportProgress.Success(counts))
+            return ImportResult.Success(counts)
+        }
+    }
+
+    private fun open() {
+        phone.pickedFile = Uri.fromFile(backup)
+        val categories = FakeCategories()
+        val viewModel = DataManagementViewModel(
+            repository,
+            EnrichSmsTransactionsUseCase(
+                categories, FakeExpenses(), FakeIncomes(), FakePreferences(), FakeAiDetails(), FakeAi(),
+                AiEnrichmentEngine()
+            )
+        )
+        show { DataManagementScreen({}, viewModel) }
+    }
+
+    private fun restored(expenses: Int, incomes: Int, receipts: Int, budgets: Int) = text(
+        R.string.msg_import_finished,
+        plural(R.plurals.expense_count, expenses, expenses),
+        plural(R.plurals.income_entry_count, incomes, incomes),
+        plural(R.plurals.receipt_count, receipts, receipts),
+        plural(R.plurals.budget_count, budgets, budgets)
+    )
+
+    @Test
+    fun aBackup_isSavedAndRestored() {
+        open()
+        sees(text(R.string.title_import_warning), text(R.string.desc_import_warning))
+        tap(text(R.string.button_export_json))
+        sees(text(R.string.title_export_success))
+        sees(plural(R.plurals.msg_export_finished, 3, 3, Formatter.formatShortFileSize(app, 6)))
+        tap(text(R.string.button_ok))
+        doesNotSee(text(R.string.title_export_success))
+        assertEquals("backup", backup.readText())
+
+        tap(text(R.string.button_import_json))
+        sees(text(R.string.title_import_success), restored(2, 1, 1, 0))
+        tap(text(R.string.button_ok))
+        doesNotSee(text(R.string.title_import_success))
+    }
+
+    @Test
+    fun aWrongFile_isRefusedAndAnotherCanBeChosen() {
+        backup.writeText("holiday photos")
+        open()
+        tap(text(R.string.button_import_json))
+        sees(text(R.string.title_import_failed), text(R.string.error_import_not_a_backup))
+        backup.writeText("backup")
+        tap(text(R.string.button_try_again))
+        sees(text(R.string.title_import_success))
+    }
+
+    @Test
+    fun aFileThatCannotBeOpened_isExplained() {
+        open()
+        tap(text(R.string.button_import_json))
+        sees(text(R.string.error_import_cannot_open))
+        tap(text(R.string.button_close))
+        doesNotSee(text(R.string.title_import_failed))
+        assertEquals("The file was chosen once", 1, phone.asked.size)
+    }
+
+    @Test
+    fun goingBackFromTheFilePicker_doesNothing() {
+        open()
+        phone.pickedFile = null
+        tap(text(R.string.button_export_json))
+        tap(text(R.string.button_import_json))
+        doesNotSee(text(R.string.title_exporting_data), text(R.string.title_importing_data))
+        doesNotSee(text(R.string.title_export_failed), text(R.string.title_import_failed))
+        assertEquals(2, phone.asked.size)
+    }
+
+    @Test
+    fun anExport_showsEveryStepAndCanBeCancelled() {
+        var state by mutableStateOf<ExportProgress>(ExportProgress.QueryingData())
+        var cancelled = 0
+        show { ExportDialogs(state, onRetry = {}, onCancel = { cancelled++ }, onClose = {}) }
+        sees(text(R.string.title_exporting_data), text(R.string.status_querying_data), text(R.string.percent, 10))
+        state = ExportProgress.ProcessingReceipts(1, 2)
+        sees(text(R.string.status_processing_receipts), text(R.string.percent, 40))
+        state = ExportProgress.Writing()
+        sees(text(R.string.status_writing_file), text(R.string.percent, 95))
+        tap(text(R.string.button_cancel))
+        assertEquals(1, cancelled)
+
+        state = ExportProgress.Error("Full", BackupProblem.NO_SPACE)
+        sees(text(R.string.title_export_failed), text(R.string.error_export_no_space))
+        doesNotSee(text(R.string.title_exporting_data))
+    }
+
+    @Test
+    fun anImport_showsEveryStepAndCanBeCancelled() {
+        var state by mutableStateOf<ImportProgress>(ImportProgress.ImportingExpenses(1, 3))
+        var cancelled = 0
+        show { ImportDialogs(state, onRetry = {}, onCancel = { cancelled++ }, onClose = {}) }
+        sees(text(R.string.title_importing_data), text(R.string.status_importing_expenses), text(R.string.percent, 40))
+        state = ImportProgress.ImportingRecurring()
+        sees(text(R.string.status_importing_recurring), text(R.string.percent, 92))
+        tap(text(R.string.button_cancel))
+        assertEquals(1, cancelled)
+    }
+}

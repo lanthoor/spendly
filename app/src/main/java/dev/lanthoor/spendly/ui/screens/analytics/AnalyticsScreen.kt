@@ -1,269 +1,143 @@
 package dev.lanthoor.spendly.ui.screens.analytics
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lanthoor.spendly.R
-import dev.lanthoor.spendly.ui.screens.analytics.components.AnalyticsPeriodSegmentedButton
-import dev.lanthoor.spendly.ui.screens.analytics.components.CategoryPieChart
-import dev.lanthoor.spendly.ui.screens.analytics.components.SpendingTrendLineChart
-import dev.lanthoor.spendly.ui.theme.isDark
-import dev.lanthoor.spendly.utils.CurrencyUtils
-
-/**
- * Analytics screen with segmented period selection (Financial Year / Calendar Year).
- * Shows pie chart (top) and spending trend line chart (bottom).
- */
-@Composable
-fun AnalyticsScreen(
-    onNavigateBack: () -> Unit,
-    viewModel: AnalyticsViewModel = hiltViewModel()
-) {
-    val analyticsState by viewModel.analyticsState.collectAsStateWithLifecycle()
-    val selectedPeriodType by viewModel.selectedPeriodType.collectAsStateWithLifecycle()
-
-    Scaffold(
-        topBar = {
-            AnalyticsTopAppBar(
-                selectedPeriod = selectedPeriodType,
-                onPeriodSelected = { viewModel.selectPeriodType(it) }
-            )
-        }
-    ) { paddingValues ->
-        when (val state = analyticsState) {
-            is AnalyticsUiState.Loading -> {
-                LoadingState(modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues))
-            }
-
-            is AnalyticsUiState.Empty -> {
-                EmptyState(modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues))
-            }
-
-            is AnalyticsUiState.Success -> {
-                AnalyticsContent(
-                    state = state,
-                    periodType = selectedPeriodType,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues)
-                )
-            }
-
-            is AnalyticsUiState.Error -> {
-                ErrorState(
-                    message = state.message,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues)
-                )
-            }
-        }
-    }
-}
+import dev.lanthoor.spendly.core.ui.format.formatRupees
+import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsPeriod
+import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsStateResult
+import dev.lanthoor.spendly.ui.components.EmptyState
+import dev.lanthoor.spendly.ui.components.LoadFailedState
+import dev.lanthoor.spendly.ui.components.LoadingIndicator
+import dev.lanthoor.spendly.ui.components.PrimaryButton
+import dev.lanthoor.spendly.ui.components.SegmentedControl
+import dev.lanthoor.spendly.ui.components.SpendlyIcons
+import dev.lanthoor.spendly.ui.components.floatingBarPadding
+import dev.lanthoor.spendly.ui.screens.analytics.components.CategoryChangesCard
+import dev.lanthoor.spendly.ui.screens.analytics.components.CategoryShareCard
+import dev.lanthoor.spendly.ui.screens.analytics.components.MoneyTrendCard
+import dev.lanthoor.spendly.ui.screens.analytics.components.RunningTotalCard
 
 @Composable
-private fun LoadingState(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        CircularProgressIndicator()
-    }
-}
+fun AnalyticsScreen(onAddTransaction: () -> Unit, viewModel: AnalyticsViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val period by viewModel.period.collectAsStateWithLifecycle()
 
-@Composable
-private fun EmptyState(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.padding(32.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.msg_no_data_available),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = stringResource(R.string.msg_add_transactions_for_analytics),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-        }
-    }
-}
-
-@Composable
-private fun ErrorState(
-    message: String,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(32.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.msg_error_loading_analytics),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.error
-            )
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 8.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun AnalyticsContent(
-    state: AnalyticsUiState.Success,
-    periodType: AnalyticsPeriodType,
-    modifier: Modifier = Modifier
-) {
-    val isDark = MaterialTheme.colorScheme.isDark
-    val pieChartData = state.getPieChartData(isDark)
-
-    LazyColumn(
-        modifier = modifier.padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // Top spacing
-        item {
-            Box(modifier = Modifier.padding(top = 16.dp))
-        }
-
-        // Total spending summary
-        item {
-            TotalExpenseSummary(totalExpense = state.totalExpense)
-        }
-
-        // Pie chart (centered horizontally)
-        item {
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
-                CategoryPieChart(
-                    data = pieChartData,
-                    modifier = Modifier.fillMaxWidth(0.95f)
-                )
-            }
-        }
-
-        // Spending trend line chart
-        item {
-            val periodLabel = when (periodType) {
-                AnalyticsPeriodType.FINANCIAL_YEAR -> stringResource(R.string.label_this_financial_year)
-                AnalyticsPeriodType.CALENDAR_YEAR -> stringResource(R.string.label_this_year)
-            }
-
-            SpendingTrendLineChart(
-                incomeData = state.incomeTrendData,
-                expenseData = state.expenseTrendData,
-                netWorthData = state.netWorthTrendData,
-                periodLabel = periodLabel
-            )
-        }
-
-        // Bottom spacing
-        item {
-            Box(modifier = Modifier.padding(bottom = 16.dp))
-        }
-    }
-}
-
-@Composable
-private fun TotalExpenseSummary(
-    totalExpense: Long,
-    modifier: Modifier = Modifier
-) {
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
     ) {
-        Text(
-            text = stringResource(R.string.label_total_spending),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+        SegmentedControl(
+            options = AnalyticsPeriod.entries,
+            selected = period,
+            onSelect = viewModel::selectPeriod,
+            label = { it.label() },
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)
         )
-        Text(
-            text = CurrencyUtils.paiseToRupeeString(totalExpense),
-            style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        when (val current = state) {
+            AnalyticsUiState.Loading -> LoadingIndicator()
+            AnalyticsUiState.Error -> LoadFailedState(
+                stringResource(R.string.msg_error_loading_analytics),
+                viewModel::retry,
+                Modifier.padding(floatingBarPadding())
+            )
+
+            is AnalyticsUiState.Success -> if (current.result.isEmpty) {
+                EmptyState(
+                    icon = SpendlyIcons.Analytics,
+                    title = stringResource(R.string.msg_no_data_available),
+                    description = stringResource(R.string.msg_add_transactions_for_analytics),
+                    modifier = Modifier.padding(floatingBarPadding())
+                ) {
+                    PrimaryButton(stringResource(R.string.button_add_a_transaction), onAddTransaction)
+                }
+            } else {
+                Comparison(current)
+            }
+        }
     }
 }
 
-/**
- * Custom top app bar with centered segmented button for period selection.
- */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AnalyticsTopAppBar(
-    selectedPeriod: AnalyticsPeriodType,
-    onPeriodSelected: (AnalyticsPeriodType) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    TopAppBar(
-        title = {
-            // Segmented button centered in the title area
-            AnalyticsPeriodSegmentedButton(
-                selectedPeriod = selectedPeriod,
-                onPeriodSelected = onPeriodSelected
+private fun Comparison(state: AnalyticsUiState.Success) {
+    val result = state.result
+    LazyColumn(
+        modifier = Modifier.padding(horizontal = 16.dp),
+        contentPadding = floatingBarPadding(),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item(key = "headline") {
+            Text(
+                text = headline(result),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .semantics { heading() }
             )
-        },
-        navigationIcon = {
-            // Empty to remove reserved navigation icon space
-        },
-        actions = {
-            // Empty to remove reserved actions space
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        modifier = modifier
-    )
+        }
+        item(key = "running") { RunningTotalCard(result) }
+        if (result.categoryChanges.isNotEmpty()) {
+            item(key = "categories") { CategoryChangesCard(result) }
+            item(key = "share") { CategoryShareCard(result.expenses, state.categories) }
+        }
+        // One month would be a single point
+        if (result.period != AnalyticsPeriod.MONTH) {
+            item(key = "trend") { MoneyTrendCard(result) }
+        }
+    }
+}
+
+@Composable
+private fun AnalyticsPeriod.label(): String = stringResource(
+    when (this) {
+        AnalyticsPeriod.MONTH -> R.string.label_month
+        AnalyticsPeriod.CALENDAR_YEAR -> R.string.label_calendar_year
+        AnalyticsPeriod.FINANCIAL_YEAR -> R.string.label_financial_year
+    }
+)
+
+@Composable
+private fun headline(result: AnalyticsStateResult): String {
+    val isMonth = result.period == AnalyticsPeriod.MONTH
+    val difference = result.spent - result.previousSpent
+    return when {
+        result.previousSpent == 0L -> stringResource(
+            when (result.period) {
+                AnalyticsPeriod.MONTH -> R.string.spent_so_far_month
+                AnalyticsPeriod.CALENDAR_YEAR -> R.string.spent_so_far_year
+                AnalyticsPeriod.FINANCIAL_YEAR -> R.string.spent_so_far_financial_year
+            },
+            formatRupees(result.spent)
+        )
+
+        difference == 0L ->
+            stringResource(if (isMonth) R.string.compare_same_month else R.string.compare_same_year)
+
+        difference < 0 -> stringResource(
+            if (isMonth) R.string.compare_less_month else R.string.compare_less_year,
+            formatRupees(-difference)
+        )
+
+        else -> stringResource(
+            if (isMonth) R.string.compare_more_month else R.string.compare_more_year,
+            formatRupees(difference)
+        )
+    }
 }

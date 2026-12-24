@@ -1,0 +1,180 @@
+package dev.lanthoor.spendly.ui.screens.dashboard.components
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.core.ui.format.formatMonthYear
+import dev.lanthoor.spendly.core.ui.format.formatRupees
+import dev.lanthoor.spendly.domain.usecase.dashboard.DashboardOverview
+import dev.lanthoor.spendly.domain.usecase.dashboard.PeriodTotals
+import dev.lanthoor.spendly.ui.components.FittedText
+import dev.lanthoor.spendly.ui.screens.dashboard.race.RaceScene
+import dev.lanthoor.spendly.ui.theme.spendlyColors
+import kotlinx.coroutines.launch
+import java.time.YearMonth
+
+private const val YEARS_IN_CENTURY = 100
+
+private data class HeroCard(val title: String, val subtitle: String, val totals: PeriodTotals)
+
+/** Month, calendar year and financial year as full-width cards, with a dash and dots underneath. */
+@Composable
+fun HeroCarousel(overview: DashboardOverview, month: YearMonth, modifier: Modifier = Modifier) {
+    val financialYear = stringResource(
+        R.string.financial_year_span,
+        overview.financialYearStart,
+        (overview.financialYearStart + 1) % YEARS_IN_CENTURY
+    )
+    val cards = listOf(
+        HeroCard(
+            title = formatMonthYear(month),
+            subtitle = if (month == YearMonth.now()) {
+                stringResource(R.string.label_this_month)
+            } else {
+                stringResource(R.string.label_month)
+            },
+            totals = overview.month
+        ),
+        HeroCard(month.year.toString(), stringResource(R.string.label_calendar_year), overview.calendarYear),
+        HeroCard(financialYear, stringResource(R.string.label_financial_year), overview.financialYear)
+    )
+    val pagerState = rememberPagerState { cards.size }
+    val scope = rememberCoroutineScope()
+
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        HorizontalPager(
+            state = pagerState,
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            pageSpacing = 32.dp,
+            beyondViewportPageCount = 1
+        ) { page ->
+            HeroCardView(cards[page], isActive = page == pagerState.currentPage)
+        }
+        Row {
+            cards.forEachIndexed { index, card ->
+                PageDot(
+                    isCurrent = index == pagerState.currentPage,
+                    label = stringResource(R.string.cd_show_card, "${card.title}, ${card.subtitle}"),
+                    onClick = { scope.launch { pagerState.animateScrollToPage(index) } }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PageDot(isCurrent: Boolean, label: String, onClick: () -> Unit) {
+    val width by animateDpAsState(if (isCurrent) 24.dp else 8.dp, label = "page dot")
+    Box(
+        modifier = Modifier
+            .size(width = 48.dp, height = 32.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics {
+                contentDescription = label
+                selected = isCurrent
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier
+                .width(width)
+                .height(8.dp)
+                .background(
+                    if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.spendlyColors.inactiveDot,
+                    RoundedCornerShape(4.dp)
+                )
+        )
+    }
+}
+
+@Composable
+private fun HeroCardView(card: HeroCard, isActive: Boolean) {
+    val colors = MaterialTheme.spendlyColors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colors.hero, RoundedCornerShape(24.dp))
+            .padding(horizontal = 18.dp, vertical = 14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = card.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.onHero,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() }
+            )
+            Text(
+                text = card.subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.heroSecondary
+            )
+        }
+        Column(Modifier.semantics(mergeDescendants = true) { }) {
+            Row(
+                modifier = Modifier.padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.label_balance),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.heroSecondary,
+                    modifier = Modifier.weight(1f)
+                )
+                val note = if (card.totals.isEmpty) {
+                    stringResource(R.string.empty_no_transactions_title)
+                } else {
+                    card.totals.keptPercent?.let { stringResource(R.string.percent_kept, it) }
+                }
+                if (note != null) {
+                    Text(
+                        text = note,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.heroTertiary
+                    )
+                }
+            }
+            FittedText(
+                text = formatRupees(card.totals.balance),
+                style = MaterialTheme.typography.displaySmall,
+                color = colors.onHero
+            )
+        }
+        RaceScene(
+            income = card.totals.income,
+            expenses = card.totals.expenses,
+            isActive = isActive,
+            modifier = Modifier.padding(top = 10.dp)
+        )
+    }
+}

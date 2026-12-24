@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.lanthoor.spendly.domain.repository.PreferencesRepository
+import dev.lanthoor.spendly.core.model.preferences.AppColorScheme
 import dev.lanthoor.spendly.core.model.preferences.AppTheme
 import dev.lanthoor.spendly.core.model.preferences.AiEnrichmentSettings
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
@@ -25,6 +26,7 @@ class PreferencesRepositoryImpl @Inject constructor(
 
     companion object {
         private val THEME_KEY = stringPreferencesKey("app_theme")
+        private val COLOR_SCHEME_KEY = stringPreferencesKey("color_scheme")
         private val SMS_AUTO_DETECTION_KEY = booleanPreferencesKey("sms_auto_detection")
         private val YEAR_TYPE_KEY = stringPreferencesKey("year_type")
         private val APP_LOCK_ENABLED_KEY = booleanPreferencesKey("app_lock_enabled")
@@ -53,6 +55,13 @@ class PreferencesRepositoryImpl @Inject constructor(
         dataStore.edit { preferences ->
             preferences[THEME_KEY] = theme.name
         }
+    }
+
+    override fun getColorScheme(): Flow<AppColorScheme> =
+        dataStore.data.map { AppColorScheme.fromStringOrDefault(it[COLOR_SCHEME_KEY]) }
+
+    override suspend fun setColorScheme(scheme: AppColorScheme) {
+        dataStore.edit { it[COLOR_SCHEME_KEY] = scheme.name }
     }
 
     override fun getSmsAutoDetectionEnabled(): Flow<Boolean> {

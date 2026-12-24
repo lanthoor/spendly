@@ -46,12 +46,21 @@ configure<ApplicationExtension> {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    sourceSets {
+        // MigrationTest opens older databases from these exported schemas
+        getByName("androidTest").assets.directories.add("$projectDir/schemas")
+        // Fakes that both the unit tests and the emulator tests use
+        listOf("test", "androidTest").forEach { getByName(it).kotlin.directories.add("src/sharedTest/java") }
+    }
+
     testOptions {
         // Disable orchestrator on CI due to snapshot caching conflicts
         if (System.getenv("CI") != "true") {
             execution = "ANDROIDX_TEST_ORCHESTRATOR"
         }
         animationsDisabled = true
+        // Lets unit tests reach code that writes to the Android log
+        unitTests.isReturnDefaultValues = true
     }
 
     signingConfigs {
@@ -187,7 +196,11 @@ dependencies {
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.turbine)
-    androidTestImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(libs.androidx.room.testing)
+    // Must match the coroutines version inside the app, or every Compose test on a device fails
+    androidTestImplementation(libs.kotlinx.coroutines.test) {
+        version { strictly("1.9.0") }
+    }
     androidTestUtil(libs.androidx.orchestrator)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)

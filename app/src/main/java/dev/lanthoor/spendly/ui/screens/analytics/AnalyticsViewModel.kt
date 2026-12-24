@@ -1,166 +1,79 @@
 package dev.lanthoor.spendly.ui.screens.analytics
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsPeriod
-import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsStateInput
-import dev.lanthoor.spendly.domain.usecase.analytics.BuildAnalyticsStateUseCase
 import dev.lanthoor.spendly.domain.model.Category
-import dev.lanthoor.spendly.domain.model.Expense
-import dev.lanthoor.spendly.domain.model.Income
-import dev.lanthoor.spendly.domain.model.LineChartEntry
-import dev.lanthoor.spendly.domain.model.PieChartEntry
+import dev.lanthoor.spendly.domain.repository.BudgetRepository
 import dev.lanthoor.spendly.domain.repository.CategoryRepository
 import dev.lanthoor.spendly.domain.repository.ExpenseRepository
 import dev.lanthoor.spendly.domain.repository.IncomeRepository
-import dev.lanthoor.spendly.utils.ChartDataTransformer
-import dev.lanthoor.spendly.core.model.preferences.TimePeriod
+import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsPeriod
+import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsStateInput
+import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsStateResult
+import dev.lanthoor.spendly.domain.usecase.analytics.BuildAnalyticsStateUseCase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import java.time.LocalDate
 import javax.inject.Inject
 
-/**
- * ViewModel for Analytics screen.
- * Manages time period selection and provides chart data for various analytics visualizations.
- */
+sealed interface AnalyticsUiState {
+    data object Loading : AnalyticsUiState
+    data object Error : AnalyticsUiState
+    data class Success(val result: AnalyticsStateResult, val categories: List<Category>) : AnalyticsUiState
+}
+
+/** Spending in the current month or year, compared with the one before. */
 @HiltViewModel
 class AnalyticsViewModel @Inject constructor(
     private val expenseRepository: ExpenseRepository,
     private val incomeRepository: IncomeRepository,
     private val categoryRepository: CategoryRepository,
-    private val buildAnalyticsStateUseCase: BuildAnalyticsStateUseCase
+    private val budgetRepository: BudgetRepository,
+    private val buildAnalyticsState: BuildAnalyticsStateUseCase
 ) : ViewModel() {
+    private val _period = MutableStateFlow(AnalyticsPeriod.MONTH)
+    val period: StateFlow<AnalyticsPeriod> = _period.asStateFlow()
+    private val attempt = MutableStateFlow(0)
 
-    // Period type selection (FY / Calendar Year)
-    private val _selectedPeriodType = MutableStateFlow(AnalyticsPeriodType.FINANCIAL_YEAR)
-    val selectedPeriodType: StateFlow<AnalyticsPeriodType> = _selectedPeriodType
-
-    /**
-     * Select analytics period type (FY / Year).
-     */
-    fun selectPeriodType(periodType: AnalyticsPeriodType) {
-        _selectedPeriodType.value = periodType
-    }
-
-    /**
-     * Combined analytics state with chart data.
-     */
-    val analyticsState: StateFlow<AnalyticsUiState> = combine(
-        expenseRepository.getAllExpenses(),
-        incomeRepository.getAllIncome(),
-        categoryRepository.getAllCategories(),
-        _selectedPeriodType
-    ) { expenses, incomes, categories, periodType ->
-        try {
-            val stateResult = buildAnalyticsStateUseCase.execute(
-                AnalyticsStateInput(
-                    expenses = expenses,
-                    incomes = incomes,
-                    categories = categories,
-                    period = periodType.toDomainPeriod()
-                )
-            )
-
-            // If no transactions in period, return empty state
-            if (stateResult.filteredExpenses.isEmpty() && stateResult.filteredIncome.isEmpty()) {
-                return@combine AnalyticsUiState.Empty(stateResult.period)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val state: StateFlow<AnalyticsUiState> = attempt
+        .flatMapLatest {
+            combine(
+                expenseRepository.getAllExpenses(),
+                incomeRepository.getAllIncome(),
+                categoryRepository.getAllCategories(),
+                budgetRepository.getAllBudgets(),
+                _period
+            ) { expenses, incomes, categories, budgets, period ->
+                val input = AnalyticsStateInput(expenses, incomes, categories, budgets, period, LocalDate.now())
+                AnalyticsUiState.Success(buildAnalyticsState.execute(input), categories) as AnalyticsUiState
+            }.catch { error ->
+                Log.e("Analytics", "Couldn't work out the numbers", error)
+                emit(AnalyticsUiState.Error)
             }
-
-            AnalyticsUiState.Success(
-                period = stateResult.period,
-                totalExpense = stateResult.totalExpense,
-                totalIncome = stateResult.totalIncome,
-                netBalance = stateResult.netBalance,
-                prevExpense = stateResult.prevExpense,
-                prevIncome = stateResult.prevIncome,
-                prevNetBalance = stateResult.prevNetBalance,
-                expenseChange = stateResult.expenseChange,
-                incomeChange = stateResult.incomeChange,
-                balanceChange = stateResult.balanceChange,
-                categoryPieChartData = emptyList(), // Will be calculated in the UI state
-                filteredExpenses = stateResult.filteredExpenses,
-                filteredIncome = stateResult.filteredIncome,
-                categories = stateResult.categories,
-                expenseTrendData = stateResult.expenseTrendData,
-                incomeTrendData = stateResult.incomeTrendData,
-                netWorthTrendData = stateResult.netWorthTrendData
-            )
-        } catch (e: Exception) {
-            AnalyticsUiState.Error(e.message ?: "Failed to load analytics data")
         }
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = AnalyticsUiState.Loading
-    )
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), AnalyticsUiState.Loading)
 
-    private fun AnalyticsPeriodType.toDomainPeriod(): AnalyticsPeriod = when (this) {
-        AnalyticsPeriodType.FINANCIAL_YEAR -> AnalyticsPeriod.FINANCIAL_YEAR
-        AnalyticsPeriodType.CALENDAR_YEAR -> AnalyticsPeriod.CALENDAR_YEAR
+    fun selectPeriod(period: AnalyticsPeriod) {
+        _period.value = period
     }
 
-}
+    fun retry() = attempt.update { it + 1 }
 
-/**
- * UI state for Analytics screen.
- */
-sealed interface AnalyticsUiState {
-    /**
-     * Initial loading state.
-     */
-    data object Loading : AnalyticsUiState
-
-    /**
-     * Empty state - no transactions in selected period.
-     */
-    data class Empty(val period: TimePeriod) : AnalyticsUiState
-
-    /**
-     * Success state with analytics data.
-     */
-    data class Success(
-        val period: TimePeriod,
-        val totalExpense: Long,
-        val totalIncome: Long,
-        val netBalance: Long,
-
-        // Previous period comparison
-        val prevExpense: Long,
-        val prevIncome: Long,
-        val prevNetBalance: Long,
-        val expenseChange: Float,
-        val incomeChange: Float,
-        val balanceChange: Float,
-
-        val categoryPieChartData: List<PieChartEntry>,
-        val filteredExpenses: List<Expense>,
-        val filteredIncome: List<Income>,
-        val categories: List<Category>,
-
-        // Trend data (monthly aggregation for FY/Year)
-        val expenseTrendData: List<LineChartEntry>,
-        val incomeTrendData: List<LineChartEntry>,
-        val netWorthTrendData: List<LineChartEntry>
-    ) : AnalyticsUiState {
-        /**
-         * Generate pie chart data with theme awareness.
-         * Called from UI layer when theme is known.
-         */
-        fun getPieChartData(isDark: Boolean): List<PieChartEntry> {
-            return ChartDataTransformer.expensesToPieChartData(
-                expenses = filteredExpenses,
-                categories = categories,
-                isDark = isDark
-            )
-        }
+    private companion object {
+        const val STOP_AFTER_MILLIS = 5_000L
     }
-
-    /**
-     * Error state.
-     */
-    data class Error(val message: String) : AnalyticsUiState
 }

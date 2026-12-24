@@ -26,6 +26,10 @@ class IncomeRepositoryImpl @Inject constructor(
         incomeDao.update(incomeEntityFrom(income))
     }
 
+    override suspend fun setSmsReviewed(id: Long, reviewed: Boolean) {
+        incomeDao.setSmsReviewed(id, reviewed)
+    }
+
     override suspend fun deleteIncome(income: Income) = withContext(Dispatchers.IO) {
         try {
             incomeDao.delete(incomeEntityFrom(income))
@@ -119,7 +123,8 @@ class IncomeRepositoryImpl @Inject constructor(
             smsSourceId = entity.smsSourceId,
             smsBody = entity.smsBody,
             smsConfidence = entity.smsConfidence,
-            smsTimestamp = entity.smsTimestamp
+            smsTimestamp = entity.smsTimestamp,
+            smsReviewed = entity.smsReviewed
         )
     }
 
@@ -139,7 +144,8 @@ class IncomeRepositoryImpl @Inject constructor(
             smsSourceId = income.smsSourceId,
             smsBody = income.smsBody,
             smsConfidence = income.smsConfidence,
-            smsTimestamp = income.smsTimestamp
+            smsTimestamp = income.smsTimestamp,
+            smsReviewed = income.smsReviewed
         )
     }
 }

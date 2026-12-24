@@ -35,6 +35,15 @@ object FileUtils {
     }
 
     /**
+     * The file behind a saved receipt path. Backups restored by version 0.10.0 or older saved
+     * the path without its "receipts/" folder.
+     */
+    fun getReceiptFile(context: Context, filePath: String): File {
+        val file = File(context.filesDir, filePath)
+        return if (file.exists()) file else File(File(context.filesDir, "receipts"), filePath).takeIf { it.exists() } ?: file
+    }
+
+    /**
      * Generates a unique filename for a receipt.
      *
      * @param expenseId The ID of the expense this receipt belongs to

@@ -131,7 +131,8 @@ class SmsTransactionCreationWorker @AssistedInject constructor(
                         smsSourceId = null,
                         smsBody = body,
                         smsConfidence = parsed.confidence,
-                        smsTimestamp = timestamp
+                        smsTimestamp = timestamp,
+                        smsReviewed = false
                     )
                     val expenseId = expenseRepository.insertExpense(expense)
                     enrichSmsTransactionsUseCase.markPending(TransactionType.EXPENSE, expenseId)
@@ -159,7 +160,8 @@ class SmsTransactionCreationWorker @AssistedInject constructor(
                         smsSourceId = null,
                         smsBody = body,
                         smsConfidence = parsed.confidence,
-                        smsTimestamp = timestamp
+                        smsTimestamp = timestamp,
+                        smsReviewed = false
                     )
                     val incomeId = incomeRepository.insertIncome(income)
                     enrichSmsTransactionsUseCase.markPending(TransactionType.INCOME, incomeId)

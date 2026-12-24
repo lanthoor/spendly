@@ -70,7 +70,7 @@ import dev.lanthoor.spendly.data.local.entities.TransactionAiEnrichmentEntity
         AccountEntity::class,
         TransactionAiEnrichmentEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 abstract class SpendlyDatabase : RoomDatabase() {
@@ -338,6 +338,16 @@ abstract class SpendlyDatabase : RoomDatabase() {
                     ON transaction_ai_enrichment(modified_at)
                     """.trimIndent()
                 )
+            }
+        }
+
+        /**
+         * Remembers which SMS transactions have been checked. Everything already in the app counts as checked.
+         */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE expenses ADD COLUMN sms_reviewed INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE income ADD COLUMN sms_reviewed INTEGER NOT NULL DEFAULT 1")
             }
         }
     }

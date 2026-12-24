@@ -1,0 +1,248 @@
+package dev.lanthoor.spendly.ui.screens.transactions
+
+import androidx.compose.ui.test.assertIsSelected
+import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
+import dev.lanthoor.spendly.core.ui.format.formatDate
+import dev.lanthoor.spendly.core.ui.format.formatLongDay
+import dev.lanthoor.spendly.domain.model.Expense
+import dev.lanthoor.spendly.domain.repository.ExpenseRepository
+import dev.lanthoor.spendly.domain.usecase.transactions.AiEnrichmentEngine
+import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
+import dev.lanthoor.spendly.testing.FakeAccounts
+import dev.lanthoor.spendly.testing.FakeAi
+import dev.lanthoor.spendly.testing.FakeAiDetails
+import dev.lanthoor.spendly.testing.FakeCategories
+import dev.lanthoor.spendly.testing.FakeExpenses
+import dev.lanthoor.spendly.testing.FakeIncomes
+import dev.lanthoor.spendly.testing.FakePreferences
+import dev.lanthoor.spendly.testing.ScreenTest
+import dev.lanthoor.spendly.testing.expense
+import dev.lanthoor.spendly.testing.income
+import dev.lanthoor.spendly.testing.smsExpense
+import dev.lanthoor.spendly.testing.today
+import dev.lanthoor.spendly.ui.screens.transactions.components.SmsReviewCard
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+private const val DAY = 86_400_000L
+
+class TransactionListScreenTest : ScreenTest() {
+    private val dinner = expense(1, 420).copy(description = "Dinner")
+    private val metro = expense(2, 60, categoryId = 2, date = today - DAY).copy(description = "Metro")
+    private val salary = income(3, 50_000, date = today - 40 * DAY).copy(description = "Salary")
+    private val ai = FakeAi()
+    private val preferences = FakePreferences()
+    private val opened = mutableListOf<Long>()
+    private var added = 0
+
+    private fun open(expenses: ExpenseRepository, incomes: FakeIncomes = FakeIncomes()): TransactionListViewModel {
+        val details = FakeAiDetails()
+        val viewModel = TransactionListViewModel(
+            expenses, incomes, FakeCategories(), FakeAccounts(), preferences, details,
+            EnrichSmsTransactionsUseCase(
+                FakeCategories(), expenses, incomes, preferences, details, ai, AiEnrichmentEngine()
+            )
+        )
+        show {
+            TransactionListScreen(
+                onAddTransaction = { added++ },
+                onOpenTransaction = { opened += it.id },
+                viewModel = viewModel
+            )
+        }
+        return viewModel
+    }
+
+    private fun openUsual() = open(FakeExpenses(dinner, metro), FakeIncomes(salary))
+
+    @Test
+    fun transactionsAreGroupedByDay_andOpenWhenTapped() {
+        openUsual()
+
+        sees(text(R.string.label_today), text(R.string.day_spent, "₹420"), text(R.string.label_yesterday), "₹60")
+        sees(text(R.string.two_details, "Food", "My Account"))
+        scrollTo("Salary")
+        sees(formatLongDay(LocalDate.now().minusDays(40)), text(R.string.day_received, "₹50,000"))
+        sees(text(R.string.amount_received, "₹50,000"))
+        tap("Salary")
+        tap("Dinner")
+        assertEquals(listOf(3L, 1L), opened)
+    }
+
+    @Test
+    fun withoutTransactions_oneCanBeAdded() {
+        open(FakeExpenses())
+
+        sees(text(R.string.empty_no_transactions_title))
+        tap(text(R.string.button_add_a_transaction))
+        assertEquals(1, added)
+    }
+
+    @Test
+    fun aFailureToLoad_canBeTriedAgain() {
+        val expenses = FakeExpenses(dinner)
+        expenses.table.isBroken = true
+        open(expenses)
+
+        sees(text(R.string.error_loading_transactions), text(R.string.msg_still_saved))
+        expenses.table.isBroken = false
+        tap(text(R.string.button_try_again))
+        sees("Dinner")
+    }
+
+    @Test
+    fun whileLoading_itSaysSo() {
+        open(object : ExpenseRepository by FakeExpenses() {
+            override fun getAllExpenses(): Flow<List<Expense>> = flow { awaitCancellation() }
+        })
+
+        sees(text(R.string.msg_loading_transactions))
+    }
+
+    @Test
+    fun searching_showsMatchesOnly_andCanBeCleared() {
+        openUsual()
+        type(text(R.string.cd_search_transactions), "metro")
+        doesNotSee("Dinner")
+        sees("Metro")
+
+        tap(text(R.string.cd_clear_search))
+        sees("Dinner")
+
+        type(text(R.string.cd_search_transactions), "nothing like this")
+        sees(text(R.string.empty_no_matching_transactions_title))
+        tap(text(R.string.button_clear_filters))
+        sees("Dinner")
+    }
+
+    @Test
+    fun theChips_filterByTypeAndCategory() {
+        openUsual()
+        tap(text(R.string.label_received))
+        doesNotSee("Dinner")
+        button(text(R.string.label_received)).assertIsSelected()
+        sees("Salary")
+
+        tap(text(R.string.label_all))
+        tap(text(R.string.label_category))
+        tap("Travel")
+        tap(text(R.string.button_apply))
+        doesNotSee("Dinner")
+        sees("Metro")
+
+        tap(text(R.string.label_categories_count, 1))
+        tap(text(R.string.button_clear))
+        sees("Dinner")
+    }
+
+    @Test
+    fun theFilterSheet_countsMatchesBeforeItIsApplied() {
+        openUsual()
+        tap(text(R.string.label_filter))
+        sees(text(R.string.label_any_date), plural(R.plurals.show_transactions, 3, 3))
+
+        tap("Food")
+        sees(plural(R.plurals.show_transactions, 1, 1))
+        tap("Food")
+        tap(text(R.string.label_any_date))
+        tap(formatLongDay(LocalDate.now()))
+        tap(text(R.string.button_apply))
+        tap(plural(R.plurals.show_transactions, 1, 1))
+        doesNotSee("Metro")
+        sees("Dinner")
+
+        tap(text(R.string.cd_filter_on))
+        tap(text(R.string.button_clear_all))
+        sees("Metro", text(R.string.label_filter))
+    }
+
+    @Test
+    fun datesPickedByMistake_canBeClearedInTheSheet() {
+        openUsual()
+        tap(text(R.string.label_filter))
+        tap(text(R.string.label_any_date))
+        tap(formatLongDay(LocalDate.now()))
+        tap(text(R.string.button_apply))
+        doesNotSee(text(R.string.label_any_date))
+        seesPart(text(R.string.label_dates))
+        val today = formatDate(LocalDate.now())
+        tap(text(R.string.date_span, today, today))
+        tap(text(R.string.button_clear))
+        sees(text(R.string.label_any_date))
+    }
+
+    @Test
+    fun smsTransactions_areCheckedOneByOne() {
+        val expenses = FakeExpenses(
+            smsExpense(4, date = today + 1).copy(description = "Swiggy"),
+            smsExpense(5).copy(description = "Zomato")
+        )
+        open(expenses)
+        sees(text(R.string.title_new_from_sms), text(R.string.position_of_total, 1, 2))
+        tap(text(R.string.button_change))
+        assertEquals(listOf(4L), opened)
+
+        tap(text(R.string.button_looks_right))
+        sees(text(R.string.position_of_total, 2, 2))
+        tap(text(R.string.button_looks_right))
+        sees(text(R.string.msg_all_sms_checked))
+        assertTrue(expenses.table.all.all { it.smsReviewed })
+
+        tap(text(R.string.button_undo))
+        sees(text(R.string.position_of_total, 2, 2))
+        assertFalse(expenses.table.all.first { it.id == 5L }.smsReviewed)
+    }
+
+    @Test
+    fun anSmsIncome_isShownAsReceived() {
+        show {
+            SmsReviewCard(
+                title = "Refund", amount = 799_00, isIncome = true, details = "Refund, My Account",
+                position = 1, total = 1, onConfirm = {}, onChange = {}
+            )
+        }
+        sees(text(R.string.amount_received, "₹799"), "Refund, My Account")
+    }
+
+    @Test
+    fun theAiButton_saysWhyItCannotHelp() {
+        val reasons = mapOf(
+            AiModelAvailability.DOWNLOADABLE to R.string.msg_ai_enrichment_model_downloadable,
+            AiModelAvailability.DOWNLOADING to R.string.msg_ai_enrichment_model_downloading,
+            AiModelAvailability.UNAVAILABLE to R.string.msg_ai_enrichment_unavailable
+        )
+        val viewModel = openUsual()
+        sees("Dinner")
+
+        reasons.forEach { (availability, reason) ->
+            preferences.ai.value = preferences.ai.value.copy(availability = availability)
+            compose.waitUntil { viewModel.aiSettings.value.availability == availability }
+            tap(text(R.string.cd_ai_enrich_transactions))
+            sees(text(reason))
+        }
+        preferences.ai.value =
+            preferences.ai.value.copy(availability = AiModelAvailability.AVAILABLE, lastErrorCode = "QUOTA_EXCEEDED")
+        compose.waitUntil { viewModel.aiSettings.value.isRateLimited() }
+        tap(text(R.string.cd_ai_enrich_transactions))
+        sees(text(R.string.msg_ai_enrichment_rate_limited))
+    }
+
+    @Test
+    fun askingForAiDetails_tellsHowItWent() {
+        ai.availability = AiModelAvailability.AVAILABLE
+        val viewModel = openUsual()
+        sees("Dinner")
+        compose.waitUntil { viewModel.aiSettings.value.availability == AiModelAvailability.AVAILABLE }
+
+        tap(text(R.string.cd_ai_enrich_transactions))
+
+        sees(text(R.string.msg_ai_enrichment_no_eligible_rows))
+    }
+}

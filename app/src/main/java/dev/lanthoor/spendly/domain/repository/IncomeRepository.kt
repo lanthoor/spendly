@@ -114,4 +114,7 @@ interface IncomeRepository {
     suspend fun getSmsLinkedIncomeSince(minSmsTimestamp: Long): List<Income>
 
     suspend fun getIncomeByIds(ids: List<Long>): List<Income>
+
+    /** Records whether someone has checked a transaction that was read from an SMS. */
+    suspend fun setSmsReviewed(id: Long, reviewed: Boolean)
 }

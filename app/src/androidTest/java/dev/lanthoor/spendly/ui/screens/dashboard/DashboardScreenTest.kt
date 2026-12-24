@@ -1,0 +1,204 @@
+package dev.lanthoor.spendly.ui.screens.dashboard
+
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.core.model.finance.RecentTransaction
+import dev.lanthoor.spendly.core.ui.format.formatMonthName
+import dev.lanthoor.spendly.core.ui.format.formatMonthYear
+import dev.lanthoor.spendly.core.ui.format.formatRupees
+import dev.lanthoor.spendly.core.ui.format.formatShortMonth
+import dev.lanthoor.spendly.core.ui.format.startMillis
+import dev.lanthoor.spendly.core.ui.format.wholeRupees
+import dev.lanthoor.spendly.domain.model.Budget
+import dev.lanthoor.spendly.domain.model.Expense
+import dev.lanthoor.spendly.domain.repository.ExpenseRepository
+import dev.lanthoor.spendly.domain.usecase.dashboard.BuildDashboardSummaryUseCase
+import dev.lanthoor.spendly.testing.FakeAccounts
+import dev.lanthoor.spendly.testing.FakeBudgets
+import dev.lanthoor.spendly.testing.FakeCategories
+import dev.lanthoor.spendly.testing.FakeExpenses
+import dev.lanthoor.spendly.testing.FakeIncomes
+import dev.lanthoor.spendly.testing.ScreenTest
+import dev.lanthoor.spendly.testing.expense
+import dev.lanthoor.spendly.testing.income
+import dev.lanthoor.spendly.testing.smsExpense
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.time.LocalDate
+import java.time.YearMonth
+
+class DashboardScreenTest : ScreenTest() {
+    private val today = LocalDate.now()
+    private val month = YearMonth.from(today)
+    private val visited = mutableListOf<String>()
+
+    private fun open(
+        expenses: ExpenseRepository,
+        incomes: FakeIncomes = FakeIncomes(),
+        budgets: FakeBudgets = FakeBudgets()
+    ) {
+        val viewModel = DashboardViewModel(
+            expenses, incomes, FakeCategories(), FakeAccounts(), budgets, BuildDashboardSummaryUseCase()
+        )
+        show {
+            DashboardScreen(
+                onNavigateToBudgets = { visited += "budgets" },
+                onNavigateToTransactions = { visited += "transactions" },
+                onAddTransaction = { visited += "add" },
+                onOpenTransaction = { visited += "open ${it.id()}" },
+                viewModel = viewModel
+            )
+        }
+    }
+
+    private fun RecentTransaction.id() = when (this) {
+        is RecentTransaction.ExpenseTransaction -> expense.id
+        is RecentTransaction.IncomeTransaction -> income.id
+    }
+
+    private fun budget(id: Long, categoryId: Long?, rupees: Long) =
+        Budget(id, categoryId, rupees * 100, month.monthValue, month.year)
+
+    @Test
+    fun theCards_showBalanceForMonthAndYears() {
+        open(FakeExpenses(expense(1, 400)), FakeIncomes(income(2, 1_000)))
+
+        sees(formatMonthYear(month), text(R.string.label_this_month), "₹600", text(R.string.percent_kept, 60))
+        sees(text(R.string.cd_race_comfortable, "₹1,000", "₹400"))
+        val monthDot = text(R.string.cd_show_card, "${formatMonthYear(month)}, ${text(R.string.label_this_month)}")
+        val yearDot = text(R.string.cd_show_card, "${month.year}, ${text(R.string.label_calendar_year)}")
+        button(monthDot).assertIsSelected()
+        button(yearDot).assertIsNotSelected()
+
+        tap(yearDot)
+        button(yearDot).assertIsSelected()
+        button(monthDot).assertIsNotSelected()
+        sees(month.year.toString(), text(R.string.label_financial_year))
+    }
+
+    @Test
+    fun budgets_showWhatIsLeftAndHowMuchThatIsADay() {
+        open(
+            FakeExpenses(expense(1, 400), expense(2, 260, categoryId = 2)),
+            budgets = FakeBudgets(budget(1, null, 10_000), budget(2, 1, 500), budget(3, 2, 200))
+        )
+
+        sees(text(R.string.title_budgets), text(R.string.label_all_spending), text(R.string.budget_left, "₹9,340"))
+        val daysLeft = month.lengthOfMonth() - today.dayOfMonth + 1
+        val perDay = formatRupees(wholeRupees(934_000L / daysLeft))
+        sees(plural(R.plurals.budget_per_day, daysLeft, perDay, daysLeft))
+        sees(text(R.string.budget_left, "₹100"), text(R.string.budget_over, "₹60"))
+
+        tap(text(R.string.button_see_all))
+        assertEquals(1, visited.size)
+    }
+
+    @Test
+    fun anOverspentBudget_hasNoAmountPerDay() {
+        open(FakeExpenses(expense(1, 400)), budgets = FakeBudgets(budget(1, null, 100)))
+
+        sees(text(R.string.budget_over, "₹300"))
+        val daysLeft = month.lengthOfMonth() - today.dayOfMonth + 1
+        doesNotSee(plural(R.plurals.budget_per_day, daysLeft, "₹0", daysLeft))
+    }
+
+    @Test
+    fun withoutBudgets_theTopSpendingIsComparedWithLastMonth() {
+        val before = month.minusMonths(1)
+        val then = before.atDay(1).startMillis()
+        open(
+            FakeExpenses(
+                expense(1, 400), expense(2, 300, date = then),
+                expense(3, 200, categoryId = 2), expense(4, 200, categoryId = 2, date = then),
+                expense(5, 100, categoryId = 12), expense(6, 170, categoryId = 12, date = then)
+            )
+        )
+
+        sees(text(R.string.title_top_spending), text(R.string.spent_more, "₹100"), text(R.string.spent_less, "₹70"))
+        sees(text(R.string.same_as_month, formatShortMonth(before)))
+        tap(text(R.string.button_set_budget))
+        assertEquals(listOf("budgets"), visited)
+    }
+
+    @Test
+    fun theLatestTransactions_openWhenTapped() {
+        open(
+            FakeExpenses(smsExpense(1).copy(description = "Swiggy"), expense(2, 5, accountId = 99)),
+            FakeIncomes(income(3, 50))
+        )
+
+        scrollTo("Income 3")
+        sees(text(R.string.cd_from_sms), text(R.string.two_details, text(R.string.label_today), "My Account"))
+        sees(text(R.string.amount_received, "₹50"), text(R.string.label_today))
+        tap("Swiggy")
+        tap("Income 3")
+        assertEquals(listOf("open 1", "open 3"), visited)
+    }
+
+    @Test
+    fun anEmptyMonth_invitesToAddSomething() {
+        open(FakeExpenses())
+
+        sees(text(R.string.cd_race_friends), text(R.string.empty_no_transactions_title))
+        sees(text(R.string.msg_nothing_spent))
+        scrollTo(text(R.string.button_add_a_transaction))
+        sees(text(R.string.msg_nothing_added_in, formatMonthName(month)))
+        tap(text(R.string.button_add_a_transaction))
+        tap(text(R.string.button_see_all))
+        assertEquals(listOf("add", "transactions"), visited)
+    }
+
+    @Test
+    fun anotherMonth_canBeReachedByArrowsAndByThePicker() {
+        open(FakeExpenses(expense(1, 400)))
+        val before = month.minusMonths(1)
+        tap(text(R.string.cd_previous_month))
+        sees(text(R.string.cd_choose_month, formatMonthYear(before)), text(R.string.label_month))
+        tap(text(R.string.cd_next_month))
+        sees(text(R.string.cd_choose_month, formatMonthYear(month)))
+
+        tap(text(R.string.cd_choose_month, formatMonthYear(month)))
+        sees(text(R.string.title_select_month))
+        tap(text(R.string.cd_next_year))
+        tap(text(R.string.cd_previous_year))
+        tap(text(R.string.cd_previous_year))
+        val picked = YearMonth.of(month.year - 1, 3)
+        tap(formatMonthYear(picked))
+        button(formatMonthYear(picked)).assertIsSelected()
+        tap(text(R.string.button_ok))
+        doesNotSee(text(R.string.title_select_month))
+        sees(text(R.string.cd_choose_month, formatMonthYear(picked)))
+    }
+
+    @Test
+    fun aCancelledPicker_keepsTheMonth() {
+        open(FakeExpenses())
+        tap(text(R.string.cd_choose_month, formatMonthYear(month)))
+        tap(text(R.string.cd_next_year))
+        tap(text(R.string.button_cancel))
+        sees(text(R.string.cd_choose_month, formatMonthYear(month)))
+    }
+
+    @Test
+    fun whileLoading_itSaysSo() {
+        open(object : ExpenseRepository by FakeExpenses() {
+            override fun getAllExpenses(): Flow<List<Expense>> = flow { awaitCancellation() }
+        })
+        sees(text(R.string.msg_loading_dashboard))
+    }
+
+    @Test
+    fun aFailureToLoad_canBeTriedAgain() {
+        val expenses = FakeExpenses(expense(1, 400))
+        expenses.table.isBroken = true
+        open(expenses)
+        sees(text(R.string.error_load_dashboard))
+        expenses.table.isBroken = false
+        tap(text(R.string.button_try_again))
+        sees(text(R.string.title_top_spending))
+    }
+}

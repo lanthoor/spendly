@@ -1,91 +1,74 @@
 # Test Data Generator for Spendly
 
-Python script to generate realistic test data for the Spendly expense tracking app. Generates 1500 transactions per month (500 SMS + 1000 database entries) for any time period you want.
+`test-input.py` fills the app on an Android emulator with realistic data: 130 transactions a month, 100 written straight to the database and 30 sent as bank SMS.
 
-## Quick Start
+It adds to the data that is already there. It works on emulators only and refuses real phones.
+
+## Setup
+
+You need Python 3.9 or later, a running emulator and a debug build of the app on it.
+
+The script talks to the emulator through the [adbutils](https://pypi.org/project/adbutils/) package. Install it in its own environment:
 
 ```bash
-# Run full generation (9000 transactions over 6 months)
-python3 test-input.py
-
-# Generate 2 years of data (36,000 transactions)
-python3 test-input.py --months 24
-
-# Generate 3 years ending on specific date (54,000 transactions)
-python3 test-input.py --months 36 --end-date 2025-12-31
-
-# More random spending patterns (±50% variation)
-python3 test-input.py --months 12 --variation 0.5
-
-# Dry run to see what will be generated
-python3 test-input.py --dry-run --output preview.json
+python -m venv .venv
+.venv/Scripts/python -m pip install adbutils==2.12.0   # Windows
+.venv/bin/python -m pip install adbutils==2.12.0       # macOS and Linux
 ```
+
+`.venv` is not ignored by git, so keep it out of your commits or create it outside the project.
+
+The script uses the Android SDK's own `adb`. It looks in `ANDROID_HOME` and the usual folders. To use another one, set `ADBUTILS_ADB_PATH`.
+
+You don't need a rooted emulator, and the emulator's clock is not changed. For the SMS part, turn on reading bank SMS in the app's Settings and allow the SMS permission. The script tells you if it's off, and never turns it on itself.
 
 ## Usage
 
 ```
-python3 test-input.py [options]
+python test-input.py [options]
 
-Options:
-  --months N          Number of months to generate (default: 6, no limit)
-  --end-date DATE     End date for generation (YYYY-MM-DD, default: today)
-  --variation N       Spending pattern randomness 0.0-1.0 (default: 0.3)
-  --sms-only          Only send SMS, skip database injection
-  --db-only           Only inject database, skip SMS
-  --dry-run           Generate data without executing (preview mode)
-  --output FILE       Export generated data to JSON file
+  --months N          Number of months to generate (default: 6)
+  --end-date DATE     Last date to use (YYYY-MM-DD, default: now)
+  --variation N       How much spending varies by month, 0.0-1.0 (default: 0.3)
+  --serial SERIAL     Emulator to use (default: the only one running)
+  --sms-only          Only send SMS
+  --db-only           Only write to the database
+  --dry-run           Generate data without touching an emulator
+  --output FILE       Save the generated data to a JSON file
 ```
-
-## Examples
 
 ```bash
-# Generate last 3 months
-python3 test-input.py --months 3
+# See what would be generated
+python test-input.py --dry-run --months 1 --output preview.json
 
-# Generate 18 months (1.5 years)
-python3 test-input.py --months 18
+# One month, on a chosen emulator
+python test-input.py --months 1 --serial emulator-5554
 
-# Generate data from Jan 2023 to Dec 2025 (3 years)
-python3 test-input.py --months 36 --end-date 2025-12-31
-
-# High variation in spending patterns (±50%)
-python3 test-input.py --months 12 --variation 0.5
-
-# Low variation for consistent spending (±10%)
-python3 test-input.py --months 6 --variation 0.1
-
-# Only send SMS messages (no DB injection)
-python3 test-input.py --sms-only
-
-# Only inject database transactions (no SMS)
-python3 test-input.py --db-only
-
-# Preview what will be generated
-python3 test-input.py --dry-run --months 1
-
-# Generate and export data to JSON
-python3 test-input.py --months 2 --output data.json
+# January 2023 to December 2025, database only
+python test-input.py --months 36 --end-date 2025-12-31 --db-only
 ```
 
-## What Gets Generated
+## What it generates
 
-### Per Month (1500 transactions)
-- **500 SMS messages** (85% expenses, 15% income)
-  - Distributed across HDFC (35%), ICICI (25%), SBI (15%), UPI providers (15%), Others (10%)
-  - All SMS messages are valid and parseable (100% success rate)
-  - Realistic Indian bank SMS formats
+| Months | Database | SMS | Total |
+|---|---|---|---|
+| 1 | 100 | 30 | 130 |
+| 6 (default) | 600 | 180 | 780 |
+| 12 | 1,200 | 360 | 1,560 |
 
-- **1000 Database transactions** (90% expenses, 10% income)
-  - Weighted by real-world category frequency
-  - Distributed across 3 accounts: My Account (50%), Credit Card (30%), Debit Card (20%)
+- **Database:** 90% expenses and 10% income, spread over the month and over three accounts: the default account (50%), Credit Card (30%) and Debit Card (20%). The two cards are created if they don't exist.
+- **SMS:** 85% expenses and 15% income, on 4 random days a month.
+- Nothing is dated after the end date.
 
-### Scalable
-- **No time limit** - Generate data going back as far as you want
-- **6 months (default)**: 9,000 transactions
-- **12 months**: 18,000 transactions
-- **24 months**: 36,000 transactions
-- **36 months**: 54,000 transactions
-- **Any period**: 1,500 transactions × number of months
+At the end, the script reads the numbers back from the app's database and prints them. The app may read slightly fewer SMS than were sent: it doesn't recognise "Paytm payment of ...", and it skips messages it takes for duplicates.
+
+One month takes about 45 seconds. More months add about 10 seconds of SMS each.
+
+## How your data is protected
+
+Before writing, the script stops the app and copies its database to `logs/test-input-backups/<date and time>/before/`. The new rows are added to a copy on your computer and checked. Only then is the database replaced. If that fails, the backup is put back.
+
+SMS stay in the emulator's inbox. Restoring a database doesn't remove them.
 
 ## Data Distribution
 
@@ -121,43 +104,6 @@ python3 test-input.py --months 2 --output data.json
 - Axis Bank (5%)
 - Kotak Bank (5%)
 
-## Performance
-
-- **SMS Generation**: ~2 seconds (3000 messages)
-- **SMS Sending**: ~6 minutes (parallel, 10 workers, 50ms delay)
-- **DB Generation**: ~1 second (6000 transactions)
-- **DB Insertion**: ~1-2 minutes (batches of 100)
-- **Total Time**: ~8-10 minutes for full 6 months
-
-## Data Files
-
-- `data/merchants.json` - 50+ merchants per category (14 categories)
-- `data/sms_templates.json` - Bank-specific SMS templates (8 banks)
-
-## Requirements
-
-- Python 3.7+
-- Android emulator running with Spendly app installed
-- ADB (Android Debug Bridge) in PATH or at `~/Library/Android/sdk/platform-tools/adb`
-- Optional: `tqdm` package for progress bars (`pip3 install tqdm`)
-
-## Before Running
-
-1. Start Android emulator
-2. Install Spendly app on emulator
-3. Verify ADB connection: `adb devices`
-4. Run the script
-
-## Data Quality Features
-
-- **No clustering**: Transactions spread throughout each month
-- **Random spending patterns**: Each month has ±30% variation in category distribution (configurable)
-- **Realistic amounts**: Category-appropriate price ranges
-- **Variety**: 100+ unique merchants, diverse descriptions
-- **Duplicate prevention**: No identical SMS within 5 minutes
-- **Timestamp distribution**: Random hours between 8 AM - 11 PM
-- **Indian formats**: Currency (₹1,23,456.78), dates (DD-MMM-YY)
-
 ### Spending Pattern Variation
 
 The `--variation` parameter controls how much spending patterns vary month-to-month:
@@ -176,67 +122,14 @@ This creates realistic data where spending habits change over time.
 
 ## Troubleshooting
 
-**"No device/emulator connected"**
-- Start Android emulator first
-- Check with `adb devices`
+- **"No emulator is running":** start one from Android Studio.
+- **"Several emulators are running":** choose one with `--serial`.
+- **"Install a debug build":** run `./gradlew installDebug`.
+- **"The app has no database yet":** open Spendly once on the emulator.
+- **"Reading bank SMS is off":** turn it on in Spendly's Settings.
+- **"The emulator's console token is missing":** start the emulator once from Android Studio.
 
-**"Failed to send SMS"**
-- Check emulator is responding
-- Try reducing parallel workers: edit `max_workers=10` to lower value
-- Check emulator SMS app is working
+## Files
 
-**"Database insertion failed"**
-- Ensure app is installed and initialized
-- Check run-as permissions
-- Verify database exists
-
-**Script is slow**
-- This is expected for 3000+ SMS (network latency to emulator)
-- Use `--db-only` to skip SMS if not needed
-- Use `--months 1` for quicker testing
-
-## Output
-
-The script displays:
-- Setup progress (permissions, app launch, account IDs)
-- Generation progress (SMS and DB transactions)
-- Sending/insertion progress (with counts)
-- Final summary (total transactions by type)
-
-Example output:
-```
-🎯 SPENDLY TEST DATA GENERATOR
-Period: Jul-Dec 2025
-Total transactions: 9000
-  - SMS: 3000
-  - Database: 6000
-
-📱 Sending 3000 SMS messages...
-   Batch 1/60 (50 messages)
-   ...
-   ✅ Sent: 2998, ❌ Failed: 2
-
-💾 Inserting 6000 database transactions...
-   Batch 1/60 ✅ (100 transactions)
-   ...
-   ✅ Inserted: 6000
-
-✅ TEST DATA GENERATION COMPLETED!
-```
-
-## Notes
-
-- Generated files (`test-input.py`, `test-output.json`, `test-data-*.json`) are in `.gitignore`
-- Data files (`data/*.json`) are tracked in git for consistency
-- SMS format matches actual Indian bank patterns (tested with SMS parser)
-- All amounts stored in paise (e.g., ₹100.50 = 10050 paise)
-- Transactions include proper SMS metadata fields (NULL for manual entries)
-
-## Integration with Spendly
-
-The script creates transactions compatible with Spendly's:
-- Database schema version 4
-- 19 unified categories (no expense/income distinction)
-- 3 default accounts (My Account, Credit Card, Debit Card)
-- SMS auto-detection confidence threshold (0.7)
-- Indian bank SMS formats (HDFC, ICICI, SBI, UPI, etc.)
+- `data/merchants.json`: shops and descriptions for each category
+- `data/sms_templates.json`: SMS formats of 8 banks and payment apps

@@ -124,11 +124,11 @@ class ExportImportImportOperations(
                 try {
                     val bytes = Base64.decode(receiptExport.base64Data, Base64.NO_WRAP)
                     val fileName =
-                        "receipt_${newExpenseId}_${System.currentTimeMillis()}.${receiptExport.fileType.lowercase()}"
+                        "receipt_${newExpenseId}_${System.currentTimeMillis()}_$index.${receiptExport.fileType.lowercase()}"
                     val file = File(receiptsDir, fileName)
                     file.writeBytes(bytes)
 
-                    val entity = receiptExport.toEntity(newExpenseId, fileName)
+                    val entity = receiptExport.toEntity(newExpenseId, "receipts/$fileName")
                     receiptDao.insert(entity)
                 } catch (e: Exception) {
                     Log.e(IMPORT_TAG, "Failed to import receipt ${receiptExport.id}", e)

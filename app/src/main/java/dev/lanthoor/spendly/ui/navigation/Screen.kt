@@ -16,9 +16,9 @@ sealed class Screen(val route: String) {
     data object AllTransactions : Screen("transactions")
 
     /**
-     * Add new expense screen - form for creating a new expense
+     * Add screen - one form for a new expense or income
      */
-    data object AddExpense : Screen("expenses/add")
+    data object AddTransaction : Screen("transactions/add")
 
     /**
      * Edit expense screen - form for editing an existing expense
@@ -35,11 +35,6 @@ sealed class Screen(val route: String) {
          */
         const val ARG_EXPENSE_ID = "expenseId"
     }
-
-    /**
-     * Add new income screen - form for creating a new income
-     */
-    data object AddIncome : Screen("income/add")
 
     /**
      * Edit income screen - form for editing an existing income
@@ -71,22 +66,6 @@ sealed class Screen(val route: String) {
      * Account management screen - list all accounts
      */
     data object AccountList : Screen("accounts")
-
-    /**
-     * Edit account screen - form for editing an existing account
-     * @param accountId The ID of the account to edit
-     */
-    data object EditAccount : Screen("accounts/edit/{accountId}") {
-        /**
-         * Creates the route with the actual account ID
-         */
-        fun createRoute(accountId: Long): String = "accounts/edit/$accountId"
-
-        /**
-         * Argument key for the account ID
-         */
-        const val ARG_ACCOUNT_ID = "accountId"
-    }
 
     /**
      * Budget management screen - list all budgets

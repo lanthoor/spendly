@@ -1,0 +1,340 @@
+package dev.lanthoor.spendly.ui.screens.editor
+
+import android.net.Uri
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.lifecycle.SavedStateHandle
+import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.core.model.finance.TransactionType
+import dev.lanthoor.spendly.core.ui.format.formatDate
+import dev.lanthoor.spendly.core.ui.format.formatLongDay
+import dev.lanthoor.spendly.core.ui.format.toLocalDate
+import dev.lanthoor.spendly.domain.model.Account
+import dev.lanthoor.spendly.domain.model.Budget
+import dev.lanthoor.spendly.domain.model.Category
+import dev.lanthoor.spendly.domain.model.Receipt
+import dev.lanthoor.spendly.testing.FakeAccounts
+import dev.lanthoor.spendly.testing.FakeBudgets
+import dev.lanthoor.spendly.testing.FakeCategories
+import dev.lanthoor.spendly.testing.FakeExpenses
+import dev.lanthoor.spendly.testing.FakeIncomes
+import dev.lanthoor.spendly.testing.FakeReceipts
+import dev.lanthoor.spendly.testing.NEW_ID
+import dev.lanthoor.spendly.testing.ScreenTest
+import dev.lanthoor.spendly.testing.expense
+import dev.lanthoor.spendly.testing.income
+import dev.lanthoor.spendly.testing.smsExpense
+import dev.lanthoor.spendly.utils.BudgetNotificationService
+import dev.lanthoor.spendly.utils.ReceiptStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.time.LocalDate
+
+class TransactionEditorScreensTest : ScreenTest() {
+    private val today = LocalDate.now()
+    private val expenses = FakeExpenses(
+        expense(1, 400).copy(description = "Swiggy"),
+        smsExpense(2).copy(description = "Coffee"),
+        expense(3, 90, categoryId = 2).copy(description = "Bus")
+    )
+    private val incomes = FakeIncomes(income(5, 9_000, categoryId = Category.PREDEFINED.first { it.name == "Refund" }.id))
+    private val card = Account.PREDEFINED.single().copy(id = 2, name = "Travel card")
+    private val accounts = FakeAccounts(Account.PREDEFINED.single(), card)
+    private val receipts = FakeReceipts(
+        Receipt(1, expenseId = 1, "receipts/bill.pdf", "PDF", 10, false),
+        Receipt(2, expenseId = 1, "receipts/bill.jpg", "JPG", 10, false)
+    )
+    private val appScope = CoroutineScope(SupervisorJob())
+    private var closed = 0
+
+    @After
+    fun stop() = appScope.cancel()
+
+    private fun editor(vararg route: Pair<String, Any>, budgets: FakeBudgets = FakeBudgets()) =
+        TransactionEditorViewModel(
+            savedState = SavedStateHandle(route.toMap()),
+            expenseRepository = expenses,
+            incomeRepository = incomes,
+            receiptRepository = receipts,
+            receiptStore = ReceiptStore(phone, receipts),
+            budgetNotificationService = BudgetNotificationService(phone, FakeBudgets(), expenses, FakeCategories()),
+            appScope = appScope,
+            categoryRepository = FakeCategories(),
+            accountRepository = accounts,
+            budgetRepository = budgets
+        )
+
+    private fun openNew(budgets: FakeBudgets = FakeBudgets()) {
+        val viewModel = editor(budgets = budgets)
+        show { AddTransactionScreen({ closed++ }, viewModel) }
+    }
+
+    private fun openExpense(id: Long) {
+        val viewModel = editor(TransactionEditorViewModel.ARG_EXPENSE_ID to id)
+        show { EditTransactionScreen(TransactionType.EXPENSE, { closed++ }, viewModel) }
+    }
+
+    private fun openIncome() {
+        val viewModel = editor(TransactionEditorViewModel.ARG_INCOME_ID to 5L)
+        show { EditTransactionScreen(TransactionType.INCOME, { closed++ }, viewModel) }
+    }
+
+    private fun budget(rupees: Long) = FakeBudgets(Budget(1, 1, rupees * 100, today.monthValue, today.year))
+
+    @Test
+    fun aNewExpense_isTypedOnTheKeypadAndSaved() {
+        openNew()
+        button(text(R.string.button_save)).assertIsNotEnabled()
+        listOf("1", "2", "0", "5").forEach(::tap)
+        tap(text(R.string.cd_delete_digit))
+        tap(text(R.string.cd_decimal_point))
+        tap("5")
+        sees("₹120.5")
+        tap("Travel")
+        button("Travel").assertIsSelected()
+        tap("My Account")
+        tap("Travel card")
+        type(text(R.string.label_note), "Metro")
+        tap(text(R.string.button_save_amount, "₹120.50"))
+
+        sees(text(R.string.notification_expense_added))
+        val saved = expenses.table.all.last()
+        assertEquals(listOf(12_050L, 2L, 2L), listOf(saved.amount, saved.categoryId, saved.accountId))
+        assertEquals("Metro", saved.description)
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun aNewExpense_canBeForAnotherDay() {
+        openNew()
+        val day = today.minusMonths(1).withDayOfMonth(9)
+        tap(text(R.string.label_today))
+        tap(text(R.string.cd_previous_month))
+        tap(formatLongDay(day))
+        tap(text(R.string.button_ok))
+        tap("7")
+        tap(text(R.string.button_save_amount, "₹7"))
+        sees(text(R.string.notification_expense_added))
+        assertEquals(day, expenses.table.all.last().date.toLocalDate())
+    }
+
+    @Test
+    fun income_hasItsOwnCategoriesAndNoReceipt() {
+        openNew()
+        sees(text(R.string.label_receipt), "Groceries")
+        tap(text(R.string.label_received))
+        doesNotSee(text(R.string.label_receipt), "Groceries")
+        sees("Salary", "Others")
+        tap("9")
+        tap(text(R.string.button_save_amount, "₹9"))
+        sees(text(R.string.notification_income_added))
+        assertEquals(900L, incomes.table.all.last().amount)
+    }
+
+    @Test
+    fun theHint_saysWhatIsLeftOfTheBudget() {
+        openNew(budget(rupees = 1_000))
+        tap("Food")
+        sees(text(R.string.hint_budget_left, "₹590", "Food"))
+        tap("Travel")
+        doesNotSee(text(R.string.hint_budget_left, "₹590", "Food"))
+    }
+
+    @Test
+    fun theHint_saysHowFarOverTheBudgetIs() {
+        openNew(budget(rupees = 300))
+        tap("Food")
+        sees(text(R.string.hint_budget_over, "Food", "₹110"))
+    }
+
+    @Test
+    fun aFailedSave_keepsTheScreenOpenAndCanBeTriedAgain() {
+        openNew()
+        tap("8")
+        sees("Food")
+        expenses.table.isBroken = true
+        tap(text(R.string.button_save_amount, "₹8"))
+        sees(text(R.string.error_save_changes))
+        assertEquals(0, closed)
+        expenses.table.isBroken = false
+        tap(text(R.string.button_try_again))
+        sees(text(R.string.notification_expense_added))
+        assertEquals(1, closed)
+        tap(text(R.string.cd_close))
+        assertEquals(2, closed)
+    }
+
+    @Test
+    fun aChosenReceipt_isAttachedOnceTheExpenseIsSaved() {
+        phone.pickedFile = Uri.fromFile(receiptFile())
+        openNew()
+        tap(text(R.string.label_receipt))
+        tap(text(R.string.choose_from_files))
+        tap(plural(R.plurals.receipt_count, 1, 1))
+        tap(text(R.string.button_remove_receipts))
+        tap(text(R.string.label_receipt))
+        tap(text(R.string.choose_from_files))
+        sees(plural(R.plurals.receipt_count, 1, 1))
+
+        tap("6")
+        tap(text(R.string.button_save_amount, "₹6"))
+        sees(text(R.string.notification_expense_added))
+        val receipt = receipts.table.all.last()
+        assertEquals(NEW_ID to "PDF", receipt.expenseId to receipt.fileType)
+        assertTrue(File(phone.filesDir, receipt.filePath).exists())
+    }
+
+    @Test
+    fun aReceiptThatCannotBeRead_doesNotLoseTheExpense() {
+        phone.pickedFile = Uri.fromFile(File(folder.root, "gone.pdf"))
+        openNew()
+        tap(text(R.string.label_receipt))
+        tap(text(R.string.choose_from_files))
+        tap("6")
+        tap(text(R.string.button_save_amount, "₹6"))
+        sees(text(R.string.error_add_receipt))
+        assertEquals(600L, expenses.table.all.last().amount)
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun withoutTheCameraPermission_itSaysHowToAllowIt() {
+        openNew()
+        tap(text(R.string.label_receipt))
+        tap(text(R.string.take_photo))
+        sees(text(R.string.error_camera_permission))
+        assertEquals(listOf<Any?>(android.Manifest.permission.CAMERA), phone.asked)
+    }
+
+    @Test
+    fun aSavedExpense_canBeChanged() {
+        openExpense(1)
+        sees(text(R.string.screen_edit_expense_title), text(R.string.label_pdf), text(R.string.cd_receipt_image))
+        type(text(R.string.label_amount_spent), "")
+        sees(text(R.string.error_enter_amount))
+        button(text(R.string.button_save_changes)).assertIsNotEnabled()
+
+        type(text(R.string.label_amount_spent), "450")
+        type(text(R.string.label_note), "Swiggy dinner")
+        tap(text(R.string.label_category))
+        tap("Groceries")
+        tap(text(R.string.label_account))
+        tap("Travel card")
+        button(text(R.string.button_save_changes)).assertIsEnabled()
+        tap(text(R.string.button_save_changes))
+
+        sees(text(R.string.msg_expense_updated))
+        val saved = expenses.table.all.first { it.id == 1L }
+        assertEquals(listOf(45_000L, 12L, 2L), listOf(saved.amount, saved.categoryId, saved.accountId))
+        assertEquals("Swiggy dinner", saved.description)
+    }
+
+    @Test
+    fun theTimeOfAnExpense_canBeChanged() {
+        openExpense(1)
+        sees(formatDate(today))
+        tap(text(R.string.label_time))
+        sees(text(R.string.title_choose_time))
+        tap("PM")
+        tap(text(R.string.button_ok))
+        sees("12:00 PM")
+    }
+
+    @Test
+    fun anExpenseFromAnSms_showsTheMessage() {
+        openExpense(2)
+        sees(text(R.string.label_created_from_sms), "Rs.10 spent")
+    }
+
+    @Test
+    fun deletingAnExpense_namesItsReceipts() {
+        openExpense(1)
+        tap(text(R.string.cd_delete_expense))
+        sees(
+            text(R.string.title_delete_expense),
+            plural(R.plurals.msg_delete_with_receipts, 2, "Swiggy", "₹400", 2)
+        )
+        expenses.table.isBroken = true
+        tap(text(R.string.button_delete))
+        sees(text(R.string.error_delete_expense))
+        expenses.table.isBroken = false
+        tap(text(R.string.button_try_again))
+        sees(text(R.string.msg_expense_deleted))
+        assertEquals(listOf(2L, 3L), expenses.table.all.map { it.id })
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun receiptsOfASavedExpense_areAddedAndRemovedAtOnce() {
+        openExpense(3)
+        phone.pickedFile = Uri.fromFile(receiptFile())
+        tap(text(R.string.button_add))
+        tap(text(R.string.choose_from_files))
+        sees(text(R.string.label_pdf))
+        receipts.table.isBroken = true
+        tap(text(R.string.cd_delete_receipt))
+        sees(text(R.string.error_delete_receipt))
+        receipts.table.isBroken = false
+        tap(text(R.string.cd_delete_receipt))
+        doesNotSee(text(R.string.label_pdf))
+
+        phone.pickedFile = Uri.fromFile(File(folder.root, "gone.pdf"))
+        tap(text(R.string.button_add))
+        tap(text(R.string.choose_from_files))
+        sees(text(R.string.error_add_receipt))
+    }
+
+    @Test
+    fun aRefund_canBeLinkedToItsExpense() {
+        openIncome()
+        sees(text(R.string.screen_edit_income_title))
+        tap(text(R.string.label_no_linked_expense))
+        tap("Bus")
+        sees(text(R.string.two_details, "Bus", "₹90"))
+        tap(text(R.string.button_save_changes))
+        sees(text(R.string.msg_income_updated))
+        assertEquals(3L, incomes.table.all.single().linkedExpenseId)
+    }
+
+    @Test
+    fun aRefundWithoutExpenses_canOnlyStayUnlinked() {
+        expenses.table.all.forEach { expenses.table.remove(it.id) }
+        openIncome()
+        tap(text(R.string.label_no_linked_expense))
+        sees(text(R.string.msg_no_expenses_available))
+        tap(text(R.string.label_no_linked_expense))
+        doesNotSee(text(R.string.msg_no_expenses_available))
+    }
+
+    @Test
+    fun deletingAnIncome_asksFirst() {
+        openIncome()
+        tap(text(R.string.cd_delete_income))
+        sees(text(R.string.title_delete_income), text(R.string.msg_delete_transaction, "Income 5", "₹9,000"))
+        tap(text(R.string.button_cancel))
+        doesNotSee(text(R.string.title_delete_income))
+        tap(text(R.string.cd_delete_income))
+        tap(text(R.string.button_delete))
+        sees(text(R.string.msg_income_deleted))
+        assertTrue(incomes.table.all.isEmpty())
+    }
+
+    @Test
+    fun anExpenseThatIsGone_canBeLookedForAgain() {
+        openExpense(77)
+        sees(text(R.string.error_open_expense))
+        expenses.table.add(expense(77, 5))
+        tap(text(R.string.button_try_again))
+        sees(text(R.string.label_amount_spent))
+        doesNotSee(text(R.string.error_open_expense))
+    }
+
+    private fun receiptFile() = File(folder.root, "bill.pdf").apply { writeText("%PDF-1.4\n%bill") }
+}

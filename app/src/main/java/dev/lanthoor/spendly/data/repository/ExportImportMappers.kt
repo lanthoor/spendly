@@ -78,7 +78,8 @@ fun ExpenseEntity.toExport() = ExpenseExport(
     smsSourceId = smsSourceId,
     smsBody = smsBody,
     smsConfidence = smsConfidence,
-    smsTimestamp = smsTimestamp
+    smsTimestamp = smsTimestamp,
+    smsReviewed = smsReviewed
 )
 
 fun ExpenseExport.toEntity(mappings: IdMappings) = ExpenseEntity(
@@ -94,7 +95,8 @@ fun ExpenseExport.toEntity(mappings: IdMappings) = ExpenseEntity(
     smsSourceId = smsSourceId,
     smsBody = smsBody,
     smsConfidence = smsConfidence,
-    smsTimestamp = smsTimestamp
+    smsTimestamp = smsTimestamp,
+    smsReviewed = smsReviewed
 )
 
 fun IncomeEntity.toExport() = IncomeExport(
@@ -112,7 +114,8 @@ fun IncomeEntity.toExport() = IncomeExport(
     smsSourceId = smsSourceId,
     smsBody = smsBody,
     smsConfidence = smsConfidence,
-    smsTimestamp = smsTimestamp
+    smsTimestamp = smsTimestamp,
+    smsReviewed = smsReviewed
 )
 
 fun IncomeExport.toEntity(mappings: IdMappings) = IncomeEntity(
@@ -131,7 +134,8 @@ fun IncomeExport.toEntity(mappings: IdMappings) = IncomeEntity(
     smsSourceId = smsSourceId,
     smsBody = smsBody,
     smsConfidence = smsConfidence,
-    smsTimestamp = smsTimestamp
+    smsTimestamp = smsTimestamp,
+    smsReviewed = smsReviewed
 )
 
 fun TransactionAiEnrichmentEntity.toExport() = TransactionAiEnrichmentExport(

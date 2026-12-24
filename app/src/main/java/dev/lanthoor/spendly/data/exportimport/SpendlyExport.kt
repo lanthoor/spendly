@@ -79,7 +79,8 @@ data class ExpenseExport(
     val smsSourceId: Long?,
     val smsBody: String?,
     val smsConfidence: Float?,
-    val smsTimestamp: Long?
+    val smsTimestamp: Long?,
+    val smsReviewed: Boolean = true // Missing from older backups, whose transactions count as checked
 )
 
 /**
@@ -101,7 +102,8 @@ data class IncomeExport(
     val smsSourceId: Long?,
     val smsBody: String?,
     val smsConfidence: Float?,
-    val smsTimestamp: Long?
+    val smsTimestamp: Long?,
+    val smsReviewed: Boolean = true // Missing from older backups, whose transactions count as checked
 )
 
 @Serializable

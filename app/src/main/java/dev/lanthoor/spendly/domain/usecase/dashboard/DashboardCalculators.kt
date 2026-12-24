@@ -7,14 +7,9 @@ import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.domain.model.Expense
 import dev.lanthoor.spendly.domain.model.Income
 
-object DashboardCalculators {
-    fun calculatePercentageChange(previous: Long, current: Long): Float {
-        if (previous == 0L) {
-            return if (current > 0) 100f else 0f
-        }
-        return ((current - previous).toFloat() / previous.toFloat()) * 100f
-    }
+private const val MONTHS_PER_YEAR = 12
 
+object DashboardCalculators {
     fun buildRecentTransactions(
         expenses: List<Expense>,
         incomes: List<Income>
@@ -34,28 +29,6 @@ object DashboardCalculators {
             }
     }
 
-    fun getTopCategories(
-        expenses: List<Expense>,
-        categories: List<Category>
-    ): List<DashboardCategorySpending> {
-        val categoryMap = categories.associateBy { it.id }
-
-        return expenses
-            .groupBy { it.categoryId }
-            .mapNotNull { (categoryId, groupedExpenses) ->
-                categoryId?.let { id ->
-                    categoryMap[id]?.let { category ->
-                        DashboardCategorySpending(
-                            category = category,
-                            totalAmount = groupedExpenses.sumOf { it.amount },
-                            transactionCount = groupedExpenses.size
-                        )
-                    }
-                }
-            }
-            .sortedByDescending { it.totalAmount }
-    }
-
     fun toBudgetsWithProgress(
         allBudgets: List<Budget>,
         selectedMonth: Int,
@@ -63,8 +36,12 @@ object DashboardCalculators {
         categories: List<Category>,
         monthExpenses: List<Expense>
     ): List<BudgetWithProgress> {
-        val monthBudgets =
-            allBudgets.filter { it.month == selectedMonth && it.year == selectedYear }
+        // A budget carries on until a newer one replaces it, the same as on the Budgets screen.
+        val monthIndex = selectedYear * MONTHS_PER_YEAR + selectedMonth
+        val monthBudgets = allBudgets
+            .filter { it.year * MONTHS_PER_YEAR + it.month <= monthIndex }
+            .groupBy { it.categoryId }
+            .mapNotNull { (_, budgets) -> budgets.maxByOrNull { it.year * MONTHS_PER_YEAR + it.month } }
 
         return monthBudgets.map { budget ->
             val spent = calculateSpentForBudget(budget, monthExpenses)
