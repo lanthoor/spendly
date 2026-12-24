@@ -11,5 +11,4 @@ UTILS_BUSINESS_DECLARATION|app/src/main/java/dev/lanthoor/spendly/utils/SmsCateg
 UTILS_BUSINESS_DECLARATION|app/src/main/java/dev/lanthoor/spendly/utils/SmsCategoryMatcher.kt|330|Do not add new data or enum declarations under utils without explicit ownership
 UTILS_BUSINESS_DECLARATION|app/src/main/java/dev/lanthoor/spendly/utils/SmsDuplicateDetector.kt|6|Do not add new data or enum declarations under utils without explicit ownership
 UTILS_BUSINESS_DECLARATION|app/src/main/java/dev/lanthoor/spendly/utils/SmsFingerprint.kt|3|Do not add new data or enum declarations under utils without explicit ownership
-UTILS_BUSINESS_DECLARATION|app/src/main/java/dev/lanthoor/spendly/utils/SmsParser.kt|8|Do not add new data or enum declarations under utils without explicit ownership
-UTILS_BUSINESS_DECLARATION|app/src/main/java/dev/lanthoor/spendly/utils/SmsParser.kt|27|Do not add new data or enum declarations under utils without explicit ownership
+UTILS_BUSINESS_DECLARATION|app/src/main/java/dev/lanthoor/spendly/utils/SmsParser.kt|9|Do not add new data or enum declarations under utils without explicit ownership

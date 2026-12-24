@@ -1,4 +1,4 @@
-package dev.lanthoor.spendly.utils
+package dev.lanthoor.spendly.domain.model
 
 import java.util.Locale
 

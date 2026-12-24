@@ -1,7 +1,8 @@
 package dev.lanthoor.spendly.utils
 
 import dev.lanthoor.spendly.core.model.finance.TransactionType
-import dev.lanthoor.spendly.utils.BankIdentifier.Companion.identify
+import dev.lanthoor.spendly.domain.model.BankIdentifier
+import dev.lanthoor.spendly.domain.model.BankIdentifier.Companion.identify
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
