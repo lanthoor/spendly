@@ -10,6 +10,7 @@ class SmsDuplicateDetector {
 
     companion object {
         const val SEMANTIC_WINDOW_MS = 10 * 60 * 1000L
+        const val REFERENCE_WINDOW_MS = 24 * 60 * 60 * 1000L
     }
 
     private val strictSeen = mutableSetOf<String>()
@@ -18,6 +19,7 @@ class SmsDuplicateDetector {
     private val strictBodySenderTimes = mutableMapOf<String, ArrayDeque<Long>>()
     private val semanticSeen = mutableMapOf<String, ArrayDeque<Long>>()
     private val semanticUnknownSenderSeen = mutableMapOf<String, ArrayDeque<Long>>()
+    private val referenceSeen = mutableMapOf<String, ArrayDeque<Long>>()
 
     fun preload(fingerprints: Iterable<SmsFingerprint>) {
         fingerprints.forEach { markSeen(it) }
@@ -36,6 +38,10 @@ class SmsDuplicateDetector {
             strictBodyTimestampSeenWithoutSender.contains(fingerprint.strictBodyTimestampKey)
         ) {
             return DuplicateReason.STRICT
+        }
+
+        if (hasSameReference(fingerprint)) {
+            return DuplicateReason.SEMANTIC
         }
 
         if (!fingerprint.hasSender) {
@@ -83,6 +89,7 @@ class SmsDuplicateDetector {
             strictBodyTimestampSeenWithoutSender.add(fingerprint.strictBodyTimestampKey)
         }
         strictBodySenderTimes.addTimestamp(fingerprint.strictBodySenderKey, fingerprint.timestamp)
+        fingerprint.referenceKey?.let { referenceSeen.addTimestamp(it, fingerprint.timestamp) }
 
         val semanticSenderKey = fingerprint.semanticSenderKey
         if (semanticSenderKey != null) {
@@ -93,6 +100,12 @@ class SmsDuplicateDetector {
         if (semanticAnySenderKey != null && !fingerprint.hasSender) {
             semanticUnknownSenderSeen.addTimestamp(semanticAnySenderKey, fingerprint.timestamp)
         }
+    }
+
+    /** One payment reported twice, such as by the bank and by the payment app. */
+    private fun hasSameReference(fingerprint: SmsFingerprint): Boolean {
+        val times = referenceSeen[fingerprint.referenceKey] ?: return false
+        return times.any { kotlin.math.abs(it - fingerprint.timestamp) <= REFERENCE_WINDOW_MS }
     }
 
     private fun containsInWindow(candidates: ArrayDeque<Long>?, timestamp: Long): Boolean {

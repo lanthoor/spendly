@@ -130,6 +130,41 @@ class SmsDuplicateDetectorTest {
         assertEquals(SmsDuplicateDetector.DuplicateReason.SEMANTIC, detector.findDuplicateReason(incoming))
     }
 
+    @Test
+    fun `a payment the bank and the payment app both report is kept once`() {
+        val detector = SmsDuplicateDetector()
+        val time = 1_700_000_000_000L
+        val bank = parsed(8000L, TransactionType.EXPENSE, "1234", null)
+        val app = parsed(8000L, TransactionType.EXPENSE, null, "test cafe")
+
+        detector.markSeen(
+            SmsFingerprintFactory.create(
+                "HDFCBK", "Rs 80 debited. UPI Ref No 111122223333", time, bank
+            )
+        )
+
+        val again = SmsFingerprintFactory.create(
+            "PHONPE", "Rs 80 paid to Test Cafe. UPI:111122223333", time + 60 * 60 * 1000L, app
+        )
+        assertEquals(SmsDuplicateDetector.DuplicateReason.SEMANTIC, detector.findDuplicateReason(again))
+    }
+
+    @Test
+    fun `the same reference does not join two different transactions`() {
+        val detector = SmsDuplicateDetector()
+        val time = 1_700_000_000_000L
+        val debit = parsed(8000L, TransactionType.EXPENSE, "1234", null)
+        val credit = parsed(8000L, TransactionType.INCOME, "5678", null)
+        detector.markSeen(SmsFingerprintFactory.create("HDFCBK", "debited Ref 111122223333", time, debit))
+
+        val other = SmsFingerprintFactory.create("SBIUPI", "credited Ref 111122223333", time, credit)
+        val muchLater = SmsFingerprintFactory.create(
+            "PHONPE", "paid Ref 111122223333", time + 2 * SmsDuplicateDetector.REFERENCE_WINDOW_MS, debit
+        )
+        assertNull(detector.findDuplicateReason(other))
+        assertNull(detector.findDuplicateReason(muchLater))
+    }
+
     private fun parsed(
         amount: Long,
         type: TransactionType,

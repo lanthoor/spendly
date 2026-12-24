@@ -7,12 +7,17 @@ data class SmsFingerprint(
     val hasSender: Boolean,
     val semanticSenderKey: String?,
     val semanticAnySenderKey: String?,
+    val referenceKey: String?,
     val timestamp: Long
 )
 
 object SmsFingerprintFactory {
     private val senderPrefixRegex = Regex("^[a-z]{2}-")
     private val collapseWhitespaceRegex = Regex("\\s+")
+
+    // The 12-digit number a UPI payment carries, the same in the bank's message and the payment app's
+    private val upiReferenceRegex =
+        Regex("""(?:\bupi(?:\s*ref)?(?:\s*no)?|\bref(?:\s*no)?|\brrn)[\s.:/#-]*(\d{12})(?!\d)""")
 
     fun create(
         sender: String?,
@@ -46,6 +51,12 @@ object SmsFingerprintFactory {
             null
         }
 
+        val referenceKey = parsed?.let { transaction ->
+            upiReferenceRegex.find(normalizedBody)?.let { match ->
+                "r:${match.groupValues[1]}|a:${transaction.amount}|ty:${transaction.transactionType.name}"
+            }
+        }
+
         return SmsFingerprint(
             strictKey = strictKey,
             strictBodyTimestampKey = strictBodyTimestampKey,
@@ -53,6 +64,7 @@ object SmsFingerprintFactory {
             hasSender = hasSender,
             semanticSenderKey = semanticSenderKey,
             semanticAnySenderKey = semanticAnySenderKey,
+            referenceKey = referenceKey,
             timestamp = timestamp
         )
     }
