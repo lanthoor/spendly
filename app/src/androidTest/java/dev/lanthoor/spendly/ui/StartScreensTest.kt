@@ -23,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.lanthoor.spendly.R
@@ -31,6 +32,7 @@ import dev.lanthoor.spendly.domain.repository.InitializationState
 import dev.lanthoor.spendly.testing.FakeExpenses
 import dev.lanthoor.spendly.testing.FakeIncomes
 import dev.lanthoor.spendly.testing.FakeRecurring
+import dev.lanthoor.spendly.testing.unused
 import dev.lanthoor.spendly.ui.components.HiddenWhile
 import dev.lanthoor.spendly.ui.components.LockScreen
 import dev.lanthoor.spendly.ui.screens.IntegrityBlockScreen
@@ -38,6 +40,7 @@ import dev.lanthoor.spendly.ui.screens.SplashScreen
 import dev.lanthoor.spendly.ui.theme.SpendlyTheme
 import dev.lanthoor.spendly.ui.viewmodels.InitializationViewModel
 import dev.lanthoor.spendly.utils.BiometricAuthManager
+import dev.lanthoor.spendly.utils.LeftoverReceiptCleaner
 import dev.lanthoor.spendly.utils.RecurringTransactionProcessor
 import kotlinx.coroutines.flow.flow
 import org.junit.Assert.assertEquals
@@ -85,7 +88,9 @@ class StartScreensTest {
             override suspend fun isInitialized() = false
         }
         val viewModel = InitializationViewModel(
-            starts, RecurringTransactionProcessor(FakeRecurring(), FakeExpenses(), FakeIncomes())
+            starts,
+            RecurringTransactionProcessor(FakeRecurring(), FakeExpenses(), FakeIncomes()),
+            LeftoverReceiptCleaner(ApplicationProvider.getApplicationContext(), unused())
         )
         compose.setContent {
             val state by viewModel.initializationState.collectAsState()

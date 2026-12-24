@@ -130,6 +130,7 @@ object FileUtils {
      *
      * SECURITY: Validates canonical path to prevent path traversal attacks.
      * Malicious paths like "../../sensitive_file" are rejected.
+     * Accepts every form of saved path that [getReceiptFile] does.
      *
      * @param context Application context
      * @param filePath Relative path of the file (e.g., "receipts/receipt_123_1638123456789.jpg")
@@ -137,26 +138,18 @@ object FileUtils {
      */
     fun deleteReceiptFile(context: Context, filePath: String): Boolean {
         return try {
-            // Determine receipts directory
-            val receiptsDir = File(context.filesDir, "receipts")
-            val file = File(receiptsDir, filePath)
+            val file = getReceiptFile(context, filePath)
+            if (!file.exists()) return true // Nothing to delete
 
             // CRITICAL SECURITY CHECK: Validate canonical path stays within receipts directory
             // This prevents path traversal attacks (e.g., "../../sensitive_file")
-            val receiptsDirCanonical = receiptsDir.canonicalPath
-            val fileCanonical = file.canonicalPath
-
-            if (!fileCanonical.startsWith(receiptsDirCanonical)) {
+            val receiptsDir = File(context.filesDir, "receipts").canonicalPath + File.separator
+            if (!file.canonicalPath.startsWith(receiptsDir)) {
                 Log.e("FileUtils", "Path traversal attempt detected: $filePath")
                 return false
             }
 
-            // Safe to delete
-            if (file.exists()) {
-                file.delete()
-            } else {
-                true // File doesn't exist, consider it deleted
-            }
+            file.delete()
         } catch (e: Exception) {
             Log.e("FileUtils", "Failed to delete receipt: $filePath", e)
             false

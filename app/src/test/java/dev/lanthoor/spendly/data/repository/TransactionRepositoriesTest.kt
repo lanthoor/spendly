@@ -7,6 +7,7 @@ import dev.lanthoor.spendly.data.local.dao.ReceiptDao
 import dev.lanthoor.spendly.data.local.entities.ExpenseEntity
 import dev.lanthoor.spendly.data.local.entities.IncomeEntity
 import dev.lanthoor.spendly.data.local.entities.ReceiptEntity
+import dev.lanthoor.spendly.domain.model.Receipt
 import dev.lanthoor.spendly.testing.income
 import dev.lanthoor.spendly.testing.smsExpense
 import dev.lanthoor.spendly.testing.unused
@@ -14,10 +15,19 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.io.IOException
 
 /** What is written has to be read back the same, field by field. */
 class TransactionRepositoriesTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
     private var storedExpense: ExpenseEntity? = null
     private var storedIncome: IncomeEntity? = null
     private val expenses = ExpenseRepositoryImpl(object : ExpenseDao by unused() {
@@ -48,6 +58,49 @@ class TransactionRepositoriesTest {
         assertEquals(expense.copy(smsReviewed = true), expenses.getExpenseById(4).first())
         expenses.updateExpense(expense.copy(amount = 5))
         assertEquals(expense.copy(amount = 5), expenses.getExpenseById(4).first())
+    }
+
+    @Test
+    fun `deleting an expense or a receipt removes the file`() = runTest {
+        val context = object : ContextWrapper(null) {
+            override fun getFilesDir(): File = folder.root
+        }
+        val files = folder.newFolder("receipts")
+        val first = File(files, "one.pdf").apply { writeText("bill") }
+        val second = File(files, "two.pdf").apply { writeText("bill") }
+        val receiptDao = object : ReceiptDao by unused() {
+            override fun getReceiptsByExpense(expenseId: Long) =
+                flowOf(listOf(ReceiptEntity(1, expenseId, "receipts/one.pdf", "PDF", 4, false, 1)))
+
+            override suspend fun delete(receipt: ReceiptEntity) = Unit
+        }
+        val expenseDao = object : ExpenseDao by unused() {
+            override suspend fun delete(expense: ExpenseEntity) = Unit
+        }
+
+        ExpenseRepositoryImpl(expenseDao, receiptDao, context).deleteExpense(smsExpense(4))
+        ReceiptRepositoryImpl(receiptDao, context)
+            .deleteReceipt(Receipt(2, 4, "receipts/two.pdf", "PDF", 4, false))
+
+        assertFalse(first.exists())
+        assertFalse(second.exists())
+    }
+
+    @Test
+    fun `an expense that cannot be deleted keeps its file`() = runTest {
+        val context = object : ContextWrapper(null) {
+            override fun getFilesDir(): File = folder.root
+        }
+        val file = File(folder.newFolder("receipts"), "one.pdf").apply { writeText("bill") }
+        val repository = ExpenseRepositoryImpl(object : ExpenseDao by unused() {
+            override suspend fun delete(expense: ExpenseEntity) = throw IOException("full")
+        }, object : ReceiptDao by unused() {
+            override fun getReceiptsByExpense(expenseId: Long) =
+                flowOf(listOf(ReceiptEntity(1, expenseId, "receipts/one.pdf", "PDF", 4, false, 1)))
+        }, context)
+
+        assertTrue(runCatching { repository.deleteExpense(smsExpense(4)) }.isFailure)
+        assertTrue(file.exists())
     }
 
     @Test
