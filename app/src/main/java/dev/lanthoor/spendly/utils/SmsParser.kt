@@ -86,6 +86,13 @@ object SmsParser {
 
             BankIdentifier.PNB -> dev.lanthoor.spendly.utils.parsers.PnbParser().parse(smsBody, smsTimestamp)
             BankIdentifier.AU -> dev.lanthoor.spendly.utils.parsers.AuParser().parse(smsBody, smsTimestamp)
+            BankIdentifier.FEDERAL -> dev.lanthoor.spendly.utils.parsers.FederalParser().parse(smsBody, smsTimestamp)
+            BankIdentifier.CANARA -> dev.lanthoor.spendly.utils.parsers.CanaraParser().parse(smsBody, smsTimestamp)
+            BankIdentifier.BANK_OF_BARODA ->
+                dev.lanthoor.spendly.utils.parsers.BankOfBarodaParser().parse(smsBody, smsTimestamp)
+            BankIdentifier.UNION -> dev.lanthoor.spendly.utils.parsers.UnionParser().parse(smsBody, smsTimestamp)
+            BankIdentifier.INDUSIND -> dev.lanthoor.spendly.utils.parsers.IndusIndParser().parse(smsBody, smsTimestamp)
+            BankIdentifier.IDFC_FIRST -> dev.lanthoor.spendly.utils.parsers.IdfcFirstParser().parse(smsBody, smsTimestamp)
             else -> parseGenericBankSms(smsBody, smsTimestamp)
         }
     }

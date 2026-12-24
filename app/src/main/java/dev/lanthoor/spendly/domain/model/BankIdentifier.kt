@@ -29,7 +29,7 @@ enum class BankIdentifier(
         unprovenSenderIds = setOf("FEDSCP", "SCAPIA"),
         loosePattern = Regex("(?i)(?:^|[-_])(?:FEDSCP|SCAPIA)(?:[-_]|$)")
     ),
-    PNB(setOf("PNBSMS")),
+    PNB(setOf("PNBSMS"), setOf("PUNBNK")),
     BANK_OF_BARODA(setOf("BOBSMS", "BOBTXN", "BOBUPI")),
     CANARA(setOf("CANBNK")),
     UNION(setOf("UNIONB")),

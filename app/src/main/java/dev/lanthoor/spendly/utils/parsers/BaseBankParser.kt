@@ -146,9 +146,9 @@ abstract class BaseBankParser {
         return null
     }
 
-    /** A date written as 20-12-26, which [extractDate] does not look for. */
+    /** A date written as 20-12-26 or 20-12-2026, which [extractDate] does not look for. */
     protected fun extractDashedDate(smsBody: String, smsTimestamp: Long): Long? {
-        return Regex("""\b(\d{1,2})-(\d{1,2})-(\d{2})\b""").find(smsBody)
+        return Regex("""\b(\d{1,2})-(\d{1,2})-(\d{4}|\d{2})\b""").find(smsBody)
             ?.let { parseDateFromMatch(it, smsTimestamp) }
     }
 
