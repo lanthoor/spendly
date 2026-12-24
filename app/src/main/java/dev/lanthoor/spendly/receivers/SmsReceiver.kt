@@ -6,31 +6,44 @@ import android.content.Intent
 import android.provider.Telephony
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.work.WorkRequest
 import androidx.work.workDataOf
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
 import dev.lanthoor.spendly.workers.SmsTransactionCreationWorker
+
+/** One part of an incoming SMS. A long message arrives in several. */
+data class SmsPart(val sender: String?, val body: String?, val timestamp: Long)
 
 /**
  * BroadcastReceiver that intercepts incoming SMS messages for transaction detection.
  *
- * This receiver listens for SMS_RECEIVED broadcasts and enqueues a WorkManager job
- * to parse the SMS in the background. The actual SMS processing and transaction
- * creation happens in SmsTransactionCreationWorker.
+ * [IncomingSmsHandler] decides what is kept: only a bank transaction that arrives while "Read bank
+ * SMS" is on is handed to [SmsTransactionCreationWorker]. WorkManager writes a worker's input to
+ * disk, so nothing may be enqueued before that decision.
  *
- * **Note:** This receiver is always enabled at the system level for simplicity.
- * The user's "Enable SMS auto-detection" preference toggle is enforced in
- * SmsTransactionCreationWorker, which checks the DataStore setting before processing.
- *
- * This architecture allows the receiver to remain stateless (no DataStore access),
- * while the Worker uses Hilt dependency injection to access PreferencesRepository.
- *
- * **Logging:**
- * All steps are logged to logcat under TAG "SmsReceiver"
- * Use `adb logcat | grep SmsReceiver` to monitor
+ * Android creates this with the default arguments. Unit tests pass their own, because reading the
+ * message, Hilt and WorkManager only work on a device.
  */
-class SmsReceiver : BroadcastReceiver() {
+class SmsReceiver(
+    private val readParts: (Intent) -> List<SmsPart> = { intent ->
+        Telephony.Sms.Intents.getMessagesFromIntent(intent).orEmpty()
+            .map { SmsPart(it.originatingAddress, it.messageBody, it.timestampMillis) }
+    },
+    private val handlerFor: (Context) -> IncomingSmsHandler = { context ->
+        EntryPointAccessors.fromApplication(context, Dependencies::class.java).incomingSmsHandler()
+    },
+    private val enqueue: (Context, WorkRequest) -> Unit = { context, request ->
+        WorkManager.getInstance(context).enqueue(request)
+    }
+) : BroadcastReceiver() {
 
-    companion object {
-        private const val TAG = "SmsReceiver"
+    @EntryPoint
+    @InstallIn(SingletonComponent::class)
+    fun interface Dependencies {
+        fun incomingSmsHandler(): IncomingSmsHandler
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -39,33 +52,40 @@ class SmsReceiver : BroadcastReceiver() {
             return
         }
 
-        // Extract SMS messages from intent (can be multiple parts for long SMS)
-        val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
-        if (messages.isEmpty()) {
-            return
-        }
-
-        // Concatenate all parts into a single message body
-        // Long SMS (>160 chars) are split into multiple parts by Android
-        val sender = messages[0].originatingAddress
-        val timestamp = messages[0].timestampMillis
-        val fullBody = messages.joinToString("") { it.messageBody ?: "" }
+        // A long SMS (>160 chars) is split into several parts by Android
+        val parts = readParts(intent)
+        val first = parts.firstOrNull() ?: return
+        val sender = first.sender
+        val timestamp = first.timestamp
+        val fullBody = parts.joinToString("") { it.body ?: "" }
 
         if (sender == null || fullBody.isBlank()) {
             return
         }
 
-        // Enqueue background worker to parse SMS
-        val workRequest = OneTimeWorkRequestBuilder<SmsTransactionCreationWorker>()
-            .setInputData(
-                workDataOf(
-                    SmsTransactionCreationWorker.KEY_SENDER to sender,
-                    SmsTransactionCreationWorker.KEY_BODY to fullBody,
-                    SmsTransactionCreationWorker.KEY_TIMESTAMP to timestamp
-                )
-            )
-            .build()
+        val appContext = context.applicationContext
+        val handler = handlerFor(appContext)
+        // Reading the setting takes a moment, so keep the process alive until it is done
+        val broadcast = goAsync()
 
-        WorkManager.getInstance(context).enqueue(workRequest)
+        handler.handle(
+            sender = sender,
+            body = fullBody,
+            timestamp = timestamp,
+            queue = {
+                val workRequest = OneTimeWorkRequestBuilder<SmsTransactionCreationWorker>()
+                    .setInputData(
+                        workDataOf(
+                            SmsTransactionCreationWorker.KEY_SENDER to sender,
+                            SmsTransactionCreationWorker.KEY_BODY to fullBody,
+                            SmsTransactionCreationWorker.KEY_TIMESTAMP to timestamp
+                        )
+                    )
+                    .build()
+                enqueue(appContext, workRequest)
+            },
+            // Null when a test calls onReceive itself
+            done = { broadcast?.finish() }
+        )
     }
 }
