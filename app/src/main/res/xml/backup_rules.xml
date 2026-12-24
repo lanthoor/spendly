@@ -1,13 +1,18 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older than API 31
-   See https://developer.android.com/about/versions/12/backup-restore
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 9 to 11 (backup is off on older versions, see allow_backup). Each folder is backed up to
+  the cloud only when that is encrypted with the phone's screen lock, and also when moving straight
+  to a new phone. Two flags in one rule would require both, so each folder has two rules.
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <include domain="root" path="." requireFlags="clientSideEncryption" />
+    <include domain="root" path="." requireFlags="deviceToDeviceTransfer" />
+    <include domain="file" path="." requireFlags="clientSideEncryption" />
+    <include domain="file" path="." requireFlags="deviceToDeviceTransfer" />
+    <include domain="database" path="." requireFlags="clientSideEncryption" />
+    <include domain="database" path="." requireFlags="deviceToDeviceTransfer" />
+    <include domain="sharedpref" path="." requireFlags="clientSideEncryption" />
+    <include domain="sharedpref" path="." requireFlags="deviceToDeviceTransfer" />
+    <include domain="external" path="." requireFlags="clientSideEncryption" />
+    <include domain="external" path="." requireFlags="deviceToDeviceTransfer" />
 </full-backup-content>
