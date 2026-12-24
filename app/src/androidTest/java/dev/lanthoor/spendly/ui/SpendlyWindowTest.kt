@@ -2,9 +2,12 @@ package dev.lanthoor.spendly.ui
 
 import android.content.res.Configuration
 import android.view.ViewTreeObserver
+import android.view.WindowManager.LayoutParams.FLAG_SECURE
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -75,6 +78,45 @@ class SpendlyWindowTest {
         compose.waitForIdle()
         assertEquals(true, hasDarkBarIcons())
         assertEquals(listOf(AppTheme.DARK, AppTheme.LIGHT), themes)
+    }
+}
+
+/** Notes what it is told instead of passing it on, as Android has no way to ask for it. */
+private class RecordingActivity : ComponentActivity() {
+    val showsInRecentApps = mutableListOf<Boolean>()
+    override fun setRecentsScreenshotEnabled(enabled: Boolean) {
+        showsInRecentApps += enabled
+    }
+}
+
+@RunWith(AndroidJUnit4::class)
+class HideFromRecentAppsTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    @SdkSuppress(minSdkVersion = 33)
+    fun recentApps_showTheContentOnlyWhenAllowed() {
+        val activity = compose.runOnUiThread { RecordingActivity() }
+        var isHidden by mutableStateOf(true)
+        compose.setContent {
+            CompositionLocalProvider(LocalActivity provides activity) { HideFromRecentApps(isHidden) }
+        }
+        compose.waitForIdle()
+        isHidden = false
+        compose.waitForIdle()
+        assertEquals(listOf(false, true), activity.showsInRecentApps)
+    }
+
+    @Test
+    @SdkSuppress(maxSdkVersion = 32)
+    fun beforeAndroid13_theWindowIsSecureWhileHidden() {
+        var isHidden by mutableStateOf(true)
+        compose.setContent { HideFromRecentApps(isHidden) }
+        fun isSecure() = compose.runOnIdle { compose.activity.window.attributes.flags and FLAG_SECURE != 0 }
+        assertEquals(true, isSecure())
+        isHidden = false
+        assertEquals(false, isSecure())
     }
 }
 

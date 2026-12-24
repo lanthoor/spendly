@@ -130,4 +130,33 @@ class AppLockViewModelTest {
         viewModel.unlock()
         assertFalse(viewModel.isLocked.value)
     }
+
+    @Test
+    fun `recent apps show the content only while the app can't lock`() {
+        assertTrue("on, and the phone has a screen lock", viewModel.hidesContent.value)
+        viewModel.unlock()
+        assertTrue("also after unlocking", viewModel.hidesContent.value)
+
+        preferences.isLockOn.value = false
+        assertFalse("turned off", viewModel.hidesContent.value)
+        preferences.isLockOn.value = true
+        assertTrue("turned on again", viewModel.hidesContent.value)
+
+        screenLock.isSet = false
+        viewModel.onForeground(LEFT_AT)
+        assertFalse("no screen lock on the phone", viewModel.hidesContent.value)
+        screenLock.isSet = true
+        viewModel.onForeground(LEFT_AT)
+        assertTrue("screen lock added again", viewModel.hidesContent.value)
+    }
+
+    @Test
+    fun `until the setting is known recent apps don't show the content`() {
+        val slow = object : PreferencesRepository by preferences {
+            override fun getAppLockEnabled(): Flow<Boolean> = flow { awaitCancellation() }
+        }
+        assertTrue(AppLockViewModel(slow, screenLock).hidesContent.value)
+        screenLock.isSet = false
+        assertFalse(AppLockViewModel(slow, screenLock).hidesContent.value)
+    }
 }
