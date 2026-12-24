@@ -1,7 +1,7 @@
 package dev.lanthoor.spendly.data.repository
 
 import android.content.Context
-import android.util.Base64
+import java.util.Base64
 import android.util.Log
 import dev.lanthoor.spendly.data.exportimport.BudgetExport
 import dev.lanthoor.spendly.data.exportimport.ExpenseExport
@@ -37,6 +37,7 @@ class ExportImportImportOperations(
     private val context: Context
 ) {
 
+    /** Receipt files are left alone here: until the restore is saved, the old receipts still point to them. */
     suspend fun clearUserData() {
         receiptDao.deleteAll()
         expenseDao.deleteAll()
@@ -47,13 +48,6 @@ class ExportImportImportOperations(
 
         categoryDao.deleteCustomCategories()
         accountDao.deleteCustomAccounts()
-
-        val receiptsDir = FileUtils.getReceiptsDirectory(context)
-        receiptsDir.listFiles()?.forEach { file ->
-            if (file.isFile) {
-                file.delete()
-            }
-        }
     }
 
     suspend fun importMasterData(export: SpendlyExport): IdMappings {
@@ -120,20 +114,22 @@ class ExportImportImportOperations(
             val newExpenseId = mappings.expenses[receiptExport.expenseId]
                 ?: throw IllegalStateException("Missing expense ID mapping: ${receiptExport.expenseId}")
 
-            if (receiptExport.base64Data.isNotEmpty()) {
-                try {
-                    val bytes = Base64.decode(receiptExport.base64Data, Base64.NO_WRAP)
-                    val fileName =
-                        "receipt_${newExpenseId}_${System.currentTimeMillis()}_$index.${receiptExport.fileType.lowercase()}"
-                    val file = File(receiptsDir, fileName)
-                    file.writeBytes(bytes)
+            val bytes = receiptExport.decodedFile() ?: return@forEachIndexed
+            val fileName =
+                "receipt_${newExpenseId}_${System.currentTimeMillis()}_$index.${receiptExport.fileType.lowercase()}"
+            // A file that cannot be written fails the restore, which keeps the receipts there were
+            File(receiptsDir, fileName).writeBytes(bytes)
+            receiptDao.insert(receiptExport.toEntity(newExpenseId, "receipts/$fileName"))
+        }
+    }
 
-                    val entity = receiptExport.toEntity(newExpenseId, "receipts/$fileName")
-                    receiptDao.insert(entity)
-                } catch (e: Exception) {
-                    Log.e(IMPORT_TAG, "Failed to import receipt ${receiptExport.id}", e)
-                }
-            }
+    private fun ReceiptExport.decodedFile(): ByteArray? {
+        if (base64Data.isEmpty()) return null
+        return try {
+            Base64.getDecoder().decode(base64Data)
+        } catch (e: IllegalArgumentException) {
+            Log.e(IMPORT_TAG, "Failed to import receipt $id", e)
+            null
         }
     }
 
