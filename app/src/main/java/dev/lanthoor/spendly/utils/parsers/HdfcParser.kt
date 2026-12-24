@@ -7,15 +7,40 @@ import dev.lanthoor.spendly.core.model.finance.TransactionType
  */
 class HdfcParser : BaseBankParser() {
 
+    private val account = Regex(
+        """(?:A/c|Card)\s*(?:ending\s+(?:with\s+)?)?[X*]*(\d{4})(?!\d)""",
+        RegexOption.IGNORE_CASE
+    )
+    private val cardSpendPayee = Regex("""\bAt\s+(?:\.\.)?(.+?)\s+On\s+\d{4}-""", RegexOption.IGNORE_CASE)
+    private val transfer = Regex("""\bSent\s+(?:Rs\.?|INR)""", RegexOption.IGNORE_CASE)
+    private val transferPayee = Regex("""\bTo\s+(.+?)(?:\s+On\s+\d|\s*\n)""", RegexOption.IGNORE_CASE)
+    private val towardsPayee = Regex(
+        """\btowards\s+(?!your\b)(.+?)(?:\s+from\b|\s+UMRN\b|\s+ID:|\.(?:\s|$)|\s*\n|$)""",
+        RegexOption.IGNORE_CASE
+    )
+
+    // A notice of a payment still to come says "will be deducted"
+    private val deducted = Regex("""\bdeducted\b""", RegexOption.IGNORE_CASE)
+    private val toBeDeducted = Regex("""\b(?:will|to)\b[^.]{0,30}?\bdeducted\b""", RegexOption.IGNORE_CASE)
+
+    override fun extractTransactionType(smsBody: String): TransactionType? {
+        return super.extractTransactionType(smsBody) ?: TransactionType.EXPENSE.takeIf {
+            deducted.containsMatchIn(smsBody) && !toBeDeducted.containsMatchIn(smsBody)
+        }
+    }
+
     override fun extractAccountHint(smsBody: String): String? {
-        val hdfcPattern = Regex("""(?:A/c|Card)\s*\*+(\d{4})""", RegexOption.IGNORE_CASE)
-        return hdfcPattern.find(smsBody)?.groupValues?.get(1)
+        return account.find(smsBody)?.groupValues?.get(1)
             ?: super.extractAccountHint(smsBody)
     }
 
     override fun extractMerchant(smsBody: String): String? {
-        val hdfcPattern = Regex("""at\s+([A-Z][A-Z\s]+?)(?:\s+on|\.)""", RegexOption.IGNORE_CASE)
-        return hdfcPattern.find(smsBody)?.groupValues?.get(1)?.trim()
+        val atPattern = Regex("""at\s+([A-Z][A-Z\s]+?)(?:\s+on|\.)""", RegexOption.IGNORE_CASE)
+        val payee = cardSpendPayee.find(smsBody)
+            ?: transferPayee.takeIf { transfer.containsMatchIn(smsBody) }?.find(smsBody)
+            ?: atPattern.find(smsBody)
+            ?: towardsPayee.find(smsBody)
+        return payee?.groupValues?.get(1)?.trim()
             ?: super.extractMerchant(smsBody)
     }
 
