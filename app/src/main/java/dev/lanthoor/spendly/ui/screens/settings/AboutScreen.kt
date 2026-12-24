@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import dev.lanthoor.spendly.BuildConfig
 import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.ui.components.AppLogo
 import dev.lanthoor.spendly.ui.components.GroupCard
 import dev.lanthoor.spendly.ui.components.IconTile
 import dev.lanthoor.spendly.ui.components.ListRow
@@ -55,13 +56,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 .padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            IconTile(
-                icon = SpendlyIcons.Wallet,
-                size = 84.dp,
-                tint = scheme.onPrimary,
-                background = scheme.primary,
-                modifier = Modifier.padding(top = 26.dp)
-            )
+            AppLogo(size = 84.dp, modifier = Modifier.padding(top = 26.dp))
             Text(
                 text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.headlineMedium,
