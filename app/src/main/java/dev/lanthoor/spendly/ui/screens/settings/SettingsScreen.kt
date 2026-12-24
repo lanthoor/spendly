@@ -25,6 +25,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -47,7 +48,6 @@ import dev.lanthoor.spendly.ui.components.SwitchRow
 import dev.lanthoor.spendly.ui.components.floatingBarPadding
 import dev.lanthoor.spendly.ui.components.label
 import dev.lanthoor.spendly.ui.screens.settings.components.ColorSchemePicker
-import dev.lanthoor.spendly.utils.BiometricAuthManager
 import dev.lanthoor.spendly.workers.HistoricalSmsScanWorker
 
 private val smsPermissions = arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS)
@@ -224,8 +224,11 @@ private fun SmsSettings(viewModel: SettingsViewModel, onDenied: () -> Unit) {
 
 @Composable
 private fun LockSettings(viewModel: SettingsViewModel, onOpen: (SettingsPopup) -> Unit) {
-    val context = LocalContext.current
-    val auth = remember(context) { BiometricAuthManager(context) }
+    LifecycleResumeEffect(viewModel) {
+        viewModel.checkScreenLock()
+        onPauseOrDispose {}
+    }
+    val hasScreenLock by viewModel.hasScreenLock.collectAsStateWithLifecycle()
     val isLockOn by viewModel.isLockOn.collectAsStateWithLifecycle()
     val timeout by viewModel.lockTimeout.collectAsStateWithLifecycle()
 
@@ -234,10 +237,12 @@ private fun LockSettings(viewModel: SettingsViewModel, onOpen: (SettingsPopup) -
         SwitchRow(
             icon = SpendlyIcons.Lock,
             title = stringResource(R.string.settings_app_lock),
-            subtitle = stringResource(R.string.settings_app_lock_desc),
+            subtitle = stringResource(
+                if (hasScreenLock) R.string.settings_app_lock_desc else R.string.settings_app_lock_unavailable
+            ),
             isOn = isLockOn,
             onChange = { isOn ->
-                if (isOn && !auth.isDeviceSecure()) onOpen(SettingsPopup.SCREEN_LOCK) else viewModel.setLockOn(isOn)
+                if (hasScreenLock) viewModel.setLockOn(isOn) else onOpen(SettingsPopup.SCREEN_LOCK)
             }
         )
         if (isLockOn) {

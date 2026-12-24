@@ -1,6 +1,5 @@
 package dev.lanthoor.spendly.ui.screens.settings
 
-import android.app.KeyguardManager
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.ui.test.assertIsOff
@@ -18,18 +17,20 @@ import dev.lanthoor.spendly.testing.FakeBudgets
 import dev.lanthoor.spendly.testing.FakeExpenses
 import dev.lanthoor.spendly.testing.FakePreferences
 import dev.lanthoor.spendly.testing.FakeRecurring
+import dev.lanthoor.spendly.testing.FakeScreenLock
 import dev.lanthoor.spendly.testing.ScreenTest
 import dev.lanthoor.spendly.testing.expense
 import dev.lanthoor.spendly.testing.recurring
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assume.assumeFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
 class SettingsScreensTest : ScreenTest() {
     private val today = LocalDate.now()
     private val preferences = FakePreferences()
+    private val screenLock = FakeScreenLock()
     private val visited = mutableListOf<String>()
 
     private fun budget(id: Long, categoryId: Long?, rupees: Long) =
@@ -38,7 +39,7 @@ class SettingsScreensTest : ScreenTest() {
     private fun open(budgets: FakeBudgets = FakeBudgets(), recurring: FakeRecurring = FakeRecurring()) {
         val viewModel = SettingsViewModel(
             preferences, FakeAccounts(), budgets, FakeExpenses(expense(1, 300)), recurring,
-            BuildBudgetListStateUseCase()
+            BuildBudgetListStateUseCase(), screenLock
         )
         val links = SettingsLinks(
             onAccounts = { visited += "accounts" },
@@ -131,13 +132,30 @@ class SettingsScreensTest : ScreenTest() {
 
     @Test
     fun theLock_needsAScreenLockOnThePhone() {
-        assumeFalse(app.getSystemService(KeyguardManager::class.java).isDeviceSecure)
+        screenLock.isSet = false
+        preferences.isLockOn.value = true
         open()
-        tap(text(R.string.settings_app_lock))
+        val row = text(R.string.settings_app_lock)
+        button(row).assertIsOff()
+        sees(text(R.string.settings_app_lock_unavailable))
+        doesNotSee(text(R.string.label_lock_timeout))
+        tap(row)
         sees(text(R.string.title_device_security_required))
         tap(text(R.string.button_open_settings))
         assertEquals(listOf(Settings.ACTION_SECURITY_SETTINGS), phone.opened.map { it.action })
-        assertFalse(preferences.isLockOn.value)
+        assertTrue("The choice is kept", preferences.isLockOn.value)
+    }
+
+    @Test
+    fun theLock_canBeTurnedOnWithAScreenLockOnThePhone() {
+        open()
+        val row = text(R.string.settings_app_lock)
+        sees(text(R.string.settings_app_lock_desc))
+        button(row).assertIsOff()
+        tap(row)
+        button(row).assertIsOn()
+        sees(text(R.string.label_lock_timeout))
+        assertTrue(preferences.isLockOn.value)
     }
 
     @Test

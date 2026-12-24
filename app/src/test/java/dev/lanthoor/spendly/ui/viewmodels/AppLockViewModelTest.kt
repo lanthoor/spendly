@@ -3,6 +3,7 @@ package dev.lanthoor.spendly.ui.viewmodels
 import dev.lanthoor.spendly.core.model.preferences.LockTimeout
 import dev.lanthoor.spendly.domain.repository.PreferencesRepository
 import dev.lanthoor.spendly.testing.FakePreferences
+import dev.lanthoor.spendly.testing.FakeScreenLock
 import dev.lanthoor.spendly.testing.MainThreadRule
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
@@ -20,7 +21,8 @@ class AppLockViewModelTest {
     val mainThread = MainThreadRule()
 
     private val preferences = FakePreferences().apply { isLockOn.value = true }
-    private val viewModel by lazy { AppLockViewModel(preferences) }
+    private val screenLock = FakeScreenLock()
+    private val viewModel by lazy { AppLockViewModel(preferences, screenLock) }
 
     private fun comeBackAfter(millis: Long): Boolean {
         viewModel.unlock()
@@ -60,9 +62,72 @@ class AppLockViewModelTest {
         val slow = object : PreferencesRepository by preferences {
             override fun getAppLockEnabled(): Flow<Boolean> = flow { awaitCancellation() }
         }
-        val waiting = AppLockViewModel(slow)
+        val waiting = AppLockViewModel(slow, screenLock)
         waiting.onBackground(LEFT_AT)
         waiting.onForeground(LEFT_AT + 1)
         assertTrue(waiting.isLocked.value)
+    }
+
+    @Test
+    fun `without a screen lock on the phone the app opens and keeps the setting`() {
+        screenLock.isSet = false
+        assertFalse(viewModel.isLocked.value)
+        viewModel.onForeground(LEFT_AT)
+        assertFalse(viewModel.isLocked.value)
+        assertFalse(comeBackAfter(60 * MINUTE))
+        assertTrue(preferences.isLockOn.value)
+    }
+
+    @Test
+    fun `without a screen lock the lock screen doesn't show while the setting is read`() {
+        screenLock.isSet = false
+        val slow = object : PreferencesRepository by preferences {
+            override fun getAppLockEnabled(): Flow<Boolean> = flow { awaitCancellation() }
+        }
+        assertFalse(AppLockViewModel(slow, screenLock).isLocked.value)
+    }
+
+    @Test
+    fun `removing the screen lock while away opens a locked app`() {
+        assertTrue(viewModel.isLocked.value)
+        viewModel.onBackground(LEFT_AT)
+        screenLock.isSet = false
+        viewModel.onForeground(LEFT_AT + MINUTE)
+        assertFalse(viewModel.isLocked.value)
+    }
+
+    @Test
+    fun `adding the screen lock again brings the app lock back`() {
+        screenLock.isSet = false
+        viewModel.onForeground(LEFT_AT)
+        viewModel.onBackground(LEFT_AT)
+        screenLock.isSet = true
+        viewModel.onForeground(LEFT_AT + MINUTE)
+        assertTrue(viewModel.isLocked.value)
+    }
+
+    @Test
+    fun `with the lock off a screen lock on the phone changes nothing`() {
+        preferences.isLockOn.value = false
+        screenLock.isSet = false
+        assertFalse(comeBackAfter(MINUTE))
+        screenLock.isSet = true
+        assertFalse(comeBackAfter(MINUTE))
+    }
+
+    @Test
+    fun `leaving a locked app and coming back in time doesn't open it`() {
+        preferences.timeout.value = LockTimeout.FIVE_MINUTES
+        viewModel.onForeground(LEFT_AT)
+        viewModel.onBackground(LEFT_AT)
+        viewModel.onForeground(LEFT_AT + 1)
+        assertTrue("never unlocked since the start", viewModel.isLocked.value)
+
+        assertTrue(comeBackAfter(5 * MINUTE))
+        viewModel.onBackground(LEFT_AT + 5 * MINUTE)
+        viewModel.onForeground(LEFT_AT + 5 * MINUTE + 1)
+        assertTrue("locked again while away", viewModel.isLocked.value)
+        viewModel.unlock()
+        assertFalse(viewModel.isLocked.value)
     }
 }

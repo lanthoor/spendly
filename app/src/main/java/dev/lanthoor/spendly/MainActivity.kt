@@ -17,6 +17,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import dev.lanthoor.spendly.domain.model.IntegrityVerdict
 import dev.lanthoor.spendly.domain.repository.InitializationState
 import dev.lanthoor.spendly.ui.SpendlyWindow
+import dev.lanthoor.spendly.ui.components.HiddenWhile
 import dev.lanthoor.spendly.ui.components.LockScreen
 import dev.lanthoor.spendly.ui.matchLaunchWindow
 import dev.lanthoor.spendly.ui.navigation.SpendlyApp
@@ -80,7 +81,7 @@ class MainActivity : FragmentActivity() {
                                 val isLocked by appLockViewModel.isLocked.collectAsStateWithLifecycle()
 
                                 Box {
-                                    SpendlyApp()
+                                    HiddenWhile(isLocked) { SpendlyApp() }
 
                                     if (isLocked) {
                                         LockScreen(

@@ -1,14 +1,28 @@
 package dev.lanthoor.spendly.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.lanthoor.spendly.R
@@ -17,6 +31,7 @@ import dev.lanthoor.spendly.domain.repository.InitializationState
 import dev.lanthoor.spendly.testing.FakeExpenses
 import dev.lanthoor.spendly.testing.FakeIncomes
 import dev.lanthoor.spendly.testing.FakeRecurring
+import dev.lanthoor.spendly.ui.components.HiddenWhile
 import dev.lanthoor.spendly.ui.components.LockScreen
 import dev.lanthoor.spendly.ui.screens.IntegrityBlockScreen
 import dev.lanthoor.spendly.ui.screens.SplashScreen
@@ -105,5 +120,29 @@ class StartScreensTest {
         compose.onNodeWithText(text(R.string.msg_auth_not_available)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.button_authenticate)).assertDoesNotExist()
         assertEquals(0, retries)
+    }
+
+    @Test
+    fun aLockedApp_isNotDrawnBehindTheLockScreen() {
+        var isLocked by mutableStateOf(true)
+        var background = Color.Unspecified
+        compose.setContent {
+            SpendlyTheme {
+                background = MaterialTheme.colorScheme.background
+                Box(Modifier.size(100.dp).testTag("app")) {
+                    HiddenWhile(isLocked) {
+                        Box(Modifier.fillMaxSize().background(Color.Red)) { Text("The app") }
+                    }
+                }
+            }
+        }
+        fun corner() = compose.onNodeWithTag("app").captureToImage().toPixelMap().let { it[it.width - 5, it.height - 5] }
+
+        assertEquals(background, corner())
+        isLocked = false
+        assertEquals(Color.Red, corner())
+        isLocked = true
+        assertEquals(background, corner())
+        compose.onNodeWithText("The app").assertExists("It stays in place for when it is unlocked")
     }
 }
