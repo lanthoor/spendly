@@ -133,6 +133,8 @@ class FakeBudgets(vararg rows: Budget) : BudgetRepository by unused() {
 
 class FakeRecurring(vararg rows: RecurringTransaction) : RecurringTransactionRepository by unused() {
     val table = Table(rows.toList()) { it.id }
+    override suspend fun inTransaction(block: suspend () -> Unit) = block()
+    override fun getRecurringTransactionById(id: Long) = table.flow.map { rows -> rows.find { it.id == id } }
     override fun getAllRecurringTransactions() = table.flow
     override suspend fun insertRecurringTransaction(recurringTransaction: RecurringTransaction) =
         table.add(recurringTransaction)

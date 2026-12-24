@@ -60,7 +60,8 @@ class RecurringTransactionListScreenTest : ScreenTest() {
         tap(text(R.string.label_default))
         tap(text(R.string.frequency_weekly))
         tap(text(R.string.label_next_on))
-        val day = YearMonth.now().plusMonths(1).atDay(14)
+        // The calendar opens on the month of the date a week from now, which may be next month
+        val day = YearMonth.from(LocalDate.now().plusWeeks(1)).plusMonths(1).atDay(14)
         tap(text(R.string.cd_next_month))
         tap(formatLongDay(day))
         tap(text(R.string.button_ok))

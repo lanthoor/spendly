@@ -36,39 +36,47 @@ class RecurringTransactionProcessor @Inject constructor(
         val recurringTransactions =
             recurringTransactionRepository.getAllRecurringTransactions().first()
 
-        for (transaction in recurringTransactions) {
-            // Check if transaction is due (next_date <= currentDate)
-            if (transaction.nextDate <= currentDate) {
-                // Check for missed occurrences (last 3 months)
-                val missedOccurrences = calculateMissedOccurrences(
-                    nextDate = transaction.nextDate,
-                    lastProcessed = transaction.lastProcessed,
-                    frequency = transaction.frequency,
-                    currentDate = currentDate
-                )
-
-                // Create transactions for each missed occurrence
-                for (occurrenceDate in missedOccurrences) {
-                    createTransaction(
-                        transaction = transaction,
-                        occurrenceDate = occurrenceDate
-                    )
-                }
-
-                // Update next_date and last_processed
-                val newNextDate = calculateNextDate(
-                    currentDate = currentDate,
-                    frequency = transaction.frequency
-                )
-
-                val updatedTransaction = transaction.copy(
-                    nextDate = newNextDate,
-                    lastProcessed = currentDate
-                )
-
-                recurringTransactionRepository.updateRecurringTransaction(updatedTransaction)
+        for (listed in recurringTransactions) {
+            if (listed.nextDate <= currentDate) {
+                // One step, so a run that overlaps another, or stops halfway, cannot add anything twice
+                recurringTransactionRepository.inTransaction { addDue(listed.id, currentDate) }
             }
         }
+    }
+
+    private suspend fun addDue(id: Long, currentDate: Long) {
+        // Read again: another run or an edit may have changed it since it was listed
+        val transaction = recurringTransactionRepository.getRecurringTransactionById(id).first()
+        if (transaction == null || transaction.nextDate > currentDate) return
+
+        // Check for missed occurrences (last 3 months)
+        val missedOccurrences = calculateMissedOccurrences(
+            nextDate = transaction.nextDate,
+            lastProcessed = transaction.lastProcessed,
+            frequency = transaction.frequency,
+            currentDate = currentDate
+        )
+
+        // Create transactions for each missed occurrence
+        for (occurrenceDate in missedOccurrences) {
+            createTransaction(
+                transaction = transaction,
+                occurrenceDate = occurrenceDate
+            )
+        }
+
+        // Update next_date and last_processed
+        val newNextDate = calculateNextDate(
+            currentDate = currentDate,
+            frequency = transaction.frequency
+        )
+
+        val updatedTransaction = transaction.copy(
+            nextDate = newNextDate,
+            lastProcessed = currentDate
+        )
+
+        recurringTransactionRepository.updateRecurringTransaction(updatedTransaction)
     }
 
     /**

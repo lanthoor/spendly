@@ -10,6 +10,12 @@ import kotlinx.coroutines.flow.Flow
 interface RecurringTransactionRepository {
 
     /**
+     * Runs [block] as one database transaction: all of its changes are saved, or none. Transactions
+     * run one at a time.
+     */
+    suspend fun inTransaction(block: suspend () -> Unit)
+
+    /**
      * Inserts a new recurring transaction.
      * @param recurringTransaction The recurring transaction to insert
      * @return The ID of the inserted recurring transaction
