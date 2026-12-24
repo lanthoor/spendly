@@ -11,5 +11,5 @@ class ScreenLockRepositoryImpl @Inject constructor(
 ) : ScreenLockRepository {
     /** If the phone can't say, it counts as protected, so that the app stays locked. */
     override fun hasScreenLock(): Boolean =
-        context.getSystemService(KeyguardManager::class.java)?.isDeviceSecure ?: true
+        (context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isDeviceSecure ?: true
 }

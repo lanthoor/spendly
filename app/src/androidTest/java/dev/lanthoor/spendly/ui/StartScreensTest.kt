@@ -31,8 +31,8 @@ import dev.lanthoor.spendly.domain.repository.InitializationState
 import dev.lanthoor.spendly.testing.FakeExpenses
 import dev.lanthoor.spendly.testing.FakeIncomes
 import dev.lanthoor.spendly.testing.FakeRecurring
+import dev.lanthoor.spendly.ui.components.HiddenWhile
 import dev.lanthoor.spendly.ui.components.LockScreen
-import dev.lanthoor.spendly.ui.components.Lockable
 import dev.lanthoor.spendly.ui.screens.IntegrityBlockScreen
 import dev.lanthoor.spendly.ui.screens.SplashScreen
 import dev.lanthoor.spendly.ui.theme.SpendlyTheme
@@ -130,21 +130,19 @@ class StartScreensTest {
             SpendlyTheme {
                 background = MaterialTheme.colorScheme.background
                 Box(Modifier.size(100.dp).testTag("app")) {
-                    Lockable(isLocked, lockScreen = { Text("Locked") }) {
-                        Box(Modifier.fillMaxSize().background(Color.Red))
+                    HiddenWhile(isLocked) {
+                        Box(Modifier.fillMaxSize().background(Color.Red)) { Text("The app") }
                     }
                 }
             }
         }
         fun corner() = compose.onNodeWithTag("app").captureToImage().toPixelMap().let { it[it.width - 5, it.height - 5] }
 
-        compose.onNodeWithText("Locked").assertExists()
         assertEquals(background, corner())
         isLocked = false
-        compose.onNodeWithText("Locked").assertDoesNotExist()
         assertEquals(Color.Red, corner())
         isLocked = true
-        compose.onNodeWithText("Locked").assertExists()
         assertEquals(background, corner())
+        compose.onNodeWithText("The app").assertExists("It stays in place for when it is unlocked")
     }
 }
