@@ -3,6 +3,7 @@ package dev.lanthoor.spendly.receivers
 import dev.lanthoor.spendly.domain.repository.PreferencesRepository
 import dev.lanthoor.spendly.testing.FakePreferences
 import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -45,6 +46,15 @@ class IncomingSmsHandlerTest {
         }
 
         assertEquals(Outcome(queued = 0, done = 1), handle(TRANSACTION, broken))
+    }
+
+    @Test
+    fun handle_cancelled_queuesNothing() {
+        val cancelled = object : PreferencesRepository by preferences {
+            override fun getSmsAutoDetectionEnabled(): Flow<Boolean> = flow { throw CancellationException() }
+        }
+
+        assertEquals(Outcome(queued = 0, done = 1), handle(TRANSACTION, cancelled))
     }
 
     private data class Outcome(val queued: Int, val done: Int)
