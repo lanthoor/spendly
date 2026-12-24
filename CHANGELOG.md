@@ -4,6 +4,18 @@ All notable changes to Spendly will be documented in this file.
 
 ---
 
+## [0.11.0] - 2026-12-24
+
+### Changed
+- docs: replace the pull request template (#97)
+- feat(ui): redesign the app and add colour schemes (#98)
+- fix: show WebP receipts and let the start screen retry (#99)
+- feat(ui): use a piggy bank as the app icon and fix the launch theme (#100)
+- fix(security): only lock the app when the phone has a screen lock (#101)
+- fix(security): hide the app's content in recent apps while it can lock (#102)
+
+---
+
 ## [0.10.0] - 2026-12-23
 
 ### Changed
@@ -183,6 +195,7 @@ All notable changes to Spendly will be documented in this file.
 
 ---
 
+[0.11.0]: https://github.com/lanthoor/spendly/releases/tag/v0.11.0
 [0.10.0]: https://github.com/lanthoor/spendly/releases/tag/v0.10.0
 [0.9.9]: https://github.com/lanthoor/spendly/releases/tag/v0.9.9
 [0.9.8]: https://github.com/lanthoor/spendly/releases/tag/v0.9.8

@@ -1,5 +1,7 @@
 What's new
 
-- Spendly now opens when you're offline or Google can't be reached
-- Backups up to 500 MB can now be imported
-- Budget alerts now use your phone's time zone to decide the month
+- A fresh look, four colour schemes and a new piggy bank icon
+- A new Dashboard and a quicker way to add transactions
+- WebP receipts show as pictures, and restored backups keep their receipt pictures
+- App lock no longer shuts you out if your phone's screen lock is removed
+- With App lock on, recent apps no longer show your amounts. On Android 12 and older this also blocks screenshots
