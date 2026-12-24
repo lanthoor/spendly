@@ -28,6 +28,11 @@ class IncomingSmsHandlerTest {
     }
 
     @Test
+    fun handle_unknownSender_queuesNothing() {
+        assertEquals(Outcome(queued = 0, done = 1), handle(TRANSACTION, sender = "VM-SHOPPY-S"))
+    }
+
+    @Test
     fun handle_personalMessage_queuesNothing() {
         assertEquals(Outcome(queued = 0, done = 1), handle("See you at dinner"))
     }
@@ -59,11 +64,15 @@ class IncomingSmsHandlerTest {
 
     private data class Outcome(val queued: Int, val done: Int)
 
-    private fun handle(body: String, settings: PreferencesRepository = preferences): Outcome {
+    private fun handle(
+        body: String,
+        settings: PreferencesRepository = preferences,
+        sender: String = "VM-HDFCBK-S"
+    ): Outcome {
         var queued = 0
         var done = 0
         IncomingSmsHandler(settings, CoroutineScope(Dispatchers.Unconfined))
-            .handle("VM-HDFCBK", body, 0L, queue = { queued++ }, done = { done++ })
+            .handle(sender, body, 0L, queue = { queued++ }, done = { done++ })
         return Outcome(queued, done)
     }
 

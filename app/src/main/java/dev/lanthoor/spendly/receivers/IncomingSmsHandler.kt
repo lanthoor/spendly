@@ -13,8 +13,8 @@ import kotlinx.coroutines.launch
 /**
  * Decides what happens to an incoming SMS before anything about it is stored.
  *
- * Only a bank transaction that arrives while "Read bank SMS" is on goes further. Everything else is
- * dropped here.
+ * Only a transaction from a sender on the bank list, arriving while "Read bank SMS" is on, goes
+ * further. Everything else is dropped here, and nothing about it is saved or logged.
  */
 class IncomingSmsHandler @Inject constructor(
     val preferences: PreferencesRepository,

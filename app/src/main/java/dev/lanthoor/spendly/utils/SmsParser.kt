@@ -49,13 +49,14 @@ object SmsParser {
      * @return ParsedTransaction if parsing successful and confidence >= 0.7, null otherwise
      */
     fun parseBankSms(smsBody: String, sender: String, smsTimestamp: Long): ParsedTransaction? {
-        // Early rejection filters for non-transaction messages
-        if (shouldRejectSms(smsBody)) {
+        // Nothing from a sender that is not on the list is read
+        val bank = BankIdentifier.identify(sender)
+        if (bank == BankIdentifier.UNKNOWN || shouldRejectSms(smsBody)) {
             return null
         }
 
         // Return only if confidence is high enough
-        return parseAs(BankIdentifier.identify(sender), smsBody, smsTimestamp)?.takeIf { it.isReliable() }
+        return parseAs(bank, smsBody, smsTimestamp)?.takeIf { it.isReliable() }
     }
 
     /**

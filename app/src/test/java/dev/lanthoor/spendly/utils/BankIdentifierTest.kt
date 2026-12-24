@@ -90,14 +90,11 @@ class BankIdentifierTest {
     }
 
     @Test
-    fun `senders recognised by older versions still are`() {
-        assertEquals(BankIdentifier.HDFC, identify("VM-HDFC-S"))
-        assertEquals(BankIdentifier.ICICI, identify("iMobile"))
-        assertEquals(BankIdentifier.SBI, identify("VM-SBILIF-S"))
-        assertEquals(BankIdentifier.AXIS, identify("AXIS"))
-        assertEquals(BankIdentifier.KOTAK, identify("KOTAK"))
-        assertEquals(BankIdentifier.SCAPIA, identify("AD_FEDSCP_S"))
-        assertEquals(BankIdentifier.UPI_GPAY, identify("GooglePay"))
+    fun `a sender that only contains a known name is unknown`() {
+        val senders = listOf(
+            "VM-HDFC-S", "iMobile", "VM-SBILIF-S", "AXIS", "KOTAK", "AD_FEDSCP_S", "GooglePay", "VMHDFCBK"
+        )
+        for (sender in senders) assertEquals(sender, BankIdentifier.UNKNOWN, identify(sender))
     }
 
     @Test
