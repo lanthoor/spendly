@@ -25,7 +25,7 @@
 
     <application
         android:name=".SpendlyApplication"
-        android:allowBackup="true"
+        android:allowBackup="@bool/allow_backup"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
