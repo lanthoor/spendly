@@ -1,0 +1,56 @@
+Some of the patterns Spendly uses to read bank SMS messages were copied or adapted
+from the open-source projects below, in December 2026. Spendly is licensed under
+the GNU Affero General Public License v3.0 or later.
+
+The file names are under app/src/main/java/dev/lanthoor/spendly/utils/parsers/
+in https://github.com/lanthoor/spendly
+
+========================================================================
+indian-bank-alerts 0.2.0
+https://www.npmjs.com/package/indian-bank-alerts
+https://github.com/ZeeshanDen/Flolet
+
+Used in:
+  AuParser.kt     AU Small Finance Bank card spends
+  AxisParser.kt   Axis Bank card spends
+  KotakParser.kt  Kotak UPI payments
+  SbiParser.kt    SBI UPI payments and SBI Card spends
+
+Its licence:
+
+MIT License
+
+Copyright (c) 2026 Zeeshan Danish
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+========================================================================
+PennyWise (pennywiseai-tracker), by sarim2000 and contributors
+https://github.com/sarim2000/pennywiseai-tracker
+
+Licensed under the GNU Affero General Public License v3.0. The project states no
+copyright line of its own. The text of the licence:
+https://www.gnu.org/licenses/agpl-3.0.txt
+
+Used in:
+  CanaraParser.kt     sender and payee names
+  FederalParser.kt    names of who sent or received money
+  HdfcParser.kt       the name after "towards"
+  IdfcFirstParser.kt  the name before "credited"
+  UnionParser.kt      the shop name
