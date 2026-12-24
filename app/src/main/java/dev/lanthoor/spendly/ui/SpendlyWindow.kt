@@ -1,17 +1,22 @@
 package dev.lanthoor.spendly.ui
 
+import android.app.ActivityManager.TaskDescription
 import android.app.UiModeManager
 import android.content.Context
-import android.graphics.Color
+import android.graphics.Color.TRANSPARENT
 import android.os.Build
 import android.view.ViewTreeObserver
+import android.view.WindowManager.LayoutParams.FLAG_SECURE
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.LocalActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import dev.lanthoor.spendly.core.model.preferences.AppTheme
 import dev.lanthoor.spendly.ui.theme.SpendlyTheme
@@ -31,7 +36,40 @@ fun SpendlyWindow(look: AppLook?, onTheme: (AppTheme) -> Unit, content: @Composa
     }
     LaunchedEffect(look.theme) { onTheme(look.theme) }
     MatchSystemBars(isDarkTheme(look.theme))
-    SpendlyTheme(look.theme, look.colorScheme, content)
+    SpendlyTheme(look.theme, look.colorScheme) {
+        MatchBlankPicture(MaterialTheme.colorScheme.background)
+        content()
+    }
+}
+
+/**
+ * Keeps the app's content out of the picture that Android takes when someone leaves the app. It shows that
+ * picture in recent apps, and again for a moment when they come back. Before Android 13 the only way also
+ * blocks screenshots.
+ */
+@Composable
+fun HideFromRecentApps(isHidden: Boolean) {
+    val activity = LocalActivity.current ?: return
+    DisposableEffect(activity, isHidden) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            activity.setRecentsScreenshotEnabled(!isHidden)
+        } else {
+            activity.window.setFlags(if (isHidden) FLAG_SECURE else 0, FLAG_SECURE)
+        }
+        onDispose {}
+    }
+}
+
+/** The colour of the page that recent apps show instead of a hidden app. Older versions use the launch theme's. */
+@Composable
+private fun MatchBlankPicture(background: Color) {
+    val activity = LocalActivity.current ?: return
+    DisposableEffect(activity, background) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            activity.setTaskDescription(TaskDescription.Builder().setBackgroundColor(background.toArgb()).build())
+        }
+        onDispose {}
+    }
 }
 
 @Composable
@@ -49,7 +87,7 @@ private fun HoldDrawing() {
 private fun MatchSystemBars(isDark: Boolean) {
     val activity = LocalActivity.current as? ComponentActivity
     DisposableEffect(activity, isDark) {
-        val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { isDark }
+        val style = SystemBarStyle.auto(TRANSPARENT, TRANSPARENT) { isDark }
         activity?.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
         onDispose {}
     }

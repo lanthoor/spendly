@@ -91,6 +91,13 @@ class AppLockViewModel @Inject constructor(
     )
 
     /**
+     * Whether recent apps must not show what is in the app: while it can lock, or that isn't known yet.
+     */
+    val hidesContent: StateFlow<Boolean> = combine(_hasScreenLock, _isLockEnabled) { hasScreenLock, enabled ->
+        hasScreenLock && enabled != false
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, initialValue = _hasScreenLock.value)
+
+    /**
      * Called when app goes to background (onPause).
      * Records the current timestamp for timeout calculation.
      *

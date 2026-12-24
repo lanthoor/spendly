@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import dev.lanthoor.spendly.domain.model.IntegrityVerdict
 import dev.lanthoor.spendly.domain.repository.InitializationState
+import dev.lanthoor.spendly.ui.HideFromRecentApps
 import dev.lanthoor.spendly.ui.SpendlyWindow
 import dev.lanthoor.spendly.ui.components.HiddenWhile
 import dev.lanthoor.spendly.ui.components.LockScreen
@@ -66,6 +67,8 @@ class MainActivity : FragmentActivity() {
             val integrityVerdict by integrityViewModel.verdict.collectAsStateWithLifecycle()
             val initializationState by initializationViewModel.initializationState.collectAsStateWithLifecycle()
 
+            val hidesContent by appLockViewModel.hidesContent.collectAsStateWithLifecycle()
+            HideFromRecentApps(hidesContent)
             SpendlyWindow(look, onTheme = ::matchLaunchWindow) {
                 when (integrityVerdict) {
                     is IntegrityVerdict.Red -> {
