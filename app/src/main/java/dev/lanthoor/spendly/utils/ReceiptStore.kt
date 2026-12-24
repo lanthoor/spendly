@@ -9,6 +9,7 @@ import dev.lanthoor.spendly.domain.repository.ReceiptRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
@@ -18,7 +19,10 @@ class ReceiptStore @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val receiptRepository: ReceiptRepository
 ) {
-    suspend fun addReceipt(expenseId: Long, sourceUri: Uri): Result<Receipt> = withContext(Dispatchers.IO) {
+    suspend fun addReceipt(expenseId: Long, sourceUri: Uri): Result<Receipt> =
+        receiptFilesLock.withLock { copyAndRecord(expenseId, sourceUri) }
+
+    private suspend fun copyAndRecord(expenseId: Long, sourceUri: Uri): Result<Receipt> = withContext(Dispatchers.IO) {
         var tempFile: File? = null
         var unsavedFile: File? = null
         try {

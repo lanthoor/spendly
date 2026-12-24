@@ -18,15 +18,7 @@ import javax.inject.Singleton
  * Implementation of ReceiptRepository.
  * Delegates to ReceiptDao and handles entity-to-model mapping.
  * Also manages physical file deletion when receipts are deleted.
- *
- * ## Orphaned File Cleanup Strategy
- * When receipt deletion fails after database removal, orphaned files may accumulate.
- * Future implementation: Create a WorkManager periodic job to scan receipts directory
- * and remove files not referenced in the database. This cleanup job should:
- * 1. Query all receipt file paths from database
- * 2. Scan receipts directory for actual files
- * 3. Delete files not in the database query results
- * 4. Run periodically (e.g., weekly) when device is idle and charging
+ * A file that could not be removed here is removed by LeftoverReceiptCleaner when the app starts.
  */
 @Singleton
 class ReceiptRepositoryImpl @Inject constructor(

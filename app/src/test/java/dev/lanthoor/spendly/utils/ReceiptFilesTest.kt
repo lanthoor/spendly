@@ -45,6 +45,22 @@ class ReceiptFilesTest {
     }
 
     @Test
+    fun `deleting a receipt removes its file, by either form of its path`() {
+        for (path in listOf("receipts/one.pdf", "one.pdf")) {
+            val file = saved("one.pdf")
+            assertTrue(FileUtils.deleteReceiptFile(context, path))
+            assertFalse(file.exists())
+        }
+    }
+
+    @Test
+    fun `a folder whose name only starts like the receipts folder is left alone`() {
+        val other = File(folder.newFolder("receipts-old"), "one.pdf").apply { writeText("keep") }
+        assertFalse(FileUtils.deleteReceiptFile(context, "receipts-old/one.pdf"))
+        assertTrue(other.exists())
+    }
+
+    @Test
     fun `file sizes are written in the unit that suits them`() {
         assertEquals("900 B", FileUtils.formatFileSize(900))
         assertEquals("1.5 KB", FileUtils.formatFileSize(1_536))

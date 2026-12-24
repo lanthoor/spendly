@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.lanthoor.spendly.domain.repository.InitializationRepository
 import dev.lanthoor.spendly.domain.repository.InitializationState
+import dev.lanthoor.spendly.utils.LeftoverReceiptCleaner
 import dev.lanthoor.spendly.utils.RecurringTransactionProcessor
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,12 +21,14 @@ import javax.inject.Inject
  * Orchestrates the initialization flow and exposes state to the UI.
  *
  * Initialization starts automatically when the ViewModel is created.
- * After successful initialization, processes recurring transactions in background.
+ * After successful initialization, processes recurring transactions and removes leftover receipt
+ * files in the background.
  */
 @HiltViewModel
 class InitializationViewModel @Inject constructor(
     private val initializationRepository: InitializationRepository,
-    private val recurringTransactionProcessor: RecurringTransactionProcessor
+    private val recurringTransactionProcessor: RecurringTransactionProcessor,
+    private val leftoverReceiptCleaner: LeftoverReceiptCleaner
 ) : ViewModel() {
 
     companion object {
@@ -50,7 +54,23 @@ class InitializationViewModel @Inject constructor(
         viewModelScope.launch {
             initializationRepository.initialize().collect { state ->
                 _initializationState.value = state
-                if (state is InitializationState.Success) processRecurringTransactions()
+                if (state is InitializationState.Success) {
+                    processRecurringTransactions()
+                    removeLeftoverReceipts()
+                }
+            }
+        }
+    }
+
+    /** Runs in the background too: whatever is left is tried again at the next start. */
+    private fun removeLeftoverReceipts() {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                leftoverReceiptCleaner.clean()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to remove leftover receipts", e)
             }
         }
     }

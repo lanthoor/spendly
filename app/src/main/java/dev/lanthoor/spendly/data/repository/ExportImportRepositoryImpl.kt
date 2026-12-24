@@ -34,9 +34,11 @@ import dev.lanthoor.spendly.domain.repository.ImportProgress
 import dev.lanthoor.spendly.domain.repository.ImportResult
 import dev.lanthoor.spendly.domain.repository.ImportValidation
 import dev.lanthoor.spendly.utils.FileUtils
+import dev.lanthoor.spendly.utils.receiptFilesLock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
@@ -205,6 +207,12 @@ class ExportImportRepositoryImpl @Inject constructor(
     }
 
     override suspend fun importAllData(
+        inputStream: InputStream,
+        onProgress: (ImportProgress) -> Unit,
+        onAfterImport: (suspend () -> Unit)?
+    ): ImportResult = receiptFilesLock.withLock { restore(inputStream, onProgress, onAfterImport) }
+
+    private suspend fun restore(
         inputStream: InputStream,
         onProgress: (ImportProgress) -> Unit,
         onAfterImport: (suspend () -> Unit)?

@@ -41,20 +41,17 @@ class ExpenseRepositoryImpl @Inject constructor(
 
     override suspend fun deleteExpense(expense: Expense) = withContext(Dispatchers.IO) {
         try {
+            // Read before the expense goes, because its receipt records go with it
             val receipts = receiptDao.getReceiptsByExpense(expense.id).firstOrNull() ?: emptyList()
-            receipts.forEach { receiptEntity ->
-                try {
-                    FileUtils.deleteReceiptFile(context, receiptEntity.filePath)
-                } catch (e: Exception) {
-                    Log.w(
-                        "ExpenseRepository",
-                        "Failed to delete receipt file: ${receiptEntity.filePath}",
-                        e
-                    )
-                }
-            }
 
             expenseDao.delete(expenseEntityFrom(expense))
+
+            // Only now, so an expense that could not be deleted keeps its files
+            receipts.forEach { receiptEntity ->
+                if (!FileUtils.deleteReceiptFile(context, receiptEntity.filePath)) {
+                    Log.w("ExpenseRepository", "Failed to delete receipt file: ${receiptEntity.filePath}")
+                }
+            }
         } catch (e: Exception) {
             Log.e("ExpenseRepository", "Failed to delete expense: ${expense.id}", e)
             throw e

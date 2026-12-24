@@ -1,0 +1,78 @@
+package dev.lanthoor.spendly.utils
+
+import android.content.ContextWrapper
+import dev.lanthoor.spendly.data.local.dao.ReceiptDao
+import dev.lanthoor.spendly.data.local.entities.ReceiptEntity
+import dev.lanthoor.spendly.testing.unused
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LeftoverReceiptCleanerTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val context by lazy {
+        object : ContextWrapper(null) {
+            override fun getFilesDir(): File = folder.root
+        }
+    }
+    private val records = mutableListOf<ReceiptEntity>()
+    private val cleaner by lazy {
+        LeftoverReceiptCleaner(context, object : ReceiptDao by unused() {
+            override suspend fun getAllSnapshot() = records.toList()
+        })
+    }
+
+    private fun saved(name: String) = File(FileUtils.getReceiptsDirectory(context), name).apply { writeText("bill") }
+
+    private fun record(path: String) = records.add(ReceiptEntity(0, 1, path, "PDF", 4, false, 1))
+
+    private fun kept() = FileUtils.getReceiptsDirectory(context).list().orEmpty().sorted()
+
+    @Test
+    fun `only files without a record are removed`() = runTest {
+        saved("used.pdf")
+        saved("older-backup.pdf")
+        saved("leftover.pdf")
+        record("receipts/used.pdf")
+        record("older-backup.pdf")
+
+        cleaner.clean()
+
+        assertEquals(listOf("older-backup.pdf", "used.pdf"), kept())
+    }
+
+    @Test
+    fun `nothing outside the receipts folder is touched`() = runTest {
+        val other = File(folder.root, "settings.txt").apply { writeText("keep") }
+        val inner = File(folder.newFolder("receipts", "inner"), "one.pdf").apply { writeText("keep") }
+
+        cleaner.clean()
+
+        assertTrue(other.exists())
+        assertTrue(inner.exists())
+    }
+
+    @Test
+    fun `a file that is still being saved is waited for`() = runTest {
+        receiptFilesLock.withLock {
+            saved("new.pdf")
+            launch { cleaner.clean() }
+            runCurrent()
+            record("receipts/new.pdf")
+        }
+        runCurrent()
+
+        assertEquals(listOf("new.pdf"), kept())
+    }
+}
