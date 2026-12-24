@@ -54,9 +54,24 @@ object SmsParser {
             return null
         }
 
-        val bank = BankIdentifier.identify(sender)
+        // Return only if confidence is high enough
+        return parseAs(BankIdentifier.identify(sender), smsBody, smsTimestamp)?.takeIf { it.isReliable() }
+    }
 
-        val parsed = when (bank) {
+    /**
+     * Every way the message can be read. A stored message does not keep its sender, so comparing it
+     * with the inbox has to allow for whichever bank's rules read it there.
+     */
+    fun readings(smsBody: String, smsTimestamp: Long): List<ParsedTransaction> {
+        if (shouldRejectSms(smsBody)) return emptyList()
+        return BankIdentifier.entries
+            .mapNotNull { parseAs(it, smsBody, smsTimestamp) }
+            .filter { it.isReliable() }
+            .distinct()
+    }
+
+    private fun parseAs(bank: BankIdentifier, smsBody: String, smsTimestamp: Long): ParsedTransaction? {
+        return when (bank) {
             BankIdentifier.HDFC -> parseHdfcSms(smsBody, smsTimestamp)
             BankIdentifier.ICICI -> parseIciciSms(smsBody, smsTimestamp)
             BankIdentifier.SBI,
@@ -69,11 +84,10 @@ object SmsParser {
             BankIdentifier.UPI_PHONEPE,
             BankIdentifier.UPI_GPAY -> parseUpiSms(smsBody, smsTimestamp)
 
+            BankIdentifier.PNB -> dev.lanthoor.spendly.utils.parsers.PnbParser().parse(smsBody, smsTimestamp)
+            BankIdentifier.AU -> dev.lanthoor.spendly.utils.parsers.AuParser().parse(smsBody, smsTimestamp)
             else -> parseGenericBankSms(smsBody, smsTimestamp)
         }
-
-        // Return only if confidence is high enough
-        return parsed?.takeIf { it.isReliable() }
     }
 
     private fun shouldRejectSms(smsBody: String): Boolean {

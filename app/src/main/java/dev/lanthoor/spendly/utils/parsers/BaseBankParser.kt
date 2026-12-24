@@ -146,6 +146,12 @@ abstract class BaseBankParser {
         return null
     }
 
+    /** A date written as 20-12-26, which [extractDate] does not look for. */
+    protected fun extractDashedDate(smsBody: String, smsTimestamp: Long): Long? {
+        return Regex("""\b(\d{1,2})-(\d{1,2})-(\d{2})\b""").find(smsBody)
+            ?.let { parseDateFromMatch(it, smsTimestamp) }
+    }
+
     /**
      * Get bank-specific default description.
      * Can be overridden to provide bank-specific descriptions.
