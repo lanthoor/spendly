@@ -46,9 +46,8 @@
         </activity>
 
         <!-- SMS Receiver for transaction auto-detection -->
-        <!-- Note: Always enabled at system level. The user's "Enable SMS auto-detection"
-             toggle preference is enforced in SmsTransactionCreationWorker, which checks
-             the DataStore setting before processing the SMS. -->
+        <!-- Note: Always enabled at system level. IncomingSmsHandler drops every message unless
+             the user's "Read bank SMS" setting is on and the message is a bank transaction. -->
         <receiver
             android:name=".receivers.SmsReceiver"
             android:exported="true"

@@ -7,30 +7,25 @@ import android.provider.Telephony
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
 import dev.lanthoor.spendly.workers.SmsTransactionCreationWorker
 
 /**
  * BroadcastReceiver that intercepts incoming SMS messages for transaction detection.
  *
- * This receiver listens for SMS_RECEIVED broadcasts and enqueues a WorkManager job
- * to parse the SMS in the background. The actual SMS processing and transaction
- * creation happens in SmsTransactionCreationWorker.
- *
- * **Note:** This receiver is always enabled at the system level for simplicity.
- * The user's "Enable SMS auto-detection" preference toggle is enforced in
- * SmsTransactionCreationWorker, which checks the DataStore setting before processing.
- *
- * This architecture allows the receiver to remain stateless (no DataStore access),
- * while the Worker uses Hilt dependency injection to access PreferencesRepository.
- *
- * **Logging:**
- * All steps are logged to logcat under TAG "SmsReceiver"
- * Use `adb logcat | grep SmsReceiver` to monitor
+ * [IncomingSmsHandler] decides what is kept: only a bank transaction that arrives while "Read bank
+ * SMS" is on is handed to [SmsTransactionCreationWorker]. WorkManager writes a worker's input to
+ * disk, so nothing may be enqueued before that decision.
  */
 class SmsReceiver : BroadcastReceiver() {
 
-    companion object {
-        private const val TAG = "SmsReceiver"
+    @EntryPoint
+    @InstallIn(SingletonComponent::class)
+    interface Dependencies {
+        fun incomingSmsHandler(): IncomingSmsHandler
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -55,17 +50,30 @@ class SmsReceiver : BroadcastReceiver() {
             return
         }
 
-        // Enqueue background worker to parse SMS
-        val workRequest = OneTimeWorkRequestBuilder<SmsTransactionCreationWorker>()
-            .setInputData(
-                workDataOf(
-                    SmsTransactionCreationWorker.KEY_SENDER to sender,
-                    SmsTransactionCreationWorker.KEY_BODY to fullBody,
-                    SmsTransactionCreationWorker.KEY_TIMESTAMP to timestamp
-                )
-            )
-            .build()
+        val appContext = context.applicationContext
+        val handler = EntryPointAccessors.fromApplication(appContext, Dependencies::class.java)
+            .incomingSmsHandler()
+        // Reading the setting takes a moment, so keep the process alive until it is done
+        val broadcast = goAsync()
 
-        WorkManager.getInstance(context).enqueue(workRequest)
+        handler.handle(
+            sender = sender,
+            body = fullBody,
+            timestamp = timestamp,
+            queue = {
+                val workRequest = OneTimeWorkRequestBuilder<SmsTransactionCreationWorker>()
+                    .setInputData(
+                        workDataOf(
+                            SmsTransactionCreationWorker.KEY_SENDER to sender,
+                            SmsTransactionCreationWorker.KEY_BODY to fullBody,
+                            SmsTransactionCreationWorker.KEY_TIMESTAMP to timestamp
+                        )
+                    )
+                    .build()
+                WorkManager.getInstance(appContext).enqueue(workRequest)
+            },
+            // Null when a test calls onReceive itself
+            done = { broadcast?.finish() }
+        )
     }
 }
