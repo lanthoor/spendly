@@ -9,7 +9,7 @@ import dev.lanthoor.spendly.core.model.finance.TransactionType
  */
 class UnionParser : BaseBankParser() {
 
-    private val debitOrCredit = Regex("""\bA/c\s*[X*]*\d{4}\s+(Dr|Cr)\s+Rs""", RegexOption.IGNORE_CASE)
+    private val debitOrCredit = Regex("""\bA/c\s*[X*]*\d{3,4}\s+(Dr|Cr)\s+Rs""", RegexOption.IGNORE_CASE)
     private val mobilePayee = Regex("""\bby MB\s+\d+\s+(.+?),\s*Bal""", RegexOption.IGNORE_CASE)
 
     override fun extractAmount(smsBody: String): Long? {

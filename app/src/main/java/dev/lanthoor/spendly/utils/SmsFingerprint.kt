@@ -34,11 +34,11 @@ object SmsFingerprintFactory {
         val hasSender = normalizedSender.isNotBlank()
 
         val hasStrongSemanticFields = parsed != null &&
-            (parsed.accountHint?.isNotBlank() == true || parsed.merchantName?.isNotBlank() == true)
+            (fullEnding(parsed) != null || parsed.merchantName?.isNotBlank() == true)
 
         val semanticAnySenderKey = if (hasStrongSemanticFields) {
             val parsedTransaction = checkNotNull(parsed)
-            val accountHint = normalizeToken(parsedTransaction.accountHint)
+            val accountHint = normalizeToken(fullEnding(parsedTransaction))
             val merchant = normalizeToken(parsedTransaction.merchantName ?: parsedTransaction.description)
             "a:${parsedTransaction.amount}|ty:${parsedTransaction.transactionType.name}|acc:$accountHint|m:$merchant"
         } else {
@@ -68,6 +68,9 @@ object SmsFingerprintFactory {
             timestamp = timestamp
         )
     }
+
+    // Three digits are too few to tell that two messages are about the same payment
+    private fun fullEnding(parsed: ParsedTransaction): String? = parsed.accountHint?.takeIf { it.length >= 4 }
 
     fun normalizeSender(sender: String?): String {
         val lowered = sender?.trim()?.lowercase().orEmpty()

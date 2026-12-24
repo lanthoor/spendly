@@ -10,6 +10,7 @@ object SmsAccountMatcher {
     private const val KEYWORD_SCORE = 20
     private const val TYPE_AFFINITY_SCORE = 15
     private val whitespaceRegex = Regex("\\s+")
+    private val numberRegex = Regex("\\d+")
 
     private val bankAndProviderKeywords = setOf(
         "hdfc",
@@ -79,12 +80,13 @@ object SmsAccountMatcher {
             signalText.contains(keyword)
         }
         val preferredTypes = inferPreferredTypes(typeSignalText)
+        val threeDigitAccountId = accountWithEnding(accounts, parsed.accountHint)
 
         val scored = accounts.map { account ->
             val accountName = normalize(account.name)
             var score = 0
 
-            if (hasStrongHintMatch(accountName, parsed.accountHint)) {
+            if (account.id == threeDigitAccountId || hasStrongHintMatch(accountName, parsed.accountHint)) {
                 score += HINT_SCORE
             }
 
@@ -121,6 +123,17 @@ object SmsAccountMatcher {
         if (normalizedHint.length < 4) return false
 
         return accountName.filter { it.isDigit() }.contains(normalizedHint)
+    }
+
+    /**
+     * The one account with a number ending in these three digits. Three digits are little to go on,
+     * so when two accounts end in them neither counts.
+     */
+    private fun accountWithEnding(accounts: List<Account>, accountHint: String?): Long? {
+        if (accountHint?.length != 3) return null
+        return accounts.singleOrNull { account ->
+            numberRegex.findAll(account.name).any { it.value.endsWith(accountHint) }
+        }?.id
     }
 
     private fun inferPreferredTypes(signalText: String): Set<AccountType> {

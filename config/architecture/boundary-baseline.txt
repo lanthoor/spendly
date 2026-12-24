@@ -3,7 +3,7 @@
 # Format: RULE|FILE|LINE|MESSAGE
 
 UTILS_BUSINESS_DECLARATION|app/src/main/java/dev/lanthoor/spendly/utils/ImageCompressor.kt|38|Do not add new data or enum declarations under utils without explicit ownership
-UTILS_BUSINESS_DECLARATION|app/src/main/java/dev/lanthoor/spendly/utils/SmsAccountMatcher.kt|151|Do not add new data or enum declarations under utils without explicit ownership
+UTILS_BUSINESS_DECLARATION|app/src/main/java/dev/lanthoor/spendly/utils/SmsAccountMatcher.kt|164|Do not add new data or enum declarations under utils without explicit ownership
 UTILS_BUSINESS_DECLARATION|app/src/main/java/dev/lanthoor/spendly/utils/SmsCategoryMatcher.kt|8|Do not add new data or enum declarations under utils without explicit ownership
 UTILS_BUSINESS_DECLARATION|app/src/main/java/dev/lanthoor/spendly/utils/SmsCategoryMatcher.kt|14|Do not add new data or enum declarations under utils without explicit ownership
 UTILS_BUSINESS_DECLARATION|app/src/main/java/dev/lanthoor/spendly/utils/SmsCategoryMatcher.kt|30|Do not add new data or enum declarations under utils without explicit ownership

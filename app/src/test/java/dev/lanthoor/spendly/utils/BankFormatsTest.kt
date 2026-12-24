@@ -62,12 +62,12 @@ class BankFormatsTest {
         check(
             "VM-ICICIB-S",
             "ICICI Bank Acct XX280 debited for Rs 598.10 on 20-Dec-26; Test Pizza credited. UPI:111122223333.",
-            59_810, null, "Test Pizza"
+            59_810, "280", "Test Pizza"
         )
         check(
             "VM-ICICIB-S",
             "Dear Customer, Acct XX280 is credited with Rs 2100.00 on 20-Dec-26 from ASHA TEST. UPI:111122223333-ICICI Bank.",
-            210_000, null, "ASHA TEST", TransactionType.INCOME
+            210_000, "280", "ASHA TEST", TransactionType.INCOME
         )
     }
 
@@ -263,7 +263,7 @@ class BankFormatsTest {
         check(
             "VM-CANBNK-S",
             "Dear Customer, Acct XXX123 Dr. INR 260.00 on 20/12/26 to M. K. STORES; UPI: 111122223333-CanaraBank",
-            26_000, null, "M. K. STORES"
+            26_000, "123", "M. K. STORES"
         )
         check(
             "VM-CANBNK-S",
