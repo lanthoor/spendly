@@ -136,8 +136,10 @@ class AppLockViewModel @Inject constructor(
         val elapsedTime = time - lastBackgroundTime
         val timeoutMillis = _lockTimeout.value.milliseconds
 
-        // Lock if timeout exceeded
-        _shouldLock.value = elapsedTime >= timeoutMillis
+        // Lock if timeout exceeded. A locked app stays locked however short the time was: only unlock() opens it
+        if (elapsedTime >= timeoutMillis) {
+            _shouldLock.value = true
+        }
     }
 
     /**

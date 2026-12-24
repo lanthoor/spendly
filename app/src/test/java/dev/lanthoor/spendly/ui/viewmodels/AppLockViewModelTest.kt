@@ -114,4 +114,20 @@ class AppLockViewModelTest {
         screenLock.isSet = true
         assertFalse(comeBackAfter(MINUTE))
     }
+
+    @Test
+    fun `leaving a locked app and coming back in time doesn't open it`() {
+        preferences.timeout.value = LockTimeout.FIVE_MINUTES
+        viewModel.onForeground(LEFT_AT)
+        viewModel.onBackground(LEFT_AT)
+        viewModel.onForeground(LEFT_AT + 1)
+        assertTrue("never unlocked since the start", viewModel.isLocked.value)
+
+        assertTrue(comeBackAfter(5 * MINUTE))
+        viewModel.onBackground(LEFT_AT + 5 * MINUTE)
+        viewModel.onForeground(LEFT_AT + 5 * MINUTE + 1)
+        assertTrue("locked again while away", viewModel.isLocked.value)
+        viewModel.unlock()
+        assertFalse(viewModel.isLocked.value)
+    }
 }
