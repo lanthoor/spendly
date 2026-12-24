@@ -115,8 +115,7 @@ object SmsParser {
             return true
         }
 
-        if (lowerBody.contains("otp")) return true
-        if (lowerBody.contains("verification code")) return true
+        if (CodeMessage.carriesCode(smsBody)) return true
 
         if (lowerBody.contains("bill of")) return true
         if (lowerBody.contains("statement")) return true
