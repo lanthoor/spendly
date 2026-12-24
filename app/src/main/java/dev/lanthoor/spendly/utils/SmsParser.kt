@@ -1,6 +1,7 @@
 package dev.lanthoor.spendly.utils
 
 import dev.lanthoor.spendly.core.model.finance.TransactionType
+import dev.lanthoor.spendly.domain.model.BankIdentifier
 
 /**
  * Result of SMS parsing with confidence score.
@@ -19,84 +20,6 @@ data class ParsedTransaction(
      * Threshold: 0.7 (70% confidence)
      */
     fun isReliable(): Boolean = confidence >= 0.7f
-}
-
-/**
- * Bank identifier with sender patterns.
- */
-enum class BankIdentifier(val senderPatterns: List<Regex>) {
-    HDFC(
-        listOf(
-            Regex("(?i)HDFCBK"),
-            Regex("(?i)HDFC"),
-            Regex("(?i)AD-HDFCBK")
-        )
-    ),
-    ICICI(
-        listOf(
-            Regex("(?i)ICICIB"),
-            Regex("(?i)ICICI"),
-            Regex("(?i)iMobile")
-        )
-    ),
-    SBI(
-        listOf(
-            Regex("(?i)SBISMS"),
-            Regex("(?i)SBI"),
-            Regex("(?i)SBIUPI")
-        )
-    ),
-    AXIS(
-        listOf(
-            Regex("(?i)AXISBK"),
-            Regex("(?i)AXIS")
-        )
-    ),
-    KOTAK(
-        listOf(
-            Regex("(?i)KOTAKB"),
-            Regex("(?i)KOTAK")
-        )
-    ),
-    SCAPIA(
-        listOf(
-            Regex("(?i)(?:^|[-_])FEDSCP(?:[-_]|$)"),
-            Regex("(?i)(?:^|[-_])SCAPIA(?:[-_]|$)")
-        )
-    ),
-    UPI_NPCI(
-        listOf(
-            Regex("(?i)NPCI"),
-            Regex("(?i)BHIMUPI")
-        )
-    ),
-    UPI_PAYTM(
-        listOf(
-            Regex("(?i)PAYTM"),
-            Regex("(?i)PYTMBA")
-        )
-    ),
-    UPI_PHONEPE(
-        listOf(
-            Regex("(?i)PHONEPE"),
-            Regex("(?i)PHNEPE")
-        )
-    ),
-    UPI_GPAY(
-        listOf(
-            Regex("(?i)GPAY"),
-            Regex("(?i)GooglePay")
-        )
-    ),
-    UNKNOWN(listOf(Regex(".*")));  // Fallback
-
-    companion object {
-        fun identify(sender: String): BankIdentifier {
-            return values().firstOrNull { bank ->
-                bank.senderPatterns.any { it.containsMatchIn(sender) }
-            } ?: UNKNOWN
-        }
-    }
 }
 
 /**
@@ -136,7 +59,8 @@ object SmsParser {
         val parsed = when (bank) {
             BankIdentifier.HDFC -> parseHdfcSms(smsBody, smsTimestamp)
             BankIdentifier.ICICI -> parseIciciSms(smsBody, smsTimestamp)
-            BankIdentifier.SBI -> parseSbiSms(smsBody, smsTimestamp)
+            BankIdentifier.SBI,
+            BankIdentifier.SBI_CARD -> parseSbiSms(smsBody, smsTimestamp)
             BankIdentifier.AXIS -> parseAxisSms(smsBody, smsTimestamp)
             BankIdentifier.KOTAK -> parseKotakSms(smsBody, smsTimestamp)
             BankIdentifier.SCAPIA -> parseScapiaSms(smsBody, smsTimestamp)
@@ -145,7 +69,7 @@ object SmsParser {
             BankIdentifier.UPI_PHONEPE,
             BankIdentifier.UPI_GPAY -> parseUpiSms(smsBody, smsTimestamp)
 
-            BankIdentifier.UNKNOWN -> parseGenericBankSms(smsBody, smsTimestamp)
+            else -> parseGenericBankSms(smsBody, smsTimestamp)
         }
 
         // Return only if confidence is high enough
