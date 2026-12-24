@@ -138,12 +138,13 @@ object FileUtils {
      */
     fun deleteReceiptFile(context: Context, filePath: String): Boolean {
         return try {
+            // Made first: Linux cannot follow "receipts/.." while the folder is missing
+            val receiptsDir = getReceiptsDirectory(context).canonicalPath + File.separator
             val file = getReceiptFile(context, filePath)
             if (!file.exists()) return true // Nothing to delete
 
             // CRITICAL SECURITY CHECK: Validate canonical path stays within receipts directory
             // This prevents path traversal attacks (e.g., "../../sensitive_file")
-            val receiptsDir = File(context.filesDir, "receipts").canonicalPath + File.separator
             if (!file.canonicalPath.startsWith(receiptsDir)) {
                 Log.e("FileUtils", "Path traversal attempt detected: $filePath")
                 return false
