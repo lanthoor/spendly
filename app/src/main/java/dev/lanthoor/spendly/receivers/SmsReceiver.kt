@@ -6,6 +6,7 @@ import android.content.Intent
 import android.provider.Telephony
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.work.WorkRequest
 import androidx.work.workDataOf
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -13,14 +14,31 @@ import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import dev.lanthoor.spendly.workers.SmsTransactionCreationWorker
 
+/** One part of an incoming SMS. A long message arrives in several. */
+data class SmsPart(val sender: String?, val body: String?, val timestamp: Long)
+
 /**
  * BroadcastReceiver that intercepts incoming SMS messages for transaction detection.
  *
  * [IncomingSmsHandler] decides what is kept: only a bank transaction that arrives while "Read bank
  * SMS" is on is handed to [SmsTransactionCreationWorker]. WorkManager writes a worker's input to
  * disk, so nothing may be enqueued before that decision.
+ *
+ * Android creates this with the default arguments. Unit tests pass their own, because reading the
+ * message, Hilt and WorkManager only work on a device.
  */
-class SmsReceiver : BroadcastReceiver() {
+class SmsReceiver(
+    private val readParts: (Intent) -> List<SmsPart> = { intent ->
+        Telephony.Sms.Intents.getMessagesFromIntent(intent).orEmpty()
+            .map { SmsPart(it.originatingAddress, it.messageBody, it.timestampMillis) }
+    },
+    private val handlerFor: (Context) -> IncomingSmsHandler = { context ->
+        EntryPointAccessors.fromApplication(context, Dependencies::class.java).incomingSmsHandler()
+    },
+    private val enqueue: (Context, WorkRequest) -> Unit = { context, request ->
+        WorkManager.getInstance(context).enqueue(request)
+    }
+) : BroadcastReceiver() {
 
     @EntryPoint
     @InstallIn(SingletonComponent::class)
@@ -34,25 +52,19 @@ class SmsReceiver : BroadcastReceiver() {
             return
         }
 
-        // Extract SMS messages from intent (can be multiple parts for long SMS)
-        val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
-        if (messages.isEmpty()) {
-            return
-        }
-
-        // Concatenate all parts into a single message body
-        // Long SMS (>160 chars) are split into multiple parts by Android
-        val sender = messages[0].originatingAddress
-        val timestamp = messages[0].timestampMillis
-        val fullBody = messages.joinToString("") { it.messageBody ?: "" }
+        // A long SMS (>160 chars) is split into several parts by Android
+        val parts = readParts(intent)
+        val first = parts.firstOrNull() ?: return
+        val sender = first.sender
+        val timestamp = first.timestamp
+        val fullBody = parts.joinToString("") { it.body ?: "" }
 
         if (sender == null || fullBody.isBlank()) {
             return
         }
 
         val appContext = context.applicationContext
-        val handler = EntryPointAccessors.fromApplication(appContext, Dependencies::class.java)
-            .incomingSmsHandler()
+        val handler = handlerFor(appContext)
         // Reading the setting takes a moment, so keep the process alive until it is done
         val broadcast = goAsync()
 
@@ -70,7 +82,7 @@ class SmsReceiver : BroadcastReceiver() {
                         )
                     )
                     .build()
-                WorkManager.getInstance(appContext).enqueue(workRequest)
+                enqueue(appContext, workRequest)
             },
             // Null when a test calls onReceive itself
             done = { broadcast?.finish() }
