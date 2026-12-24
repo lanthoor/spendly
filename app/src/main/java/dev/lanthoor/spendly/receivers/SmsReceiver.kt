@@ -42,7 +42,7 @@ class SmsReceiver(
 
     @EntryPoint
     @InstallIn(SingletonComponent::class)
-    interface Dependencies {
+    fun interface Dependencies {
         fun incomingSmsHandler(): IncomingSmsHandler
     }
 
