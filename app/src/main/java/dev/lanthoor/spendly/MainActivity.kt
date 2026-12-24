@@ -8,7 +8,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -18,6 +17,7 @@ import dev.lanthoor.spendly.domain.model.IntegrityVerdict
 import dev.lanthoor.spendly.domain.repository.InitializationState
 import dev.lanthoor.spendly.ui.SpendlyWindow
 import dev.lanthoor.spendly.ui.components.LockScreen
+import dev.lanthoor.spendly.ui.components.Lockable
 import dev.lanthoor.spendly.ui.matchLaunchWindow
 import dev.lanthoor.spendly.ui.navigation.SpendlyApp
 import dev.lanthoor.spendly.ui.screens.IntegrityBlockScreen
@@ -79,16 +79,15 @@ class MainActivity : FragmentActivity() {
                             is InitializationState.Success -> {
                                 val isLocked by appLockViewModel.isLocked.collectAsStateWithLifecycle()
 
-                                Box {
-                                    SpendlyApp()
-
-                                    if (isLocked) {
+                                Lockable(
+                                    isLocked = isLocked,
+                                    lockScreen = {
                                         LockScreen(
                                             onAuthenticationSuccess = { appLockViewModel.unlock() },
                                             biometricAuthManager = BiometricAuthManager(context = this@MainActivity)
                                         )
                                     }
-                                }
+                                ) { SpendlyApp() }
                             }
 
                             else -> SplashScreen(initializationState, onRetry = initializationViewModel::retry)
