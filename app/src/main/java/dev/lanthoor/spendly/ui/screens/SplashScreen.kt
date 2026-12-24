@@ -16,8 +16,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.ui.components.AppLogo
 import dev.lanthoor.spendly.ui.components.FullScreenMessage
-import dev.lanthoor.spendly.ui.components.IconTile
 import dev.lanthoor.spendly.ui.components.SpendlyIcons
 import dev.lanthoor.spendly.domain.repository.InitializationState
 
@@ -49,7 +49,7 @@ private fun Starting() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        IconTile(SpendlyIcons.Wallet, size = 96.dp, tint = scheme.onPrimary, background = scheme.primary)
+        AppLogo(size = 120.dp)
         Text(
             text = stringResource(R.string.app_name),
             style = MaterialTheme.typography.headlineLarge,
