@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.data.repository
 
+import androidx.room.withTransaction
+import dev.lanthoor.spendly.data.local.SpendlyDatabase
 import dev.lanthoor.spendly.data.local.dao.RecurringTransactionDao
 import dev.lanthoor.spendly.data.local.entities.RecurringTransactionEntity
 import dev.lanthoor.spendly.domain.model.RecurringTransaction
@@ -15,8 +17,13 @@ import javax.inject.Singleton
  */
 @Singleton
 class RecurringTransactionRepositoryImpl @Inject constructor(
-    private val recurringTransactionDao: RecurringTransactionDao
+    private val recurringTransactionDao: RecurringTransactionDao,
+    private val database: SpendlyDatabase
 ) : RecurringTransactionRepository {
+
+    override suspend fun inTransaction(block: suspend () -> Unit) {
+        database.withTransaction { block() }
+    }
 
     override suspend fun insertRecurringTransaction(recurringTransaction: RecurringTransaction): Long {
         return recurringTransactionDao.insert(entityFrom(recurringTransaction))
