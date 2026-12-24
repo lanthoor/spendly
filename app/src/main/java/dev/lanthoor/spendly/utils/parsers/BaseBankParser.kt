@@ -18,6 +18,12 @@ import dev.lanthoor.spendly.core.model.finance.TransactionType
 abstract class BaseBankParser {
     companion object {
         private const val TAG = "BaseBankParser"
+
+        // "Acct XX280" or "card ending 280", for banks that show only three digits
+        private val threeDigitEnding = Regex(
+            """(?:(?:A/c|Acct|Account|Card)\s*(?:no\.?\s*)?[X*]+|\bending(?:\s+with)?\s*[X*]*)\s*(\d{3})(?!\d)""",
+            RegexOption.IGNORE_CASE
+        )
     }
 
     /**
@@ -36,7 +42,7 @@ abstract class BaseBankParser {
             if (PaymentOutcome.isMoneyBack(smsBody)) TransactionType.INCOME else extractTransactionType(smsBody)
         if (transactionType != null) confidence += 0.3f
 
-        val accountHint = extractAccountHint(smsBody)
+        val accountHint = extractAccountHint(smsBody) ?: threeDigitEnding.find(smsBody)?.groupValues?.get(1)
         if (accountHint != null) confidence += 0.2f
 
         val merchantName = extractMerchant(smsBody)
@@ -92,7 +98,7 @@ abstract class BaseBankParser {
     }
 
     /**
-     * Extract account hint (last 4 digits) from SMS.
+     * Extract account hint (last 4 digits) from SMS. Three digits are looked for after this finds none.
      * Generic implementation tries common patterns - can be overridden for bank-specific patterns.
      */
     protected open fun extractAccountHint(smsBody: String): String? {

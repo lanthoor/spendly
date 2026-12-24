@@ -15,7 +15,7 @@ class SbiParser : BaseBankParser() {
 
     /** "spent on your SBI Credit Card ending 1234 at SHOP on 20/12/26" */
     private val cardSpend = Regex(
-        """SBI Credit Card ending(?: with)?\s*(\d{4})(?:\s+at\s+(.+?)\s+on\s+\d)?""",
+        """SBI Credit Card ending(?: with)?\s*(\d{3,4})(?:\s+at\s+(.+?)\s+on\s+\d)?""",
         RegexOption.IGNORE_CASE
     )
 

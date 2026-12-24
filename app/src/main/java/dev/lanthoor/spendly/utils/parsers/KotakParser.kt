@@ -9,7 +9,7 @@ class KotakParser : BaseBankParser() {
 
     /** "Sent Rs.750 from Kotak Bank A/c X1234 to NAME on 20-12-26" */
     private val upiSent = Regex(
-        """from Kotak Bank A/c\s*[X*]*(\d{4})\s+to\s+(.+?)\s+on\s+\d""",
+        """from Kotak Bank A/c\s*[X*]*(\d{3,4})\s+to\s+(.+?)\s+on\s+\d""",
         setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
     )
 

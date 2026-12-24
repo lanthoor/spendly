@@ -11,7 +11,7 @@ data class ParsedTransaction(
     val transactionType: TransactionType,  // EXPENSE or INCOME
     val date: Long,  // timestamp in milliseconds
     val description: String,  // merchant name or transaction description
-    val accountHint: String?,  // last 4 digits of account/card (e.g., "1234")
+    val accountHint: String?,  // last 4 digits of account/card (e.g., "1234"), or 3 where that is all
     val merchantName: String?,  // extracted merchant name if available
     val confidence: Float  // 0.0-1.0, higher = more confident
 ) {

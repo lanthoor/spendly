@@ -9,7 +9,7 @@ import dev.lanthoor.spendly.core.model.finance.TransactionType
 class AuParser : BaseBankParser() {
 
     private val cardSpend = Regex(
-        """spent at\s+(.+?)\s+on AU Bank Credit Card\s*[xX*]*(\d{4})""",
+        """spent at\s+(.+?)\s+on AU Bank Credit Card\s*[xX*]*(\d{3,4})""",
         setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
     )
 
