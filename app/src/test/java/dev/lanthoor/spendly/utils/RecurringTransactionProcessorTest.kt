@@ -3,6 +3,7 @@ package dev.lanthoor.spendly.utils
 import dev.lanthoor.spendly.core.ui.format.startMillis
 import dev.lanthoor.spendly.core.ui.format.toLocalDate
 import dev.lanthoor.spendly.domain.model.RecurringTransaction
+import dev.lanthoor.spendly.domain.repository.RecurringTransactionRepository
 import dev.lanthoor.spendly.testing.FakeExpenses
 import dev.lanthoor.spendly.testing.FakeIncomes
 import dev.lanthoor.spendly.testing.FakeRecurring
@@ -68,6 +69,26 @@ class RecurringTransactionProcessorTest {
         val row = recurring("MONTHLY", next = LocalDate.of(2025, 9, 10), last = LocalDate.of(2025, 8, 10))
         process(row, on = LocalDate.of(2026, 3, 10))
         assertEquals(listOf(12, 1, 2, 3), expenses.table.all.map { it.date.toLocalDate().monthValue })
+    }
+
+    @Test
+    fun `one that changed or went after it was listed is left alone`() = runBlocking {
+        val day = LocalDate.of(2026, 3, 10)
+        val listed = recurring("DAILY", day)
+        for (now in listOf(listed.copy(nextDate = day.plusDays(1).startMillis()), null)) {
+            val table = FakeRecurring(listed)
+            val changing = object : RecurringTransactionRepository by table {
+                override suspend fun inTransaction(block: suspend () -> Unit) {
+                    if (now == null) table.table.remove(listed.id) else table.table.replace(now)
+                    block()
+                }
+            }
+
+            RecurringTransactionProcessor(changing, expenses, incomes).processRecurringTransactions(day.startMillis())
+
+            assertEquals(listOfNotNull(now), table.table.all)
+        }
+        assertTrue(expenses.table.all.isEmpty())
     }
 
     @Test
