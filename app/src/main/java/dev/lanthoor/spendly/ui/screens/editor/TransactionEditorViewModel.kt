@@ -181,9 +181,10 @@ class TransactionEditorViewModel @Inject constructor(
         viewModelScope.launch {
             val result = attempt("save the transaction") { store() } ?: EditorEvent.SAVE_FAILED
             isSaved = result.isDone
-            _events.send(result)
             _isSaving.value = false
             if (!isSaved) keepForm()
+            // Told last, so whoever hears it finds the form already kept
+            _events.send(result)
         }
     }
 
