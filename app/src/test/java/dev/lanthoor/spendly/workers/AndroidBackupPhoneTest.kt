@@ -1,6 +1,7 @@
 package dev.lanthoor.spendly.workers
 
 import android.content.ContentResolver
+import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Resources
 import dev.lanthoor.spendly.R
@@ -85,5 +86,20 @@ class AndroidBackupPhoneTest {
         for ((note, expected) in cases) {
             assertEquals(expected, note.title() to note.detail({ "$it" }, { "$it missing" }))
         }
+    }
+
+    private fun phoneWith(resolver: ContentResolver?) = AndroidBackupPhone(object : ContextWrapper(null) {
+        override fun getContentResolver() = resolver
+    })
+
+    /** On a JVM a query answers nothing, as a provider that has lost the file does. */
+    @Test
+    fun `a file that the provider says nothing about has no name`() {
+        assertNull(phoneWith(object : ContentResolver(null as Context?) {}).fileName("content://backup"))
+    }
+
+    @Test
+    fun `a name that cannot be asked for is left out`() {
+        assertNull(phoneWith(null).fileName("content://backup"))
     }
 }

@@ -40,6 +40,10 @@
     <string name="desc_export_data">Saves your expenses, income, receipts, budgets and recurring transactions to one JSON file.</string>
     <string name="label_import_data">Restore from a backup</string>
     <string name="desc_import_data">Loads a JSON file you exported earlier.</string>
+    <string name="title_confirm_restore">Replace your data?</string>
+    <string name="msg_confirm_restore">The expenses, income, receipts, budgets and recurring transactions on this phone, and the accounts and categories you added, will be replaced with what is in %1$s. This can’t be undone. Your settings stay as they are.</string>
+    <string name="label_chosen_file">the file you chose</string>
+    <string name="button_replace">Replace</string>
     <string name="desc_import_warning">Export your current data first if you want to keep it.</string>
 
     <!-- Empty / Error states -->

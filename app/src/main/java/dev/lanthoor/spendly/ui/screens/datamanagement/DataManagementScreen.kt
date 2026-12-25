@@ -46,7 +46,7 @@ internal fun rememberBackupPickers(viewModel: DataManagementViewModel): BackupPi
         if (uri != null) viewModel.exportData(uri.toString())
     }
     val chooseBackup = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) viewModel.importData(uri.toString())
+        if (uri != null) viewModel.askToImport(uri.toString())
     }
     return BackupPickers(
         export = { chooseTarget.launch("spendly_backup_${System.currentTimeMillis()}.json") },

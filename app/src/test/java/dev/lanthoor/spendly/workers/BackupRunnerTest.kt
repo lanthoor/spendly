@@ -47,6 +47,8 @@ class BackupRunnerTest {
         val dropped = CompletableDeferred<String>()
         override fun openOutput(uri: String) = output()
         override fun openInput(uri: String) = input()
+        var name: String? = "march.json"
+        override fun fileName(uri: String) = name
         override fun keepAccess(uri: String) = Unit
         override fun dropAccess(uri: String) {
             dropped.complete(uri)
@@ -112,7 +114,7 @@ class BackupRunnerTest {
     fun `a restore tells how many receipts were left out`() {
         val runner = runner(importing { ImportResult.Success(mapOf("receipts" to 1), 2) })
 
-        runner.import(FILE)
+        runner.restore()
 
         runner.awaitEnd()
         assertEquals(ImportProgress.Success(mapOf("receipts" to 1), 2), runner.importProgress.value)
@@ -122,13 +124,13 @@ class BackupRunnerTest {
     @Test
     fun `a restore that cannot be done says why`() {
         val runner = runner(importing { ImportResult.Failure("No", BackupProblem.TOO_LARGE) })
-        runner.import(FILE)
+        runner.restore()
         runner.awaitEnd()
         assertEquals(BackupProblem.TOO_LARGE, (runner.importProgress.value as ImportProgress.Error).problem)
 
         for (input in listOf<() -> InputStream?>({ null }, { throw IOException("Gone") })) {
             phone.input = input
-            runner.import(FILE)
+            runner.restore()
             runner.awaitEnd()
             assertEquals(BackupProblem.CANNOT_OPEN, (runner.importProgress.value as ImportProgress.Error).problem)
         }
@@ -151,10 +153,11 @@ class BackupRunnerTest {
         runner.exportProgress.await { it is ExportProgress.Writing }
 
         runner.export("content://other")
-        runner.import(FILE)
+        runner.askToImport(FILE)
         runner.close()
 
         assertEquals(1, runs)
+        assertNull("Nothing is asked while a backup runs", runner.restoreToConfirm.value)
         assertEquals(ExportProgress.Writing(), runner.exportProgress.value)
         assertEquals(ImportProgress.Idle, runner.importProgress.value)
 
@@ -234,7 +237,7 @@ class BackupRunnerTest {
             CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         )
 
-        runner.import(FILE)
+        runner.restore()
 
         runner.awaitEnd()
         assertEquals("SMS transactions wait for AI details", listOf(1L), pending.distinct())
@@ -253,7 +256,7 @@ class BackupRunnerTest {
             }
         })
         runner.cancel()
-        runner.import(FILE)
+        runner.restore()
         runner.importProgress.await { it is ImportProgress.ClearingData }
 
         runner.cancel()
@@ -285,10 +288,46 @@ class BackupRunnerTest {
             CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         )
 
-        runner.import(FILE)
+        runner.restore()
 
         runner.awaitEnd()
         assertEquals(ImportProgress.Success(emptyMap()), runner.importProgress.value)
+    }
+
+    @Test
+    fun `choosing a file changes nothing until it is confirmed`() {
+        var opened = 0
+        phone.input = { opened++; "{}".byteInputStream() }
+        val runner = runner(importing { ImportResult.Success(emptyMap()) })
+
+        runner.askToImport(FILE)
+
+        assertEquals(PendingRestore(FILE, "march.json"), runner.restoreToConfirm.await { it != null })
+        assertEquals(ImportProgress.Idle, runner.importProgress.value)
+        assertEquals(false, runner.isRunning.value)
+        assertEquals(0, phone.keptRunning)
+
+        runner.dismissImport()
+        runner.confirmImport()
+
+        assertEquals(null, runner.restoreToConfirm.value)
+        assertEquals(ImportProgress.Idle, runner.importProgress.value)
+        assertEquals(0, opened)
+    }
+
+    @Test
+    fun `a yes restores once, however often it is tapped`() {
+        phone.name = null
+        val runner = runner(importing { ImportResult.Success(emptyMap()) })
+        runner.askToImport(FILE)
+        assertEquals(PendingRestore(FILE, null), runner.restoreToConfirm.await { it != null })
+
+        runner.confirmImport()
+        runner.confirmImport()
+
+        runner.importProgress.await { it is ImportProgress.Success }
+        assertEquals(1, phone.keptRunning)
+        assertEquals(null, runner.restoreToConfirm.value)
     }
 
     @Test
@@ -304,8 +343,20 @@ class BackupRunnerTest {
         assertEquals(ImportProgress.Idle, viewModel.importProgress.value)
 
         val restoring = DataManagementViewModel(runner(importing { ImportResult.Success(emptyMap()) }))
-        restoring.importData(FILE)
+        restoring.askToImport(FILE)
+        restoring.restoreToConfirm.await { it != null }
+        restoring.dismissImport()
+        assertNull(restoring.restoreToConfirm.value)
+        restoring.askToImport(FILE)
+        restoring.restoreToConfirm.await { it != null }
+        restoring.confirmImport()
         restoring.importProgress.await { it is ImportProgress.Success }
+    }
+
+    private fun BackupRunner.restore(uri: String = FILE) {
+        askToImport(uri)
+        restoreToConfirm.await { it != null }
+        confirmImport()
     }
 
     private fun runner(repository: ExportImportRepository) = BackupRunner(

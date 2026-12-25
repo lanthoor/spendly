@@ -2,6 +2,7 @@ package dev.lanthoor.spendly.ui.screens.datamanagement
 
 import android.net.Uri
 import android.text.format.Formatter
+import androidx.test.espresso.Espresso
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -36,6 +37,7 @@ import java.io.OutputStream
 class DataManagementScreenTest : ScreenTest() {
     private val backup by lazy { File(folder.root, "backup.json") }
     private var notRestored = 0
+    private var restores = 0
 
     /** Writes and reads a one-line file in place of a real backup. */
     private val repository = object : ExportImportRepository by unused() {
@@ -53,6 +55,7 @@ class DataManagementScreenTest : ScreenTest() {
             onProgress: (ImportProgress) -> Unit,
             onAfterImport: (suspend () -> Unit)?
         ): ImportResult {
+            restores++
             if (inputStream.reader().use { it.readText() } != "backup") {
                 return ImportResult.Failure("No backup", BackupProblem.NOT_A_BACKUP)
             }
@@ -85,6 +88,7 @@ class DataManagementScreenTest : ScreenTest() {
         override var note: BackupNote? = null
         override fun openOutput(uri: String) = app.contentResolver.openOutputStream(Uri.parse(uri))
         override fun openInput(uri: String) = app.contentResolver.openInputStream(Uri.parse(uri))
+        override fun fileName(uri: String) = Uri.parse(uri).lastPathSegment
         override fun keepAccess(uri: String) = Unit
         override fun dropAccess(uri: String) = Unit
         override fun delete(uri: String) = Unit
@@ -102,6 +106,29 @@ class DataManagementScreenTest : ScreenTest() {
         plural(R.plurals.budget_count, budgets, budgets)
     )
 
+    private fun restore() {
+        tap(text(R.string.button_import_json))
+        tap(text(R.string.button_replace))
+    }
+
+    @Test
+    fun cancelOrBack_leavesTheDataAsItIs() {
+        backup.writeText("backup")
+        open()
+        val question = text(R.string.msg_confirm_restore, "backup.json")
+
+        tap(text(R.string.button_import_json))
+        sees(text(R.string.title_confirm_restore), question)
+        tap(text(R.string.button_cancel))
+        doesNotSee(text(R.string.title_confirm_restore))
+
+        tap(text(R.string.button_import_json))
+        sees(question)
+        Espresso.pressBack()
+        doesNotSee(text(R.string.title_confirm_restore), text(R.string.title_import_success))
+        assertEquals(0, restores)
+    }
+
     @Test
     fun aBackup_isSavedAndRestored() {
         open()
@@ -113,7 +140,7 @@ class DataManagementScreenTest : ScreenTest() {
         doesNotSee(text(R.string.title_export_success))
         assertEquals("backup", backup.readText())
 
-        tap(text(R.string.button_import_json))
+        restore()
         sees(text(R.string.title_import_success), restored(2, 1, 1, 0))
         tap(text(R.string.button_ok))
         doesNotSee(text(R.string.title_import_success))
@@ -125,7 +152,7 @@ class DataManagementScreenTest : ScreenTest() {
         backup.writeText("backup")
         open()
 
-        tap(text(R.string.button_import_json))
+        restore()
 
         val warning = plural(R.plurals.msg_receipts_not_restored, 2, 2)
         sees(text(R.string.title_import_success), restored(2, 1, 1, 0) + "\n\n" + warning)
@@ -137,17 +164,18 @@ class DataManagementScreenTest : ScreenTest() {
     fun aWrongFile_isRefusedAndAnotherCanBeChosen() {
         backup.writeText("holiday photos")
         open()
-        tap(text(R.string.button_import_json))
+        restore()
         sees(text(R.string.title_import_failed), text(R.string.error_import_not_a_backup))
         backup.writeText("backup")
         tap(text(R.string.button_try_again))
+        tap(text(R.string.button_replace))
         sees(text(R.string.title_import_success))
     }
 
     @Test
     fun aFileThatCannotBeOpened_isExplained() {
         open()
-        tap(text(R.string.button_import_json))
+        restore()
         sees(text(R.string.error_import_cannot_open))
         tap(text(R.string.button_close))
         doesNotSee(text(R.string.title_import_failed))
@@ -160,6 +188,7 @@ class DataManagementScreenTest : ScreenTest() {
         phone.pickedFile = null
         tap(text(R.string.button_export_json))
         tap(text(R.string.button_import_json))
+        doesNotSee(text(R.string.title_confirm_restore))
         doesNotSee(text(R.string.title_exporting_data), text(R.string.title_importing_data))
         doesNotSee(text(R.string.title_export_failed), text(R.string.title_import_failed))
         assertEquals(2, phone.asked.size)

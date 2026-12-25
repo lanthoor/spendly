@@ -33,10 +33,39 @@ private const val PERCENT = 100f
 fun BackupDialogHost(viewModel: DataManagementViewModel) {
     val exporting by viewModel.exportProgress.collectAsStateWithLifecycle()
     val importing by viewModel.importProgress.collectAsStateWithLifecycle()
+    val toConfirm by viewModel.restoreToConfirm.collectAsStateWithLifecycle()
     val pickers = rememberBackupPickers(viewModel)
+
+    toConfirm?.let { ConfirmRestoreDialog(it.fileName, viewModel::confirmImport, viewModel::dismissImport) }
 
     ExportDialogs(exporting, pickers.export, viewModel::cancel, viewModel::close)
     ImportDialogs(importing, pickers.import, viewModel::cancel, viewModel::close)
+}
+
+/** Asks before a backup replaces what is on the phone. Back and Cancel leave everything as it is. */
+@Composable
+private fun ConfirmRestoreDialog(fileName: String?, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    SpendlyDialog(
+        title = stringResource(R.string.title_confirm_restore),
+        message = stringResource(
+            R.string.msg_confirm_restore,
+            fileName ?: stringResource(R.string.label_chosen_file)
+        ),
+        icon = SpendlyIcons.Warning,
+        iconTint = scheme.error,
+        iconBackground = MaterialTheme.spendlyColors.dangerTile,
+        onDismiss = onDismiss,
+        buttons = {
+            QuietButton(stringResource(R.string.button_cancel), onDismiss)
+            PrimaryButton(
+                text = stringResource(R.string.button_replace),
+                onClick = onConfirm,
+                color = scheme.error,
+                contentColor = scheme.onError
+            )
+        }
+    )
 }
 
 @Composable

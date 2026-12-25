@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
@@ -39,6 +40,14 @@ class AndroidBackupPhone @Inject constructor(
         context.contentResolver.openOutputStream(Uri.parse(uri))
 
     override fun openInput(uri: String): InputStream? = context.contentResolver.openInputStream(Uri.parse(uri))
+
+    override fun fileName(uri: String): String? = try {
+        context.contentResolver.query(Uri.parse(uri), arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+    } catch (e: Exception) {
+        Log.w(TAG, "Couldn't read the file's name", e)
+        null
+    }
 
     override fun keepAccess(uri: String) = quietly("keep access") {
         context.contentResolver.takePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
