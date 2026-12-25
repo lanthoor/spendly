@@ -8,13 +8,8 @@ import android.util.Log
 import androidx.room.withTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.lanthoor.spendly.BuildConfig
-import dev.lanthoor.spendly.data.exportimport.AccountExport
-import dev.lanthoor.spendly.data.exportimport.BudgetExport
-import dev.lanthoor.spendly.data.exportimport.CategoryExport
-import dev.lanthoor.spendly.data.exportimport.ExpenseExport
 import dev.lanthoor.spendly.data.exportimport.ExportMetadata
-import dev.lanthoor.spendly.data.exportimport.IncomeExport
-import dev.lanthoor.spendly.data.exportimport.RecurringTransactionExport
+import dev.lanthoor.spendly.data.exportimport.ReceiptExport
 import dev.lanthoor.spendly.data.exportimport.SpendlyExport
 import dev.lanthoor.spendly.data.local.SpendlyDatabase
 import dev.lanthoor.spendly.data.local.dao.AccountDao
@@ -43,15 +38,19 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.encodeToStream
+import kotlinx.serialization.modules.SerializersModule
+import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val TAG = "ExportImportRepository"
+private const val BACKUP_DRAFT = "backup-draft.json"
 
 // Shared by export and import, so every backup the app writes can be restored
 private const val MAX_BACKUP_SIZE_MB = 500
@@ -115,16 +114,17 @@ class ExportImportRepositoryImpl @Inject constructor(
             val recurring = recurringTransactionDao.getAllSnapshot()
             val aiEnrichments = transactionAiEnrichmentDao.getAllSnapshot()
 
-            // Phase 2: Process receipts with Base64 encoding (10-70%)
-            val receiptExports = receipts.mapIndexed { index, receipt ->
-                ensureActive()
-                onProgress(ExportProgress.ProcessingReceipts(index + 1, receipts.size))
-                receipt.toExport(readReceipt(receipt.filePath))
-            }
+            // Each file is read only when the backup gets to it, so one is in memory at a time (10-95%)
+            val receiptExports = object : AbstractList<ReceiptExport>() {
+                override val size = receipts.size
 
-            // Phase 3: Build export object (75%)
-            ensureActive()
-            onProgress(ExportProgress.Building())
+                override fun get(index: Int): ReceiptExport {
+                    ensureActive()
+                    onProgress(ExportProgress.ProcessingReceipts(index + 1, size))
+                    val receipt = receipts[index]
+                    return receipt.toExport(readReceipt(receipt.filePath))
+                }
+            }
 
             val recordCounts = mapOf(
                 "categories" to categories.size,
@@ -156,35 +156,17 @@ class ExportImportRepositoryImpl @Inject constructor(
                 recurringTransactions = recurring.map { it.toExport() }
             )
 
-            // Phase 4: Serialize to JSON (85%)
-            ensureActive()
-            onProgress(ExportProgress.Serializing())
-
-            val jsonString = json.encodeToString(export)
-
-            // Check size limit
-            val jsonBytes = jsonString.toByteArray()
-            if (jsonBytes.size > MAX_BACKUP_SIZE_BYTES) {
-                return@withContext ExportResult.Failure(
-                    "Export too large: ${jsonBytes.size / 1024 / 1024}MB (max ${MAX_BACKUP_SIZE_MB}MB)",
+            val bytesWritten = writeBackup(export, outputStream, onProgress)
+                ?: return@withContext ExportResult.Failure(
+                    "Export too large (max ${MAX_BACKUP_SIZE_MB}MB)",
                     BackupProblem.TOO_LARGE
                 )
-            }
-
-            // Phase 5: Write to output stream (95%)
-            ensureActive()
-            onProgress(ExportProgress.Writing())
-
-            outputStream.use { stream ->
-                stream.write(jsonBytes)
-                stream.flush()
-            }
 
             val totalRecords = recordCounts.values.sum()
-            val result = ExportResult.Success(totalRecords, jsonBytes.size.toLong())
-            onProgress(ExportProgress.Success(totalRecords, jsonBytes.size.toLong()))
+            val result = ExportResult.Success(totalRecords, bytesWritten)
+            onProgress(ExportProgress.Success(totalRecords, bytesWritten))
 
-            Log.i(TAG, "Export completed: $totalRecords records, ${jsonBytes.size / 1024}KB")
+            Log.i(TAG, "Export completed: $totalRecords records, ${bytesWritten / 1024}KB")
             result
 
         } catch (e: CancellationException) {
@@ -193,6 +175,35 @@ class ExportImportRepositoryImpl @Inject constructor(
             Log.e(TAG, "Export failed", e)
             val problem = if (e.isOutOfSpace()) BackupProblem.NO_SPACE else BackupProblem.OTHER
             ExportResult.Failure(e.message ?: "Unknown error", problem)
+        } catch (e: OutOfMemoryError) {
+            Log.e(TAG, "Export failed", e)
+            ExportResult.Failure("Not enough memory to export", BackupProblem.NOT_ENOUGH_MEMORY)
+        }
+    }
+
+    /**
+     * Writes [export] to a file of the app's own first, so that [outputStream] only ever receives a
+     * whole backup. Returns its size, or null when it is over the size limit and nothing was written.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    private fun writeBackup(
+        export: SpendlyExport,
+        outputStream: OutputStream,
+        onProgress: (ExportProgress) -> Unit
+    ): Long? {
+        val draft = File(context.cacheDir, BACKUP_DRAFT)
+        try {
+            draft.outputStream().buffered().use { json.encodeToStream(export, it) }
+            val size = draft.length()
+            if (size > MAX_BACKUP_SIZE_BYTES) return null
+            onProgress(ExportProgress.Writing())
+            outputStream.use { stream ->
+                draft.inputStream().use { it.copyTo(stream) }
+                stream.flush()
+            }
+            return size
+        } finally {
+            draft.delete()
         }
     }
 
@@ -221,13 +232,17 @@ class ExportImportRepositoryImpl @Inject constructor(
         onProgress: (ImportProgress) -> Unit,
         onAfterImport: (suspend () -> Unit)?
     ): ImportResult = withContext(Dispatchers.IO) {
+        val unpacked = File(context.filesDir, FileUtils.RESTORING_DIRECTORY)
         try {
+            // Left behind if the app was closed during an earlier restore
+            unpacked.deleteRecursively()
+
             // Phase 1: Parse JSON (5%)
             ensureActive()
             onProgress(ImportProgress.Parsing())
 
             // Nothing is cleared until the whole file has been read
-            val export = readBackup(json, inputStream, MAX_BACKUP_SIZE_BYTES)
+            val export = readBackup(unpackingInto(unpacked) { ensureActive() }, inputStream, MAX_BACKUP_SIZE_BYTES)
 
             // Phase 2: Validate (15%)
             ensureActive()
@@ -240,7 +255,7 @@ class ExportImportRepositoryImpl @Inject constructor(
 
             val receiptsNotRestored: Int
             try {
-                receiptsNotRestored = replaceData(export, onProgress)
+                receiptsNotRestored = replaceData(export, unpacked, onProgress)
             } finally {
                 // Saved or not, only the files that the receipts now point to are kept
                 removeUnusedReceiptFiles()
@@ -262,12 +277,23 @@ class ExportImportRepositoryImpl @Inject constructor(
             Log.e(TAG, "Import failed", e)
             val problem = (e as? BackupReadException)?.problem ?: BackupProblem.OTHER
             ImportResult.Failure(e.message ?: "Unknown error", problem)
+        } finally {
+            unpacked.deleteRecursively()
+        }
+    }
+
+    private fun unpackingInto(directory: File, checkCancelled: () -> Unit) = Json(json) {
+        serializersModule = SerializersModule {
+            contextual(ReceiptExport::class, ReceiptUnpacker(directory, checkCancelled))
         }
     }
 
     /** Phases 3 to 10: swaps everything saved for what is in the backup, all of it or nothing. */
-    private suspend fun replaceData(export: SpendlyExport, onProgress: (ImportProgress) -> Unit) =
-        database.withTransaction {
+    private suspend fun replaceData(
+        export: SpendlyExport,
+        unpacked: File,
+        onProgress: (ImportProgress) -> Unit
+    ) = database.withTransaction {
             // Phase 3: Clear data (22%)
             currentCoroutineContext().ensureActive()
             onProgress(ImportProgress.ClearingData())
@@ -282,7 +308,7 @@ class ExportImportRepositoryImpl @Inject constructor(
             importOperations.importExpenses(export.expenses, idMappings, onProgress)
 
             // Phase 6: Import receipts (50-70%)
-            val receiptsNotRestored = importOperations.importReceipts(export.receipts, idMappings, onProgress)
+            val receiptsNotRestored = importOperations.importReceipts(export.receipts, unpacked, idMappings, onProgress)
 
             // Phase 7: Import income (70-80%)
             importOperations.importIncome(export.income, idMappings, onProgress)

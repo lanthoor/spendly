@@ -13,7 +13,11 @@ class LeftoverReceiptCleaner @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val receiptDao: ReceiptDao
 ) {
-    suspend fun clean() = receiptFilesLock.withLock { removeUnused() }
+    suspend fun clean() = receiptFilesLock.withLock {
+        // What a restore was reading when the app was closed
+        File(context.filesDir, FileUtils.RESTORING_DIRECTORY).deleteRecursively()
+        removeUnused()
+    }
 
     /** [clean] for a caller that already holds [receiptFilesLock]. */
     suspend fun removeUnused() {

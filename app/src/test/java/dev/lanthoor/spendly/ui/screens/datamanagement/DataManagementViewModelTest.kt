@@ -126,14 +126,14 @@ class DataManagementViewModelTest {
                 outputStream: OutputStream?,
                 onProgress: (ExportProgress) -> Unit
             ): ExportResult = try {
-                onProgress(ExportProgress.Serializing())
+                onProgress(ExportProgress.Writing())
                 awaitCancellation()
             } finally {
                 isStopped.complete(Unit)
             }
         })
         viewModel.exportData { ByteArrayOutputStream() }
-        viewModel.exportProgress.await { it is ExportProgress.Serializing }
+        viewModel.exportProgress.await { it is ExportProgress.Writing }
 
         viewModel.cancel()
 
@@ -165,7 +165,7 @@ class DataManagementViewModelTest {
             outputStream: OutputStream?,
             onProgress: (ExportProgress) -> Unit
         ): ExportResult {
-            onProgress(ExportProgress.Serializing())
+            onProgress(ExportProgress.Writing())
             return ExportResult.Failure(reason)
         }
 
