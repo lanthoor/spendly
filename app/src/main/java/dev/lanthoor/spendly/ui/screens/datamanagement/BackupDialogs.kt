@@ -8,12 +8,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.domain.repository.BackupProblem
 import dev.lanthoor.spendly.domain.repository.ExportProgress
 import dev.lanthoor.spendly.domain.repository.ImportProgress
 import dev.lanthoor.spendly.ui.components.MeterBar
@@ -24,6 +27,17 @@ import dev.lanthoor.spendly.ui.components.SpendlyIcons
 import dev.lanthoor.spendly.ui.theme.spendlyColors
 
 private const val PERCENT = 100f
+
+/** The progress and result of a backup or restore, over whatever is on screen. */
+@Composable
+fun BackupDialogHost(viewModel: DataManagementViewModel) {
+    val exporting by viewModel.exportProgress.collectAsStateWithLifecycle()
+    val importing by viewModel.importProgress.collectAsStateWithLifecycle()
+    val pickers = rememberBackupPickers(viewModel)
+
+    ExportDialogs(exporting, pickers.export, viewModel::cancel, viewModel::close)
+    ImportDialogs(importing, pickers.import, viewModel::cancel, viewModel::close)
+}
 
 @Composable
 internal fun ExportDialogs(state: ExportProgress, onRetry: () -> Unit, onCancel: () -> Unit, onClose: () -> Unit) {
@@ -37,9 +51,9 @@ internal fun ExportDialogs(state: ExportProgress, onRetry: () -> Unit, onCancel:
         )
     }
     if (state is ExportProgress.Error) {
-        FailedDialog(
-            stringResource(R.string.title_export_failed), stringResource(state.problem.exportText()), onRetry, onClose
-        )
+        val interrupted = state.problem == BackupProblem.INTERRUPTED
+        val title = if (interrupted) R.string.title_export_interrupted else R.string.title_export_failed
+        FailedDialog(stringResource(title), stringResource(state.problem.exportText()), onRetry, onClose)
     }
 }
 
@@ -50,9 +64,9 @@ internal fun ImportDialogs(state: ImportProgress, onRetry: () -> Unit, onCancel:
         ImportedDialog(state, onClose)
     }
     if (state is ImportProgress.Error) {
-        FailedDialog(
-            stringResource(R.string.title_import_failed), stringResource(state.problem.importText()), onRetry, onClose
-        )
+        val interrupted = state.problem == BackupProblem.INTERRUPTED
+        val title = if (interrupted) R.string.title_import_interrupted else R.string.title_import_failed
+        FailedDialog(stringResource(title), stringResource(state.problem.importText()), onRetry, onClose)
     }
 }
 

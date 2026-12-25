@@ -23,6 +23,10 @@
     <string name="title_export_failed">Couldn’t export your data</string>
     <string name="title_exporting_data">Exporting your data</string>
     <string name="title_import_success">Import finished</string>
+    <string name="title_export_interrupted">Export didn’t finish</string>
+    <string name="title_import_interrupted">Import didn’t finish</string>
+    <string name="channel_backup">Backup and restore</string>
+    <string name="msg_backup_notice">Open Spendly to see the details.</string>
     <string name="title_import_failed">Couldn’t import this file</string>
     <string name="title_importing_data">Importing your data</string>
     <string name="screen_filter_transactions_title">Filter transactions</string>
@@ -586,5 +590,7 @@
     <string name="error_import_too_large">It’s larger than the 500 MB a backup can hold.</string>
     <string name="error_import_memory">Your phone doesn’t have enough free memory to read it. Close other apps and try again.</string>
     <string name="error_import_cannot_open">Spendly couldn’t open it. Choose the file again.</string>
+    <string name="error_export_interrupted">Spendly was closed before the backup was finished, so the unfinished file was removed. Export it again.</string>
+    <string name="error_import_interrupted">Spendly was closed before the restore was finished. Check your data, and import the backup again if it isn’t there.</string>
     <string name="error_import_other">Something went wrong while restoring your data. Try again.</string>
 </resources>

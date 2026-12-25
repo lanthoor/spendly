@@ -24,6 +24,8 @@ import dev.lanthoor.spendly.ui.matchLaunchWindow
 import dev.lanthoor.spendly.ui.navigation.SpendlyApp
 import dev.lanthoor.spendly.ui.screens.IntegrityBlockScreen
 import dev.lanthoor.spendly.ui.screens.SplashScreen
+import dev.lanthoor.spendly.ui.screens.datamanagement.BackupDialogHost
+import dev.lanthoor.spendly.ui.screens.datamanagement.DataManagementViewModel
 import dev.lanthoor.spendly.ui.viewmodels.AppLockViewModel
 import dev.lanthoor.spendly.ui.viewmodels.AppLookViewModel
 import dev.lanthoor.spendly.ui.viewmodels.InitializationViewModel
@@ -36,6 +38,7 @@ class MainActivity : FragmentActivity() {
     private val appLockViewModel: AppLockViewModel by viewModels()
     private val integrityViewModel: IntegrityViewModel by viewModels()
     private val initializationViewModel: InitializationViewModel by viewModels()
+    private val backupViewModel: DataManagementViewModel by viewModels()
 
     // Notification permission launcher for Android 13+
     private val notificationPermissionLauncher = registerForActivityResult(
@@ -85,6 +88,9 @@ class MainActivity : FragmentActivity() {
 
                                 Box {
                                     HiddenWhile(isLocked) { SpendlyApp() }
+
+                                    // Popups are windows of their own, which would sit on top of the lock
+                                    if (!isLocked) BackupDialogHost(backupViewModel)
 
                                     if (isLocked) {
                                         LockScreen(
