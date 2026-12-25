@@ -238,18 +238,20 @@ class ExportImportRepositoryImpl @Inject constructor(
                 return@withContext ImportResult.Failure(validation.errors.joinToString("\n"), BackupProblem.NOT_A_BACKUP)
             }
 
+            val receiptsNotRestored: Int
             try {
-                replaceData(export, onProgress)
+                receiptsNotRestored = replaceData(export, onProgress)
             } finally {
                 // Saved or not, only the files that the receipts now point to are kept
                 removeUnusedReceiptFiles()
             }
 
-            val recordCounts = export.metadata.recordCounts
+            val restoredReceipts = "receipts" to export.receipts.size - receiptsNotRestored
+            val recordCounts = export.metadata.recordCounts + restoredReceipts
             finishRestore(export, onAfterImport)
 
-            val result = ImportResult.Success(recordCounts)
-            onProgress(ImportProgress.Success(recordCounts))
+            val result = ImportResult.Success(recordCounts, receiptsNotRestored)
+            onProgress(ImportProgress.Success(recordCounts, receiptsNotRestored))
 
             Log.i(TAG, "Import completed: ${recordCounts.values.sum()} records")
             result
@@ -280,7 +282,7 @@ class ExportImportRepositoryImpl @Inject constructor(
             importOperations.importExpenses(export.expenses, idMappings, onProgress)
 
             // Phase 6: Import receipts (50-70%)
-            importOperations.importReceipts(export.receipts, idMappings, onProgress)
+            val receiptsNotRestored = importOperations.importReceipts(export.receipts, idMappings, onProgress)
 
             // Phase 7: Import income (70-80%)
             importOperations.importIncome(export.income, idMappings, onProgress)
@@ -300,6 +302,8 @@ class ExportImportRepositoryImpl @Inject constructor(
             // Phase 10: Finalize (98%)
             currentCoroutineContext().ensureActive()
             onProgress(ImportProgress.Finalizing())
+
+            receiptsNotRestored
         }
 
     /** Should this not get to run, the same clean-up happens at the next start. */

@@ -173,17 +173,31 @@ class ExportImportRestoreTest {
     fun `a restored receipt gets a new file, and the old one goes`() {
         val backup = backupWithAReceipt()
 
-        assertTrue(restore(backup) is ImportResult.Success)
+        val result = restore(backup) as ImportResult.Success
 
+        assertEquals(0 to 1, result.receiptsNotRestored to result.recordCounts["receipts"])
         assertEquals(listOf("picture"), receiptTexts())
         assertTrue(receiptsAfter.single().filePath != bill.filePath)
+    }
+
+    @Test
+    fun `a receipt the backup has no file for is counted`() {
+        holdsRecords = true
+        receiptsAfter = listOf(bill)
+
+        val result = restore(backupOfNothing()) as ImportResult.Success
+
+        assertEquals(1, result.receiptsNotRestored)
     }
 
     @Test
     fun `a receipt that is damaged in the backup is left out`() {
         val backup = String(backupWithAReceipt()).replace(Regex(""""base64Data": "[^"]+""""), """"base64Data": "*"""")
 
-        assertTrue(restore(backup.toByteArray()) is ImportResult.Success)
+        val result = restore(backup.toByteArray()) as ImportResult.Success
+
+        assertEquals(1, result.receiptsNotRestored)
+        assertEquals(0, result.recordCounts["receipts"])
     }
 
     @Test

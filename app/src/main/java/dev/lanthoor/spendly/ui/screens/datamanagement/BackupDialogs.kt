@@ -47,11 +47,32 @@ internal fun ExportDialogs(state: ExportProgress, onRetry: () -> Unit, onCancel:
 internal fun ImportDialogs(state: ImportProgress, onRetry: () -> Unit, onCancel: () -> Unit, onClose: () -> Unit) {
     state.step()?.let { ProgressDialog(stringResource(R.string.title_importing_data), it, onCancel) }
     if (state is ImportProgress.Success) {
-        DoneDialog(stringResource(R.string.title_import_success), restored(state.recordCounts), onClose)
+        ImportedDialog(state, onClose)
     }
     if (state is ImportProgress.Error) {
         FailedDialog(
             stringResource(R.string.title_import_failed), stringResource(state.problem.importText()), onRetry, onClose
+        )
+    }
+}
+
+/** What came back, and what did not. */
+@Composable
+private fun ImportedDialog(state: ImportProgress.Success, onClose: () -> Unit) {
+    val title = stringResource(R.string.title_import_success)
+    val missing = state.receiptsNotRestored
+    if (missing == 0) {
+        DoneDialog(title, restored(state.recordCounts), onClose)
+    } else {
+        val warning = pluralStringResource(R.plurals.msg_receipts_not_restored, missing, missing)
+        SpendlyDialog(
+            title = title,
+            message = restored(state.recordCounts) + "\n\n" + warning,
+            icon = SpendlyIcons.Warning,
+            iconTint = MaterialTheme.colorScheme.error,
+            iconBackground = MaterialTheme.spendlyColors.dangerTile,
+            onDismiss = onClose,
+            buttons = { PrimaryButton(stringResource(R.string.button_ok), onClose) }
         )
     }
 }
