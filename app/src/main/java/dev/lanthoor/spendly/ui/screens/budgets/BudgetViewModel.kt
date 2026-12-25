@@ -1,6 +1,7 @@
 package dev.lanthoor.spendly.ui.screens.budgets
 
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -15,6 +16,7 @@ import dev.lanthoor.spendly.domain.usecase.budgets.BuildBudgetListStateUseCase
 import dev.lanthoor.spendly.domain.usecase.dashboard.BudgetPace
 import dev.lanthoor.spendly.domain.usecase.dashboard.DashboardOverviewCalculator
 import dev.lanthoor.spendly.ui.components.FormEvent
+import dev.lanthoor.spendly.ui.components.restoreSheet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -55,6 +57,7 @@ sealed interface BudgetListState {
 /** This month's budgets, and the one being added or changed. */
 @HiltViewModel
 class BudgetViewModel @Inject constructor(
+    private val savedState: SavedStateHandle,
     private val budgetRepository: BudgetRepository,
     categoryRepository: CategoryRepository,
     expenseRepository: ExpenseRepository,
@@ -96,24 +99,38 @@ class BudgetViewModel @Inject constructor(
     private val _events = Channel<FormEvent>(Channel.BUFFERED)
     val events: Flow<FormEvent> = _events.receiveAsFlow()
 
+    init {
+        viewModelScope.restoreSheet(BUDGET_SHEET, savedState, budgetRepository::getBudgetById) { budget ->
+            // Not over a sheet opened by hand in the meantime
+            if (_form.value == null) show(BudgetForm(budget).withKept(savedState))
+        }
+    }
+
+    /**
+     * Shows [form], and keeps it in case Android closes the app. Nothing is kept while it is being saved
+     * or deleted, so that one already stored can't come back to be stored twice.
+     */
+    private fun show(form: BudgetForm?) {
+        _form.value = form
+        if (form == null || form.isBusy) BUDGET_SHEET.forget(savedState) else form.keepIn(savedState)
+    }
+
     fun retry() = attempt.update { it + 1 }
 
     /** Starts with all spending, or the first category without a budget once that has one. */
     fun openNew() {
         val current = state.value as? BudgetListState.Success ?: return
         val choices = budgetChoices(current.categories, current.budgets, original = null)
-        _form.value = BudgetForm(categoryId = choices.firstOrNull()?.id)
+        show(BudgetForm(categoryId = choices.firstOrNull()?.id))
     }
 
     fun open(budget: Budget) {
-        _form.value = BudgetForm(budget)
+        show(BudgetForm(budget))
     }
 
-    fun close() {
-        _form.value = null
-    }
+    fun close() = show(null)
 
-    fun update(edit: (BudgetForm) -> BudgetForm) = _form.update { it?.let(edit) }
+    fun update(edit: (BudgetForm) -> BudgetForm) = show(_form.value?.let(edit))
 
     fun save() {
         val form = _form.value ?: return

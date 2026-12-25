@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.ui.screens.editor
 
+import androidx.lifecycle.SavedStateHandle
 import dev.lanthoor.spendly.core.model.finance.IncomeSource
 import dev.lanthoor.spendly.core.model.finance.TransactionType
 import dev.lanthoor.spendly.core.ui.format.amountInputText
@@ -9,6 +10,8 @@ import dev.lanthoor.spendly.domain.model.Account
 import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.domain.model.Expense
 import dev.lanthoor.spendly.domain.model.Income
+import dev.lanthoor.spendly.ui.components.keep
+import dev.lanthoor.spendly.ui.components.kept
 
 internal const val MAX_NOTE_LENGTH = 200
 private const val REFUND_ID = 108L
@@ -118,7 +121,39 @@ data class TransactionForm(
         )
     }
 
+    /** Keeps the fields that differ from [start]. The SMS is not one anybody types, so it isn't kept. */
+    fun keepIn(state: SavedStateHandle, start: TransactionForm) {
+        state.keep(KEY_TYPE, type.name, start.type.name)
+        state.keep(KEY_AMOUNT, amount, start.amount)
+        state.keep(KEY_CATEGORY, categoryId, start.categoryId)
+        state.keep(KEY_ACCOUNT, accountId, start.accountId)
+        state.keep(KEY_DATE, date, start.date)
+        state.keep(KEY_NOTE, note, start.note)
+        state.keep(KEY_REFUND, refundForId, start.refundForId)
+    }
+
+    /** This form with the fields kept in [state] put back. */
+    fun withKept(state: SavedStateHandle) = copy(
+        type = TransactionType.fromStringOrDefault(state.kept(KEY_TYPE, type.name)),
+        amount = state.kept(KEY_AMOUNT, amount),
+        categoryId = state.kept(KEY_CATEGORY, categoryId),
+        accountId = state.kept(KEY_ACCOUNT, accountId),
+        date = state.kept(KEY_DATE, date),
+        note = state.kept(KEY_NOTE, note),
+        refundForId = state.kept(KEY_REFUND, refundForId)
+    )
+
     companion object {
+        private const val KEY_TYPE = "form.type"
+        private const val KEY_AMOUNT = "form.amount"
+        private const val KEY_CATEGORY = "form.category"
+        private const val KEY_ACCOUNT = "form.account"
+        private const val KEY_DATE = "form.date"
+        private const val KEY_NOTE = "form.note"
+        private const val KEY_REFUND = "form.refund"
+        val SAVED_KEYS =
+            listOf(KEY_TYPE, KEY_AMOUNT, KEY_CATEGORY, KEY_ACCOUNT, KEY_DATE, KEY_NOTE, KEY_REFUND)
+
         fun of(expense: Expense) = TransactionForm(
             type = TransactionType.EXPENSE,
             amount = amountInputText(expense.amount),

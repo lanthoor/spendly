@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +44,7 @@ import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.domain.model.Receipt
 import dev.lanthoor.spendly.ui.components.IconTile
 import dev.lanthoor.spendly.ui.components.ListRow
+import dev.lanthoor.spendly.ui.components.LocalIsHidden
 import dev.lanthoor.spendly.ui.components.LocalToaster
 import dev.lanthoor.spendly.ui.components.SpendlyIconButton
 import dev.lanthoor.spendly.ui.components.SpendlyIcons
@@ -150,7 +152,7 @@ fun ReceiptAdder(
     pendingCount: Int = 0,
     onRemovePending: () -> Unit = {}
 ) {
-    var isCameraOpen by remember { mutableStateOf(false) }
+    var isCameraOpen by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val toaster = LocalToaster.current
     val cameraNeeded = stringResource(R.string.error_camera_permission)
@@ -183,7 +185,7 @@ fun ReceiptAdder(
             }
         }
     }
-    if (isCameraOpen) {
+    if (isCameraOpen && !LocalIsHidden.current) {
         Dialog(
             onDismissRequest = { isCameraOpen = false },
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)

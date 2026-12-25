@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,7 +75,7 @@ fun DatePickerField(
     label: String = stringResource(R.string.label_date),
     surface: FieldSurface = FieldSurface.PAGE
 ) {
-    var isOpen by remember { mutableStateOf(false) }
+    var isOpen by rememberSaveable { mutableStateOf(false) }
     PickerField(
         label = label,
         value = formatDate(timestamp.toLocalDate()),
@@ -100,7 +101,7 @@ fun TimePickerField(
     modifier: Modifier = Modifier,
     surface: FieldSurface = FieldSurface.PAGE
 ) {
-    var isOpen by remember { mutableStateOf(false) }
+    var isOpen by rememberSaveable { mutableStateOf(false) }
     PickerField(
         label = stringResource(R.string.label_time),
         value = formatTime(timestamp),
@@ -117,7 +118,7 @@ fun TimePickerField(
 
 @Composable
 fun DatePickerPopup(initial: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
-    var selected by remember { mutableStateOf(initial) }
+    var selected by rememberSaveable { mutableStateOf(initial) }
     SpendlyDialog(
         title = formatPickerTitle(selected),
         onDismiss = onDismiss,

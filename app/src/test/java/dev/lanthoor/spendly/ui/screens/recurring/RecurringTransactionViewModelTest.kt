@@ -1,9 +1,13 @@
 package dev.lanthoor.spendly.ui.screens.recurring
 
+import androidx.lifecycle.SavedStateHandle
+import dev.lanthoor.spendly.core.model.finance.RecurringFrequency
+import dev.lanthoor.spendly.core.model.finance.TransactionType
 import dev.lanthoor.spendly.testing.FakeAccounts
 import dev.lanthoor.spendly.testing.FakeCategories
 import dev.lanthoor.spendly.testing.FakeRecurring
 import dev.lanthoor.spendly.testing.MainThreadRule
+import dev.lanthoor.spendly.testing.afterRestart
 import dev.lanthoor.spendly.testing.await
 import dev.lanthoor.spendly.testing.recurring
 import dev.lanthoor.spendly.ui.components.FormEvent
@@ -20,7 +24,11 @@ class RecurringTransactionViewModelTest {
 
     private val rent = recurring(1)
     private val repository = FakeRecurring(rent)
-    private val viewModel by lazy { RecurringTransactionViewModel(repository, FakeCategories(), FakeAccounts()) }
+    private val saved = SavedStateHandle()
+    private val viewModel by lazy { viewModel(saved) }
+
+    private fun viewModel(state: SavedStateHandle) =
+        RecurringTransactionViewModel(state, repository, FakeCategories(), FakeAccounts())
 
     @Test
     fun `one without a note is named after its category`() {
@@ -90,5 +98,33 @@ class RecurringTransactionViewModelTest {
         viewModel.update { it.copy(isBusy = true) }
         viewModel.delete()
         assertEquals(listOf(rent), repository.table.all)
+    }
+
+    @Test
+    fun `a half-filled one comes back after Android closed the app`() {
+        viewModel.openNew()
+        viewModel.update {
+            it.withType(TransactionType.INCOME)
+                .copy(amount = "90", note = "Interest", frequency = RecurringFrequency.WEEKLY, pickedDate = 5_000L)
+        }
+        val restored = viewModel(saved.afterRestart()).form.value
+        assertEquals(viewModel.form.value, restored)
+    }
+
+    @Test
+    fun `a date the app moved on meanwhile is not put back`() {
+        viewModel.open(rent)
+        viewModel.update { it.copy(amount = "700") }
+        val processed = rent.copy(nextDate = rent.nextDate + 86_400_000L)
+        repository.table.replace(processed)
+        val restored = viewModel(saved.afterRestart()).form.await { it != null }!!
+        assertEquals(RecurringForm.of(processed).copy(amount = "700"), restored)
+    }
+
+    @Test
+    fun `a closed one does not come back`() {
+        viewModel.open(rent)
+        viewModel.close()
+        assertNull(viewModel(saved.afterRestart()).form.value)
     }
 }

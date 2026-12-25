@@ -64,6 +64,7 @@ fun SpendlySheet(
     buttons: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    if (LocalIsHidden.current) return
     val currentGuard by rememberUpdatedState(guard)
     // Swiping down, a tap outside and the screen reader's dismiss all ask here before the sheet hides
     val sheetState = rememberModalBottomSheetState(
@@ -90,7 +91,8 @@ fun SpendlySheet(
         },
         modifier = modifier
     ) {
-        if (guard != null) DiscardOnBack(guard)
+        // In the sheet's own window, so the question is over the sheet even when both come back at once
+        if (guard != null) AskBeforeDiscarding(guard)
         Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp)) {
             Row(
                 modifier = Modifier
@@ -186,6 +188,7 @@ fun SpendlyDialog(
     buttons: @Composable () -> Unit,
     content: @Composable ColumnScope.() -> Unit = {}
 ) {
+    if (LocalIsHidden.current) return
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -251,17 +254,19 @@ fun rememberDiscardGuard(isChanged: Boolean, onClose: () -> Unit): DiscardGuard 
     val changed by rememberUpdatedState(isChanged)
     val close by rememberUpdatedState(onClose)
     val asking = rememberSaveable { mutableStateOf(false) }
-    val guard = remember { DiscardGuard({ changed }, { close() }, asking) }
-    if (guard.isAsking) DiscardDialog(onKeep = guard::keepEditing, onDiscard = guard::discard)
-    return guard
+    return remember { DiscardGuard({ changed }, { close() }, asking) }
 }
 
-/** Asks on Back while there is something to lose. A keyboard that is up gets the first Back, as anywhere. */
+/**
+ * Shows [guard]'s question, and asks it on Back while there is something to lose. A keyboard that is up gets
+ * the first Back, as anywhere. A sheet does this itself for its guard.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DiscardOnBack(guard: DiscardGuard) {
+fun AskBeforeDiscarding(guard: DiscardGuard) {
     // Taken over only once the keyboard has gone, or this would come before the keyboard's own Back
     BackHandler(enabled = guard.hasChanges && !WindowInsets.isImeVisible, onBack = guard::leave)
+    if (guard.isAsking) DiscardDialog(onKeep = guard::keepEditing, onDiscard = guard::discard)
 }
 
 @Composable

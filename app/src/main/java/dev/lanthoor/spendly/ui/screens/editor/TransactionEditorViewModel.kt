@@ -22,6 +22,8 @@ import dev.lanthoor.spendly.domain.repository.ExpenseRepository
 import dev.lanthoor.spendly.domain.repository.IncomeRepository
 import dev.lanthoor.spendly.domain.repository.ReceiptRepository
 import dev.lanthoor.spendly.domain.usecase.dashboard.DashboardCalculators
+import dev.lanthoor.spendly.ui.components.forget
+import dev.lanthoor.spendly.ui.components.keep
 import dev.lanthoor.spendly.utils.BudgetNotificationService
 import dev.lanthoor.spendly.utils.ReceiptStore
 import kotlinx.coroutines.CancellationException
@@ -65,7 +67,7 @@ enum class EditorEvent {
 /** Adds an expense or income, or edits the one named in the route. */
 @HiltViewModel
 class TransactionEditorViewModel @Inject constructor(
-    savedState: SavedStateHandle,
+    private val savedState: SavedStateHandle,
     private val expenseRepository: ExpenseRepository,
     private val incomeRepository: IncomeRepository,
     private val receiptRepository: ReceiptRepository,
@@ -78,14 +80,17 @@ class TransactionEditorViewModel @Inject constructor(
 ) : ViewModel() {
     private val expenseId: Long? = savedState[ARG_EXPENSE_ID]
     private val incomeId: Long? = savedState[ARG_INCOME_ID]
+    private val isNew = expenseId == null && incomeId == null
     private var originalExpense: Expense? = null
     private var originalIncome: Income? = null
 
-    private val _form = MutableStateFlow(TransactionForm())
+    /** The form as it opened: blank, or as the transaction was saved. */
+    private var start = TransactionForm(date = openedAt())
+
+    /** A new transaction comes back at once. A saved one does once it has been read again. */
+    private val _form = MutableStateFlow(if (isNew) start.withKept(savedState) else start)
     val form: StateFlow<TransactionForm> = _form.asStateFlow()
 
-    /** The form as it opened: blank, or as the transaction was saved. */
-    private var start = _form.value
     private var isSaved = false
 
     private val _status = MutableStateFlow(EditorStatus.READY)
@@ -98,7 +103,8 @@ class TransactionEditorViewModel @Inject constructor(
     val events: Flow<EditorEvent> = _events.receiveAsFlow()
 
     /** Receipts chosen before the expense exists. They are attached once it is saved. */
-    private val _pendingReceipts = MutableStateFlow<List<Uri>>(emptyList())
+    private val _pendingReceipts =
+        MutableStateFlow<List<Uri>>(savedState.get<ArrayList<Uri>>(KEY_RECEIPTS).orEmpty())
     val pendingReceipts: StateFlow<List<Uri>> = _pendingReceipts.asStateFlow()
 
     val receipts: StateFlow<List<Receipt>> =
@@ -122,7 +128,7 @@ class TransactionEditorViewModel @Inject constructor(
     }
 
     fun load() {
-        if (expenseId == null && incomeId == null) return
+        if (isNew) return
         _status.value = EditorStatus.LOADING
         viewModelScope.launch {
             val loaded = attempt("load the transaction") {
@@ -134,13 +140,32 @@ class TransactionEditorViewModel @Inject constructor(
             }
             if (loaded != null) {
                 start = loaded
-                _form.value = loaded
+                _form.value = loaded.withKept(savedState)
             }
             _status.value = if (loaded != null) EditorStatus.READY else EditorStatus.NOT_FOUND
         }
     }
 
-    fun update(change: (TransactionForm) -> TransactionForm) = _form.update(change)
+    fun update(change: (TransactionForm) -> TransactionForm) {
+        _form.update(change)
+        keepForm()
+    }
+
+    /**
+     * Keeps what was typed, picked and attached in case Android closes the app. Nothing is kept while the
+     * transaction is being saved or deleted, so that one already stored can't come back to be stored twice.
+     */
+    private fun keepForm() {
+        if (_isSaving.value) return
+        _form.value.keepIn(savedState, start)
+        savedState.keep(KEY_RECEIPTS, ArrayList(_pendingReceipts.value), ArrayList<Uri>())
+    }
+
+    private fun forgetForm() = savedState.forget(TransactionForm.SAVED_KEYS + KEY_RECEIPTS)
+
+    /** When a new transaction's screen first opened, which is its date until another is picked. */
+    private fun openedAt(): Long = savedState.get<Long>(KEY_OPENED)
+        ?: System.currentTimeMillis().also { savedState[KEY_OPENED] = it }
 
     /**
      * True when closing the screen would lose something. A receipt added or removed while editing is
@@ -152,11 +177,13 @@ class TransactionEditorViewModel @Inject constructor(
     fun save() {
         if (_isSaving.value) return
         _isSaving.value = true
+        forgetForm()
         viewModelScope.launch {
             val result = attempt("save the transaction") { store() } ?: EditorEvent.SAVE_FAILED
             isSaved = result.isDone
             _events.send(result)
             _isSaving.value = false
+            if (!isSaved) keepForm()
         }
     }
 
@@ -188,6 +215,7 @@ class TransactionEditorViewModel @Inject constructor(
     fun addReceipt(uri: Uri) {
         if (expenseId == null) {
             _pendingReceipts.update { it + uri }
+            keepForm()
             return
         }
         viewModelScope.launch {
@@ -197,6 +225,7 @@ class TransactionEditorViewModel @Inject constructor(
 
     fun clearPendingReceipts() {
         _pendingReceipts.value = emptyList()
+        keepForm()
     }
 
     fun deleteReceipt(receipt: Receipt) {
@@ -206,12 +235,14 @@ class TransactionEditorViewModel @Inject constructor(
     }
 
     fun delete() {
+        forgetForm()
         viewModelScope.launch {
             val isDeleted = attempt("delete the transaction") {
                 originalExpense?.let { expenseRepository.deleteExpense(it) }
                 originalIncome?.let { incomeRepository.deleteIncome(it) }
                 true
             }
+            if (isDeleted != true) keepForm()
             _events.send(if (isDeleted == true) EditorEvent.DELETED else EditorEvent.DELETE_FAILED)
         }
     }
@@ -232,6 +263,8 @@ class TransactionEditorViewModel @Inject constructor(
         const val ARG_EXPENSE_ID = "expenseId"
         const val ARG_INCOME_ID = "incomeId"
         private const val TAG = "TransactionEditor"
+        private const val KEY_OPENED = "form.opened"
+        private const val KEY_RECEIPTS = "form.receipts"
         private const val STOP_AFTER_MILLIS = 5_000L
     }
 }

@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,7 +55,7 @@ import dev.lanthoor.spendly.ui.components.rememberDiscardGuard
 internal fun AccountEditor(viewModel: AccountViewModel, accounts: List<AccountSummary>) {
     val open by viewModel.form.collectAsStateWithLifecycle()
     val form = open ?: return
-    var isChoosingType by remember { mutableStateOf(false) }
+    var isChoosingType by rememberSaveable { mutableStateOf(false) }
     var isDeleting by remember { mutableStateOf(false) }
 
     val guard = rememberDiscardGuard(form.isChanged, viewModel::close)

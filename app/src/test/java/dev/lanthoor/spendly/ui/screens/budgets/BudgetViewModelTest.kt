@@ -1,17 +1,20 @@
 package dev.lanthoor.spendly.ui.screens.budgets
 
+import androidx.lifecycle.SavedStateHandle
 import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.domain.usecase.budgets.BuildBudgetListStateUseCase
 import dev.lanthoor.spendly.testing.FakeBudgets
 import dev.lanthoor.spendly.testing.FakeCategories
 import dev.lanthoor.spendly.testing.FakeExpenses
 import dev.lanthoor.spendly.testing.MainThreadRule
+import dev.lanthoor.spendly.testing.afterRestart
 import dev.lanthoor.spendly.testing.await
 import dev.lanthoor.spendly.testing.expense
 import dev.lanthoor.spendly.ui.components.FormEvent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.YearMonth
@@ -24,14 +27,17 @@ class BudgetViewModelTest {
     private val overall = Budget(1, null, 1_000_000, lastMonth.monthValue, lastMonth.year)
     private val food = Budget(2, 1, 200_000, lastMonth.monthValue, lastMonth.year)
     private val budgets = FakeBudgets(overall, food)
-    private val viewModel by lazy {
+    private val saved = SavedStateHandle()
+    private val viewModel by lazy { viewModel(saved) }
+
+    private fun viewModel(state: SavedStateHandle) =
         BudgetViewModel(
+            state,
             budgets,
             FakeCategories(),
             FakeExpenses(expense(1, 500), expense(2, 300, categoryId = 2)),
             BuildBudgetListStateUseCase()
         )
-    }
 
     private fun success() = viewModel.state.await { it is BudgetListState.Success } as BudgetListState.Success
 
@@ -137,5 +143,25 @@ class BudgetViewModelTest {
         viewModel.state.await { it is BudgetListState.Error }
         viewModel.openNew()
         assertNull(viewModel.form.value)
+    }
+
+    @Test
+    fun `a half-filled budget comes back after Android closed the app`() {
+        success()
+        viewModel.openNew()
+        viewModel.update { it.copy(amount = "300") }
+        val restored = viewModel(saved.afterRestart()).form.value!!
+        assertEquals(viewModel.form.value, restored)
+        assertTrue(restored.isChanged)
+    }
+
+    @Test
+    fun `an edit comes back, and a closed one does not`() {
+        viewModel.open(food)
+        viewModel.update { it.copy(categoryId = 3) }
+        val restored = viewModel(saved.afterRestart()).form.await { it != null }!!
+        assertEquals(viewModel.form.value, restored)
+        viewModel.close()
+        assertNull(viewModel(saved.afterRestart()).form.value)
     }
 }

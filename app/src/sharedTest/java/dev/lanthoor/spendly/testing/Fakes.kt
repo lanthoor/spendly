@@ -1,6 +1,6 @@
 package dev.lanthoor.spendly.testing
 
-import dev.lanthoor.spendly.domain.repository.SmsScanner
+import androidx.lifecycle.SavedStateHandle
 import dev.lanthoor.spendly.core.model.finance.IncomeSource
 import dev.lanthoor.spendly.core.model.preferences.AiEnrichmentSettings
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
@@ -26,6 +26,7 @@ import dev.lanthoor.spendly.domain.repository.PreferencesRepository
 import dev.lanthoor.spendly.domain.repository.ReceiptRepository
 import dev.lanthoor.spendly.domain.repository.RecurringTransactionRepository
 import dev.lanthoor.spendly.domain.repository.ScreenLockRepository
+import dev.lanthoor.spendly.domain.repository.SmsScanner
 import dev.lanthoor.spendly.domain.repository.TransactionAiEnrichmentRepository
 import dev.lanthoor.spendly.domain.repository.TransactionAiModelGateway
 import kotlinx.coroutines.flow.Flow
@@ -42,6 +43,9 @@ import java.time.LocalDate
 /** The first value that matches. Fails after a while if none comes. */
 fun <T> Flow<T>.await(matches: (T) -> Boolean = { true }): T =
     runBlocking { withTimeout(5_000) { first(matches) } }
+
+/** The saved state as the app would get it back after Android had closed it. */
+fun SavedStateHandle.afterRestart() = SavedStateHandle(keys().associateWith { get<Any?>(it) })
 
 /** A stand-in whose functions a test doesn't expect to be called. */
 inline fun <reified T : Any> unused(): T = Proxy.newProxyInstance(
@@ -112,6 +116,7 @@ class FakeAccounts(vararg rows: Account = Account.PREDEFINED.toTypedArray()) : A
     val table = Table(rows.toList()) { it.id }
     var deletedInto: Pair<Long, Long>? = null
     override fun getAllAccounts() = table.flow
+    override fun getAccountById(id: Long) = table.find(id)
     override suspend fun insertAccount(account: Account) = table.add(account)
     override suspend fun updateAccount(account: Account) = table.replace(account)
     override suspend fun isAccountNameUnique(name: String, excludeId: Long?) =
@@ -125,6 +130,7 @@ class FakeAccounts(vararg rows: Account = Account.PREDEFINED.toTypedArray()) : A
 class FakeBudgets(vararg rows: Budget) : BudgetRepository by unused() {
     val table = Table(rows.toList()) { it.id }
     override fun getAllBudgets() = table.flow
+    override fun getBudgetById(id: Long) = table.find(id)
     override fun getBudgetsForMonth(month: Int, year: Int) =
         table.flow.map { list -> list.filter { it.month == month && it.year == year } }
     override suspend fun insertBudget(budget: Budget) = table.add(budget)

@@ -21,7 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,11 +36,11 @@ import dev.lanthoor.spendly.core.ui.format.formatRupees
 import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.ui.components.AccountSheet
 import dev.lanthoor.spendly.ui.components.AmountField
+import dev.lanthoor.spendly.ui.components.AskBeforeDiscarding
 import dev.lanthoor.spendly.ui.components.CategorySheet
 import dev.lanthoor.spendly.ui.components.CategoryTile
 import dev.lanthoor.spendly.ui.components.DateTimeFields
 import dev.lanthoor.spendly.ui.components.DeleteDialog
-import dev.lanthoor.spendly.ui.components.DiscardOnBack
 import dev.lanthoor.spendly.ui.components.InputField
 import dev.lanthoor.spendly.ui.components.LoadFailedState
 import dev.lanthoor.spendly.ui.components.LoadingIndicator
@@ -66,13 +66,13 @@ fun EditTransactionScreen(
     viewModel: TransactionEditorViewModel = hiltViewModel()
 ) {
     val status by viewModel.status.collectAsStateWithLifecycle()
-    var picker by remember { mutableStateOf<EditPicker?>(null) }
+    var picker by rememberSaveable { mutableStateOf<EditPicker?>(null) }
     val isExpense = type == TransactionType.EXPENSE
     EditorEvents(viewModel, isNew = false, onClose)
     val form by viewModel.form.collectAsStateWithLifecycle()
     val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
     val guard = rememberDiscardGuard(!isSaving && viewModel.hasChanges(form), onClose)
-    DiscardOnBack(guard)
+    AskBeforeDiscarding(guard)
 
     Column(
         Modifier

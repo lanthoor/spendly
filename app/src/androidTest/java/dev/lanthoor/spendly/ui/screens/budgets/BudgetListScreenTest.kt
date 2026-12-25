@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.ui.screens.budgets
 
+import androidx.lifecycle.SavedStateHandle
+import androidx.test.espresso.Espresso
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.ui.format.formatMonthName
 import dev.lanthoor.spendly.domain.model.Budget
@@ -9,7 +11,6 @@ import dev.lanthoor.spendly.testing.FakeCategories
 import dev.lanthoor.spendly.testing.FakeExpenses
 import dev.lanthoor.spendly.testing.ScreenTest
 import dev.lanthoor.spendly.testing.expense
-import androidx.test.espresso.Espresso
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.YearMonth
@@ -24,6 +25,7 @@ class BudgetListScreenTest : ScreenTest() {
 
     private fun open(budgets: FakeBudgets = this.budgets) {
         val viewModel = BudgetViewModel(
+            SavedStateHandle(),
             budgets, FakeCategories(), FakeExpenses(expense(1, 400), expense(2, 260, categoryId = 2)),
             BuildBudgetListStateUseCase()
         )
