@@ -31,6 +31,7 @@ import dev.lanthoor.spendly.utils.SmsParser
 import dev.lanthoor.spendly.core.model.finance.TransactionType
 import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
 import dev.lanthoor.spendly.domain.usecase.transactions.SmsImportFilter
+import dev.lanthoor.spendly.domain.usecase.transactions.nextWhileReadingSms
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
@@ -107,7 +108,7 @@ class HistoricalSmsScanWorker @AssistedInject constructor(
             val categories = categoryRepository.getAllCategories().first()
             val categoryLookup = SmsCategoryMatcher.buildCategoryLookup(categories)
 
-            while (cursor.moveToNext()) {
+            while (preferencesRepository.nextWhileReadingSms(cursor::moveToNext)) {
                 val sender = cursor.getString(1) ?: ""
                 val body = cursor.getString(2) ?: ""
                 val receivedAt = cursor.getLong(3)
