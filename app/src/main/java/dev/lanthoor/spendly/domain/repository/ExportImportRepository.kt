@@ -52,11 +52,9 @@ sealed class ExportProgress {
     data class QueryingData(val progress: Int = 10) : ExportProgress()
     data class ProcessingReceipts(val current: Int, val total: Int) : ExportProgress() {
         val progress: Int
-            get() = if (total > 0) 10 + ((current.toFloat() / total) * 60).toInt() else 10
+            get() = if (total > 0) 10 + ((current.toFloat() / total) * 85).toInt() else 10
     }
 
-    data class Building(val progress: Int = 75) : ExportProgress()
-    data class Serializing(val progress: Int = 85) : ExportProgress()
     data class Writing(val progress: Int = 95) : ExportProgress()
     data class Success(val recordCount: Int, val fileSizeBytes: Long) : ExportProgress()
     data class Error(val message: String, val problem: BackupProblem = BackupProblem.OTHER) : ExportProgress()

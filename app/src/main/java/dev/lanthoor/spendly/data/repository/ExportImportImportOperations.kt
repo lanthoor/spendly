@@ -1,7 +1,6 @@
 package dev.lanthoor.spendly.data.repository
 
 import android.content.Context
-import java.util.Base64
 import android.util.Log
 import dev.lanthoor.spendly.data.exportimport.BudgetExport
 import dev.lanthoor.spendly.data.exportimport.ExpenseExport
@@ -22,6 +21,7 @@ import dev.lanthoor.spendly.utils.FileUtils
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import java.io.File
+import java.io.IOException
 
 private const val IMPORT_TAG = "ExportImportImportOperations"
 
@@ -100,9 +100,13 @@ class ExportImportImportOperations(
         }
     }
 
-    /** Returns how many receipts had no usable file in the backup and were left out. */
+    /**
+     * Moves the files that [ReceiptUnpacker] wrote into [unpacked] to where receipts are kept.
+     * Returns how many receipts had no usable file in the backup and were left out.
+     */
     suspend fun importReceipts(
         receipts: List<ReceiptExport>,
+        unpacked: File,
         mappings: IdMappings,
         onProgress: (ImportProgress) -> Unit
     ): Int = coroutineScope {
@@ -116,28 +120,18 @@ class ExportImportImportOperations(
             val newExpenseId = mappings.expenses[receiptExport.expenseId]
                 ?: throw IllegalStateException("Missing expense ID mapping: ${receiptExport.expenseId}")
 
-            val bytes = receiptExport.decodedFile()
-            if (bytes == null) {
+            val fileName = receiptExport.filePath
+            if (fileName.isEmpty()) {
                 notRestored++
                 return@forEachIndexed
             }
-            val fileName =
-                "receipt_${newExpenseId}_${System.currentTimeMillis()}_$index.${receiptExport.fileType.lowercase()}"
-            // A file that cannot be written fails the restore, which keeps the receipts there were
-            File(receiptsDir, fileName).writeBytes(bytes)
+            // A file that cannot be moved fails the restore, which keeps the receipts there were
+            if (!File(unpacked, fileName).renameTo(File(receiptsDir, fileName))) {
+                throw IOException("Could not keep the file of receipt ${receiptExport.id}")
+            }
             receiptDao.insert(receiptExport.toEntity(newExpenseId, "receipts/$fileName"))
         }
         notRestored
-    }
-
-    private fun ReceiptExport.decodedFile(): ByteArray? {
-        if (base64Data.isEmpty()) return null
-        return try {
-            Base64.getDecoder().decode(base64Data)
-        } catch (e: IllegalArgumentException) {
-            Log.e(IMPORT_TAG, "Failed to import receipt $id", e)
-            null
-        }
     }
 
     suspend fun importIncome(

@@ -64,6 +64,15 @@ class LeftoverReceiptCleanerTest {
     }
 
     @Test
+    fun `what a restore was still reading is removed`() = runTest {
+        val unpacked = File(folder.newFolder(FileUtils.RESTORING_DIRECTORY), "one.pdf").apply { writeText("bill") }
+
+        cleaner.clean()
+
+        assertTrue(!unpacked.parentFile!!.exists())
+    }
+
+    @Test
     fun `a file that is still being saved is waited for`() = runTest {
         receiptFilesLock.withLock {
             saved("new.pdf")

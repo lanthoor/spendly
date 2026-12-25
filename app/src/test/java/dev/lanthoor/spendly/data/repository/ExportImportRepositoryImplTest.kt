@@ -55,7 +55,7 @@ class ExportImportRepositoryImplTest {
         id = 4, expenseId = 3, filePath = "receipts/gone.pdf", fileType = "PDF", fileSizeBytes = 9, compressed = false,
         createdAt = 1
     )
-    private var problem: Exception? = null
+    private var problem: Throwable? = null
 
     private val repository by lazy {
         ExportImportRepositoryImpl(
@@ -89,6 +89,7 @@ class ExportImportRepositoryImplTest {
             database = VersionOnlyDatabase(),
             context = object : ContextWrapper(null) {
                 override fun getFilesDir(): File = folder.root
+                override fun getCacheDir(): File = folder.root
             }
         )
     }
@@ -140,6 +141,25 @@ class ExportImportRepositoryImplTest {
         problem = IOException("Write failed", ErrnoException("write", 0))
         assertEquals(ExportResult.Failure("Write failed", BackupProblem.NO_SPACE), export())
         assertTrue(export(to = null) is ExportResult.Failure)
+    }
+
+    @Test
+    fun `running out of memory during an export is reported, not thrown`() {
+        problem = OutOfMemoryError()
+
+        assertEquals(BackupProblem.NOT_ENOUGH_MEMORY, (export() as ExportResult.Failure).problem)
+    }
+
+    @Test
+    fun `an export stopped part way writes nothing and leaves no draft`() {
+        val file = ByteArrayOutputStream()
+
+        assertThrows(CancellationException::class.java) {
+            export(file) { if (it is ExportProgress.ProcessingReceipts) throw CancellationException("closed") }
+        }
+
+        assertEquals(0, file.size())
+        assertEquals(emptyList<String>(), folder.root.list().orEmpty().filter { it.endsWith(".json") })
     }
 
     @Test

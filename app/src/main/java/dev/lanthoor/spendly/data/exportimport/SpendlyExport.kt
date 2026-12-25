@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.data.exportimport
 
+import kotlinx.serialization.Contextual
 import kotlinx.serialization.Serializable
 
 /**
@@ -16,7 +17,7 @@ data class SpendlyExport(
     val expenses: List<ExpenseExport>,
     val income: List<IncomeExport>,
     val aiEnrichments: List<TransactionAiEnrichmentExport> = emptyList(),
-    val receipts: List<ReceiptExport>,
+    val receipts: List<@Contextual ReceiptExport>,
     val budgets: List<BudgetExport>,
     val recurringTransactions: List<RecurringTransactionExport>
 )

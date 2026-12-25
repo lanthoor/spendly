@@ -49,6 +49,7 @@ class ExportImportRestoreTest {
     private var failing = false
     private var cannotList = false
     private var holdsRecords = false
+    private var unwritable = false
 
     private val food = CategoryEntity(id = 1, name = "Food", icon = "food", color = 1, isCustom = true, sortOrder = 1)
     private val wallet = AccountEntity(
@@ -112,7 +113,8 @@ class ExportImportRestoreTest {
             ),
             database = FakeDatabase(),
             context = object : ContextWrapper(null) {
-                override fun getFilesDir(): File = folder.root
+                override fun getFilesDir(): File = if (unwritable) File(folder.root, "receipts/old.jpg") else folder.root
+                override fun getCacheDir(): File = folder.root
             }
         )
     }
@@ -198,6 +200,30 @@ class ExportImportRestoreTest {
 
         assertEquals(1, result.receiptsNotRestored)
         assertEquals(0, result.recordCounts["receipts"])
+    }
+
+    @Test
+    fun `receipt pictures read from a backup do not stay behind`() {
+        val backup = backupWithAReceipt()
+        val unpacked = File(folder.root, "receipts-restoring")
+        unpacked.mkdirs()
+        File(unpacked, "left-by-a-closed-app.jpg").writeText("old")
+        failing = true
+
+        assertTrue(restore(backup) is ImportResult.Failure)
+
+        assertTrue(!unpacked.exists())
+        assertEquals(listOf("picture"), receiptTexts())
+    }
+
+    @Test
+    fun `a receipt that cannot be unpacked fails the restore`() {
+        val backup = backupWithAReceipt()
+        unwritable = true
+
+        assertTrue(restore(backup) is ImportResult.Failure)
+
+        assertEquals(listOf("picture"), receiptTexts())
     }
 
     @Test

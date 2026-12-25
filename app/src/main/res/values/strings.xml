@@ -48,7 +48,6 @@
     <!-- Progress / status strings -->
     <string name="status_querying_data">Reading your data</string>
     <string name="status_processing_receipts">Adding receipts</string>
-    <string name="status_building_export">Preparing the file</string>
     <string name="status_writing_file">Saving the file</string>
     <string name="status_parsing_json">Reading the file</string>
     <string name="status_validating_data">Checking the file</string>
@@ -581,6 +580,7 @@
     </plurals>
     <string name="error_export_no_space">There wasn’t enough space to save the file. Nothing in Spendly has changed.</string>
     <string name="error_export_too_large">Your data is larger than the 500 MB a backup can hold. Nothing in Spendly has changed.</string>
+    <string name="error_export_memory">Your phone ran out of memory. Close other apps and try again.</string>
     <string name="error_export_other">The file couldn’t be saved. Try another folder. Nothing in Spendly has changed.</string>
     <string name="error_import_not_a_backup">It isn’t a Spendly backup, or it’s damaged. Export a new backup and try that file.</string>
     <string name="error_import_too_large">It’s larger than the 500 MB a backup can hold.</string>

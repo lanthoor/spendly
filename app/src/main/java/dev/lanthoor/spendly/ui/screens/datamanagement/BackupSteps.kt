@@ -12,8 +12,6 @@ internal data class BackupStep(val percent: Int, @param:StringRes val text: Int)
 internal fun ExportProgress.step(): BackupStep? = when (this) {
     is ExportProgress.QueryingData -> BackupStep(progress, R.string.status_querying_data)
     is ExportProgress.ProcessingReceipts -> BackupStep(progress, R.string.status_processing_receipts)
-    is ExportProgress.Building -> BackupStep(progress, R.string.status_building_export)
-    is ExportProgress.Serializing -> BackupStep(progress, R.string.status_building_export)
     is ExportProgress.Writing -> BackupStep(progress, R.string.status_writing_file)
     is ExportProgress.Success, is ExportProgress.Error, ExportProgress.Idle, ExportProgress.Cancelled -> null
 }
@@ -36,6 +34,7 @@ internal fun ImportProgress.step(): BackupStep? = when (this) {
 internal fun BackupProblem.exportText(): Int = when (this) {
     BackupProblem.NO_SPACE -> R.string.error_export_no_space
     BackupProblem.TOO_LARGE -> R.string.error_export_too_large
+    BackupProblem.NOT_ENOUGH_MEMORY -> R.string.error_export_memory
     else -> R.string.error_export_other
 }
 

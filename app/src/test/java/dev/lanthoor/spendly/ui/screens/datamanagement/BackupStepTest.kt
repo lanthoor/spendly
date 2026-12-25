@@ -13,11 +13,11 @@ class BackupStepTest {
     @Test
     fun `export moves forward through its steps`() {
         val percents = listOf(
-            ExportProgress.QueryingData(), ExportProgress.ProcessingReceipts(1, 2), ExportProgress.Building(),
-            ExportProgress.Serializing(), ExportProgress.Writing()
+            ExportProgress.QueryingData(), ExportProgress.ProcessingReceipts(1, 2),
+            ExportProgress.Writing()
         ).map { it.step()!!.percent }
         assertEquals(percents.sorted(), percents)
-        assertEquals(40, percents[1])
+        assertEquals(52, percents[1])
     }
 
     @Test

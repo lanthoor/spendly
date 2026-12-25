@@ -148,7 +148,7 @@ class DataManagementScreenTest : ScreenTest() {
         show { ExportDialogs(state, onRetry = {}, onCancel = { cancelled++ }, onClose = {}) }
         sees(text(R.string.title_exporting_data), text(R.string.status_querying_data), text(R.string.percent, 10))
         state = ExportProgress.ProcessingReceipts(1, 2)
-        sees(text(R.string.status_processing_receipts), text(R.string.percent, 40))
+        sees(text(R.string.status_processing_receipts), text(R.string.percent, 52))
         state = ExportProgress.Writing()
         sees(text(R.string.status_writing_file), text(R.string.percent, 95))
         tap(text(R.string.button_cancel))

@@ -17,6 +17,9 @@ object FileUtils {
     /**
      * Maximum file size allowed for receipts (5MB in bytes)
      */
+    /** Where a restore keeps receipt pictures until the backup has been read. */
+    const val RESTORING_DIRECTORY = "receipts-restoring"
+
     const val MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024L // 5MB
 
     /**
