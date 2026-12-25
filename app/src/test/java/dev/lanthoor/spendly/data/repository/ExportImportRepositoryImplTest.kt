@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.data.repository
 
+import dev.lanthoor.spendly.data.local.entities.ImportedSmsEntity
+import dev.lanthoor.spendly.data.local.dao.ImportedSmsDao
 import android.content.ContextWrapper
 import android.system.ErrnoException
 import androidx.room.InvalidationTracker
@@ -83,6 +85,9 @@ class ExportImportRepositoryImplTest {
             transactionAiEnrichmentDao = object : TransactionAiEnrichmentDao by unused() {
                 override suspend fun getAllSnapshot() = emptyList<TransactionAiEnrichmentEntity>()
             },
+            importedSmsDao = object : ImportedSmsDao by unused() {
+                override suspend fun getAllSnapshot() = emptyList<ImportedSmsEntity>()
+            },
             enrichSmsTransactionsUseCase = EnrichSmsTransactionsUseCase(
                 unused(), unused(), unused(), unused(), unused(), unused(), AiEnrichmentEngine()
             ),
@@ -110,6 +115,7 @@ class ExportImportRepositoryImplTest {
         override fun recurringTransactionDao() = unused<RecurringTransactionDao>()
         override fun accountDao() = unused<AccountDao>()
         override fun transactionAiEnrichmentDao() = unused<TransactionAiEnrichmentDao>()
+        override fun importedSmsDao() = unused<ImportedSmsDao>()
         override fun createInvalidationTracker(): InvalidationTracker = error("Not used")
         override fun clearAllTables() = error("Not used")
     }

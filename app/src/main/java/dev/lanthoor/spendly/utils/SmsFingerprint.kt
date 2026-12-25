@@ -1,18 +1,20 @@
 package dev.lanthoor.spendly.utils
 
 data class SmsFingerprint(
-    val strictKey: String,
-    val strictBodyTimestampKey: String,
-    val strictBodySenderKey: String,
-    val hasSender: Boolean,
-    val semanticSenderKey: String?,
-    val semanticAnySenderKey: String?,
-    val referenceKey: String?,
-    val timestamp: Long
+    /** Empty when unknown, as for a saved transaction. */
+    val sender: String,
+    val body: String,
+    val timestamp: Long,
+    /** The text with its numbers taken out, the same for two messages a bank writes the same way. */
+    val wording: String,
+    /** Amount, type, account and place, or null when the message gives too little to go by. */
+    val paymentKey: String?,
+    val referenceKey: String?
 )
 
 object SmsFingerprintFactory {
     private val senderPrefixRegex = Regex("^[a-z]{2}-")
+    private val numberRegex = Regex("""\d+(?:[.,]\d+)*""")
     private val collapseWhitespaceRegex = Regex("\\s+")
 
     // The 12-digit number a UPI payment carries, the same in the bank's message and the payment app's
@@ -28,25 +30,14 @@ object SmsFingerprintFactory {
         val normalizedSender = normalizeSender(sender)
         val normalizedBody = normalizeBody(body)
 
-        val strictKey = "s:$normalizedSender|b:$normalizedBody|t:$timestamp"
-        val strictBodyTimestampKey = "b:$normalizedBody|t:$timestamp"
-        val strictBodySenderKey = "s:$normalizedSender|b:$normalizedBody"
-        val hasSender = normalizedSender.isNotBlank()
-
         val hasStrongSemanticFields = parsed != null &&
             (fullEnding(parsed) != null || parsed.merchantName?.isNotBlank() == true)
 
-        val semanticAnySenderKey = if (hasStrongSemanticFields) {
+        val paymentKey = if (hasStrongSemanticFields) {
             val parsedTransaction = checkNotNull(parsed)
             val accountHint = normalizeToken(fullEnding(parsedTransaction))
             val merchant = normalizeToken(parsedTransaction.merchantName ?: parsedTransaction.description)
             "a:${parsedTransaction.amount}|ty:${parsedTransaction.transactionType.name}|acc:$accountHint|m:$merchant"
-        } else {
-            null
-        }
-
-        val semanticSenderKey = if (hasSender && semanticAnySenderKey != null) {
-            "s:$normalizedSender|$semanticAnySenderKey"
         } else {
             null
         }
@@ -58,14 +49,12 @@ object SmsFingerprintFactory {
         }
 
         return SmsFingerprint(
-            strictKey = strictKey,
-            strictBodyTimestampKey = strictBodyTimestampKey,
-            strictBodySenderKey = strictBodySenderKey,
-            hasSender = hasSender,
-            semanticSenderKey = semanticSenderKey,
-            semanticAnySenderKey = semanticAnySenderKey,
-            referenceKey = referenceKey,
-            timestamp = timestamp
+            sender = normalizedSender,
+            body = normalizedBody,
+            timestamp = timestamp,
+            wording = normalizedBody.replace(numberRegex, "#"),
+            paymentKey = paymentKey,
+            referenceKey = referenceKey
         )
     }
 

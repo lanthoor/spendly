@@ -63,7 +63,7 @@ class BackupRoundTripTest {
         repository = ExportImportRepositoryImpl(
             database.categoryDao(), database.accountDao(), database.expenseDao(), database.incomeDao(),
             database.receiptDao(), database.budgetDao(), database.recurringTransactionDao(),
-            database.transactionAiEnrichmentDao(), enrich, database, context
+            database.transactionAiEnrichmentDao(), database.importedSmsDao(), enrich, database, context
         )
     }
 
@@ -85,6 +85,19 @@ class BackupRoundTripTest {
         val receipt = database.receiptDao().getAllSnapshot().single()
         assertEquals(expense.id, receipt.expenseId)
         assertEquals("picture", File(context.filesDir, receipt.filePath).readText())
+    }
+
+    /** A scan after a restore must know the messages, also those whose transaction was deleted. */
+    @Test
+    fun restoredBackup_stillKnowsTheSmsRead() = runBlocking {
+        val read = ImportedSmsRepositoryImpl(database.importedSmsDao())
+        read.remember("VM-HDFCBK", "Rs 10 spent", 5_000L)
+        val backup = export()
+        database.importedSmsDao().deleteAll()
+
+        assertTrue(import(backup) is ImportResult.Success)
+
+        assertTrue(read.isImported("AD-HDFCBK", "Rs 10 spent", 5_000L, 9_000L))
     }
 
     @Test

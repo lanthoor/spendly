@@ -23,7 +23,7 @@ class SmsDuplicateDetectorTest {
     }
 
     @Test
-    fun `same sender body with tiny timestamp drift is strict duplicate`() {
+    fun `the same text sent again minutes later is a second payment`() {
         val detector = SmsDuplicateDetector()
         val firstTime = 1_700_000_000_000L
         val secondTime = firstTime + 2 * 60 * 1000L
@@ -34,7 +34,7 @@ class SmsDuplicateDetectorTest {
 
         detector.markSeen(first)
 
-        assertEquals(SmsDuplicateDetector.DuplicateReason.STRICT, detector.findDuplicateReason(second))
+        assertNull(detector.findDuplicateReason(second))
     }
 
     @Test
@@ -61,7 +61,7 @@ class SmsDuplicateDetectorTest {
         val secondParsed = parsed(25000L, TransactionType.EXPENSE, "1234", "zomato")
 
         val first = SmsFingerprintFactory.create("ICICIB", "UPI txn id 123", firstTime, firstParsed)
-        val second = SmsFingerprintFactory.create("ICICIB", "UPI txn id 456", secondTime, secondParsed)
+        val second = SmsFingerprintFactory.create("ICICIB", "Payment alert, txn 456", secondTime, secondParsed)
 
         detector.markSeen(first)
 
@@ -77,7 +77,7 @@ class SmsDuplicateDetectorTest {
         val secondParsed = parsed(25000L, TransactionType.EXPENSE, "1234", "zomato")
 
         val first = SmsFingerprintFactory.create("ICICIB", "UPI txn id 123", firstTime, firstParsed)
-        val second = SmsFingerprintFactory.create("HDFCBK", "UPI txn id 456", secondTime, secondParsed)
+        val second = SmsFingerprintFactory.create("HDFCBK", "Payment alert, txn 456", secondTime, secondParsed)
 
         detector.markSeen(first)
 
@@ -123,7 +123,7 @@ class SmsDuplicateDetectorTest {
         val secondParsed = parsed(25000L, TransactionType.EXPENSE, "1234", "zomato")
 
         val existingDbFingerprint = SmsFingerprintFactory.create(null, "UPI txn id 123", firstTime, firstParsed)
-        val incoming = SmsFingerprintFactory.create("ICICIB", "UPI txn id 456", secondTime, secondParsed)
+        val incoming = SmsFingerprintFactory.create("ICICIB", "Payment alert, txn 456", secondTime, secondParsed)
 
         detector.markSeen(existingDbFingerprint)
 
@@ -163,6 +163,21 @@ class SmsDuplicateDetectorTest {
         )
         assertNull(detector.findDuplicateReason(other))
         assertNull(detector.findDuplicateReason(muchLater))
+    }
+
+    @Test
+    fun `two payments a bank words alike are both kept`() {
+        val detector = SmsDuplicateDetector()
+        val time = 1_700_000_000_000L
+        val parsed = parsed(2000L, TransactionType.EXPENSE, "1234", "test cafe")
+        detector.markSeen(
+            SmsFingerprintFactory.create("HDFCBK", "Rs 20 at Test Cafe. Bal Rs 980.00", time, parsed)
+        )
+
+        val second = SmsFingerprintFactory.create(
+            "HDFCBK", "Rs 20 at Test Cafe. Bal Rs 960.00", time + 2 * 60 * 1000L, parsed
+        )
+        assertNull(detector.findDuplicateReason(second))
     }
 
     private fun parsed(

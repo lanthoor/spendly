@@ -16,14 +16,12 @@ import dev.lanthoor.spendly.domain.repository.IncomeRepository
 import dev.lanthoor.spendly.domain.repository.PreferencesRepository
 import dev.lanthoor.spendly.core.model.finance.IncomeSource
 import dev.lanthoor.spendly.utils.SmsAccountMatcher
-import dev.lanthoor.spendly.utils.SmsDuplicateDetector
-import dev.lanthoor.spendly.utils.SmsFingerprintFactory
-import dev.lanthoor.spendly.utils.SmsFingerprintPreload
 import dev.lanthoor.spendly.utils.SmsCategoryMatcher
 import dev.lanthoor.spendly.utils.SmsNotificationService
 import dev.lanthoor.spendly.utils.SmsParser
 import dev.lanthoor.spendly.core.model.finance.TransactionType
 import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
+import dev.lanthoor.spendly.domain.usecase.transactions.SmsImportFilter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 
@@ -37,7 +35,8 @@ class SmsTransactionCreationWorker @AssistedInject constructor(
     private val accountRepository: AccountRepository,
     private val smsNotificationService: SmsNotificationService,
     private val preferencesRepository: PreferencesRepository,
-    private val enrichSmsTransactionsUseCase: EnrichSmsTransactionsUseCase
+    private val enrichSmsTransactionsUseCase: EnrichSmsTransactionsUseCase,
+    private val smsImportFilter: SmsImportFilter
 ) : CoroutineWorker(appContext, workerParams) {
 
     companion object {
@@ -65,27 +64,11 @@ class SmsTransactionCreationWorker @AssistedInject constructor(
             val parsed = SmsParser.parseBankSms(body, sender, timestamp)
                 ?: return Result.success()  // Not an error, just not a valid transaction
 
-            val duplicateDetector = SmsDuplicateDetector()
             val minSmsTimestamp = timestamp - PRELOAD_LOOKBACK_MS
-            val expenseSnapshot = expenseRepository.getSmsLinkedExpensesSince(minSmsTimestamp)
-            val incomeSnapshot = incomeRepository.getSmsLinkedIncomeSince(minSmsTimestamp)
-
-            val existingFingerprints =
-                SmsFingerprintPreload.fromExpenses(expenseSnapshot) +
-                    SmsFingerprintPreload.fromIncome(incomeSnapshot)
-            duplicateDetector.preload(existingFingerprints)
-
-            val incomingFingerprint = SmsFingerprintFactory.create(
-                sender = sender,
-                body = body,
-                timestamp = timestamp,
-                parsed = parsed
+            smsImportFilter.preload(
+                expenseRepository.getSmsLinkedExpensesSince(minSmsTimestamp),
+                incomeRepository.getSmsLinkedIncomeSince(minSmsTimestamp)
             )
-            val duplicateReason = duplicateDetector.findDuplicateReason(incomingFingerprint)
-            if (duplicateReason != null) {
-                Log.d(TAG, "dedup hit ${duplicateReason.name.lowercase()}")
-                return Result.success()
-            }
 
             val accounts = accountRepository.getAllAccounts().firstOrNull().orEmpty()
             val defaultAccountId = SmsAccountMatcher.resolveDefaultAccountId(accounts)
@@ -114,63 +97,65 @@ class SmsTransactionCreationWorker @AssistedInject constructor(
                 )
             }
 
-            // Create transaction
+            // Create transaction, unless this message or its payment has been read already
             val now = System.currentTimeMillis()
-            when (parsed.transactionType) {
-                TransactionType.EXPENSE -> {
-                    val expense = Expense(
-                        id = 0,
-                        amount = parsed.amount,
-                        categoryId = categoryResolution.category?.id,
-                        accountId = accountId,
-                        date = parsed.date,
-                        description = parsed.description,
-                        createdAt = now,
-                        modifiedAt = now,
-                        receipts = emptyList(),
-                        smsSourceId = null,
-                        smsBody = body,
-                        smsConfidence = parsed.confidence,
-                        smsTimestamp = timestamp,
-                        smsReviewed = false
-                    )
-                    val expenseId = expenseRepository.insertExpense(expense)
-                    enrichSmsTransactionsUseCase.markPending(TransactionType.EXPENSE, expenseId)
+            smsImportFilter.import(sender, body, timestamp, receivedAt = null, parsed = parsed) {
+                when (parsed.transactionType) {
+                    TransactionType.EXPENSE -> {
+                        val expense = Expense(
+                            id = 0,
+                            amount = parsed.amount,
+                            categoryId = categoryResolution.category?.id,
+                            accountId = accountId,
+                            date = parsed.date,
+                            description = parsed.description,
+                            createdAt = now,
+                            modifiedAt = now,
+                            receipts = emptyList(),
+                            smsSourceId = null,
+                            smsBody = body,
+                            smsConfidence = parsed.confidence,
+                            smsTimestamp = timestamp,
+                            smsReviewed = false
+                        )
+                        val expenseId = expenseRepository.insertExpense(expense)
+                        enrichSmsTransactionsUseCase.markPending(TransactionType.EXPENSE, expenseId)
 
-                    // Send notification
-                    smsNotificationService.showTransactionCreatedNotification(
-                        expenseId,
-                        parsed
-                    )
-                }
+                        // Send notification
+                        smsNotificationService.showTransactionCreatedNotification(
+                            expenseId,
+                            parsed
+                        )
+                    }
 
-                TransactionType.INCOME -> {
-                    val income = Income(
-                        id = 0,
-                        amount = parsed.amount,
-                        categoryId = categoryResolution.category?.id,
-                        source = IncomeSource.OTHER,  // Default source
-                        accountId = accountId,
-                        date = parsed.date,
-                        description = parsed.description,
-                        createdAt = now,
-                        modifiedAt = now,
-                        isRecurring = false,
-                        linkedExpenseId = null,
-                        smsSourceId = null,
-                        smsBody = body,
-                        smsConfidence = parsed.confidence,
-                        smsTimestamp = timestamp,
-                        smsReviewed = false
-                    )
-                    val incomeId = incomeRepository.insertIncome(income)
-                    enrichSmsTransactionsUseCase.markPending(TransactionType.INCOME, incomeId)
+                    TransactionType.INCOME -> {
+                        val income = Income(
+                            id = 0,
+                            amount = parsed.amount,
+                            categoryId = categoryResolution.category?.id,
+                            source = IncomeSource.OTHER,  // Default source
+                            accountId = accountId,
+                            date = parsed.date,
+                            description = parsed.description,
+                            createdAt = now,
+                            modifiedAt = now,
+                            isRecurring = false,
+                            linkedExpenseId = null,
+                            smsSourceId = null,
+                            smsBody = body,
+                            smsConfidence = parsed.confidence,
+                            smsTimestamp = timestamp,
+                            smsReviewed = false
+                        )
+                        val incomeId = incomeRepository.insertIncome(income)
+                        enrichSmsTransactionsUseCase.markPending(TransactionType.INCOME, incomeId)
 
-                    // Send notification
-                    smsNotificationService.showTransactionCreatedNotification(
-                        incomeId,
-                        parsed
-                    )
+                        // Send notification
+                        smsNotificationService.showTransactionCreatedNotification(
+                            incomeId,
+                            parsed
+                        )
+                    }
                 }
             }
 

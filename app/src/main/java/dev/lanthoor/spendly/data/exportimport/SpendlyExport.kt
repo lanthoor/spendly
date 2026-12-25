@@ -19,7 +19,8 @@ data class SpendlyExport(
     val aiEnrichments: List<TransactionAiEnrichmentExport> = emptyList(),
     val receipts: List<@Contextual ReceiptExport>,
     val budgets: List<BudgetExport>,
-    val recurringTransactions: List<RecurringTransactionExport>
+    val recurringTransactions: List<RecurringTransactionExport>,
+    val importedSms: List<ImportedSmsExport> = emptyList() // Not in backups from before database version 8
 )
 
 /**
@@ -177,4 +178,12 @@ data class RecurringTransactionExport(
     val createdAt: Long,
     val modifiedAt: Long,
     val dayOfMonth: Int = 0  // Missing in backups made before it was kept
+)
+
+/** An SMS already read as a transaction, so that a scan after a restore doesn't add it again */
+@Serializable
+data class ImportedSmsExport(
+    val bodyHash: String,
+    val sender: String?,
+    val sentAt: Long
 )

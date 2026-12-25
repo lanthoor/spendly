@@ -99,6 +99,7 @@ class RecurringTransactionRepositoryImplTest {
         override fun budgetDao() = unused<BudgetDao>()
         override fun recurringTransactionDao() = unused<RecurringTransactionDao>()
         override fun accountDao() = unused<AccountDao>()
+        override fun importedSmsDao() = unused<dev.lanthoor.spendly.data.local.dao.ImportedSmsDao>()
         override fun transactionAiEnrichmentDao() = unused<TransactionAiEnrichmentDao>()
         override fun createInvalidationTracker(): InvalidationTracker = InvalidationTracker(this, "unused")
         override fun clearAllTables() = Unit

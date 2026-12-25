@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.data.repository
 
+import dev.lanthoor.spendly.data.exportimport.ImportedSmsExport
+import dev.lanthoor.spendly.data.local.entities.ImportedSmsEntity
 import dev.lanthoor.spendly.data.exportimport.AccountExport
 import dev.lanthoor.spendly.data.exportimport.BudgetExport
 import dev.lanthoor.spendly.data.exportimport.CategoryExport
@@ -268,3 +270,7 @@ fun RecurringTransactionExport.toEntity(mappings: IdMappings) = RecurringTransac
     modifiedAt = modifiedAt,
     dayOfMonth = dayOfMonth
 )
+
+fun ImportedSmsEntity.toExport() = ImportedSmsExport(bodyHash = bodyHash, sender = sender, sentAt = sentAt)
+
+fun ImportedSmsExport.toEntity() = ImportedSmsEntity(bodyHash = bodyHash, sender = sender, sentAt = sentAt)

@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.di
 
+import dev.lanthoor.spendly.data.repository.ImportedSmsRepositoryImpl
+import dev.lanthoor.spendly.domain.repository.ImportedSmsRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -139,4 +141,10 @@ abstract class RepositoryModule {
     abstract fun bindScreenLockRepository(
         impl: ScreenLockRepositoryImpl
     ): ScreenLockRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindImportedSmsRepository(
+        impl: ImportedSmsRepositoryImpl
+    ): ImportedSmsRepository
 }

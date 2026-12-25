@@ -26,13 +26,11 @@ import dev.lanthoor.spendly.domain.repository.ExpenseRepository
 import dev.lanthoor.spendly.domain.repository.IncomeRepository
 import dev.lanthoor.spendly.domain.repository.PreferencesRepository
 import dev.lanthoor.spendly.utils.SmsAccountMatcher
-import dev.lanthoor.spendly.utils.SmsDuplicateDetector
-import dev.lanthoor.spendly.utils.SmsFingerprintFactory
-import dev.lanthoor.spendly.utils.SmsFingerprintPreload
 import dev.lanthoor.spendly.utils.SmsCategoryMatcher
 import dev.lanthoor.spendly.utils.SmsParser
 import dev.lanthoor.spendly.core.model.finance.TransactionType
 import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
+import dev.lanthoor.spendly.domain.usecase.transactions.SmsImportFilter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
@@ -42,7 +40,7 @@ import kotlinx.coroutines.withContext
  * Worker to scan historical SMS messages on device and create transactions for eligible messages.
  *
  * - Respects known bank senders via SmsParser.isKnownBankSender
- * - Skips messages already represented in DB by strict/semantic SMS fingerprints
+ * - Skips messages read before, even if their transaction has since been deleted
  * - Runs as foreground with a progress notification and supports cancel/pause/resume via broadcast receiver
  */
 @HiltWorker
@@ -54,7 +52,8 @@ class HistoricalSmsScanWorker @AssistedInject constructor(
     private val categoryRepository: CategoryRepository,
     private val accountRepository: AccountRepository,
     private val preferencesRepository: PreferencesRepository,
-    private val enrichSmsTransactionsUseCase: EnrichSmsTransactionsUseCase
+    private val enrichSmsTransactionsUseCase: EnrichSmsTransactionsUseCase,
+    private val smsImportFilter: SmsImportFilter
 ) : CoroutineWorker(appContext, workerParams) {
 
     companion object {
@@ -76,15 +75,10 @@ class HistoricalSmsScanWorker @AssistedInject constructor(
             val enabled = preferencesRepository.getSmsAutoDetectionEnabled().first()
             if (!enabled) return@withContext Result.success()
 
-            // Load already-created SMS metadata from existing expenses/income
-            val expenseSnapshot = expenseRepository.getSmsLinkedExpensesSince(0L)
-            val incomeSnapshot = incomeRepository.getSmsLinkedIncomeSince(0L)
-            val duplicateDetector = SmsDuplicateDetector()
-
-            val existingFingerprints =
-                SmsFingerprintPreload.fromExpenses(expenseSnapshot) +
-                    SmsFingerprintPreload.fromIncome(incomeSnapshot)
-            duplicateDetector.preload(existingFingerprints)
+            smsImportFilter.preload(
+                expenseRepository.getSmsLinkedExpensesSince(0L),
+                incomeRepository.getSmsLinkedIncomeSince(0L)
+            )
 
             // Query SMS inbox
             val resolver: ContentResolver = applicationContext.contentResolver
@@ -93,7 +87,8 @@ class HistoricalSmsScanWorker @AssistedInject constructor(
                 Telephony.Sms._ID,
                 Telephony.Sms.ADDRESS,
                 Telephony.Sms.BODY,
-                Telephony.Sms.DATE
+                Telephony.Sms.DATE,
+                Telephony.Sms.DATE_SENT
             )
 
             val cursor: Cursor? = resolver.query(uri, projection, null, null, "date DESC")
@@ -115,7 +110,10 @@ class HistoricalSmsScanWorker @AssistedInject constructor(
             while (cursor.moveToNext()) {
                 val sender = cursor.getString(1) ?: ""
                 val body = cursor.getString(2) ?: ""
-                val date = cursor.getLong(3)
+                val receivedAt = cursor.getLong(3)
+                // The time a live message carries. 0 where the messaging app didn't keep it.
+                val sentAt = cursor.getLong(4).takeIf { it > 0 }
+                val date = sentAt ?: receivedAt
 
                 // Progress update (debounced to once per 5 seconds)
                 processed++
@@ -130,18 +128,6 @@ class HistoricalSmsScanWorker @AssistedInject constructor(
 
                 // Attempt parse
                 val parsed = SmsParser.parseBankSms(body, sender, date) ?: continue
-
-                val fingerprint = SmsFingerprintFactory.create(
-                    sender = sender,
-                    body = body,
-                    timestamp = date,
-                    parsed = parsed
-                )
-                val duplicateReason = duplicateDetector.findDuplicateReason(fingerprint)
-                if (duplicateReason != null) {
-                    Log.d(TAG, "dedup hit ${duplicateReason.name.lowercase()}")
-                    continue
-                }
 
                 // Create transaction similar to SmsTransactionCreationWorker
                 val categoryResolution = SmsCategoryMatcher.resolveCategory(
@@ -166,54 +152,53 @@ class HistoricalSmsScanWorker @AssistedInject constructor(
                 )
                 val accountId = matchedAccountId ?: defaultAccountId
 
-                when (parsed.transactionType) {
-                    TransactionType.EXPENSE -> {
-                        val expense = Expense(
-                            id = 0,
-                            amount = parsed.amount,
-                            categoryId = categoryResolution.category?.id,
-                            accountId = accountId,
-                            date = parsed.date,
-                            description = parsed.description,
-                            createdAt = now,
-                            modifiedAt = now,
-                            receipts = emptyList(),
-                            smsSourceId = null,
-                            smsBody = body,
-                            smsConfidence = parsed.confidence,
-                            smsTimestamp = date,
-                            smsReviewed = false
-                        )
-                        val expenseId = expenseRepository.insertExpense(expense)
-                        enrichSmsTransactionsUseCase.markPending(TransactionType.EXPENSE, expenseId)
-                    }
+                smsImportFilter.import(sender, body, sentAt, receivedAt, parsed) {
+                    when (parsed.transactionType) {
+                        TransactionType.EXPENSE -> {
+                            val expense = Expense(
+                                id = 0,
+                                amount = parsed.amount,
+                                categoryId = categoryResolution.category?.id,
+                                accountId = accountId,
+                                date = parsed.date,
+                                description = parsed.description,
+                                createdAt = now,
+                                modifiedAt = now,
+                                receipts = emptyList(),
+                                smsSourceId = null,
+                                smsBody = body,
+                                smsConfidence = parsed.confidence,
+                                smsTimestamp = date,
+                                smsReviewed = false
+                            )
+                            val expenseId = expenseRepository.insertExpense(expense)
+                            enrichSmsTransactionsUseCase.markPending(TransactionType.EXPENSE, expenseId)
+                        }
 
-                    TransactionType.INCOME -> {
-                        val income = Income(
-                            id = 0,
-                            amount = parsed.amount,
-                            categoryId = categoryResolution.category?.id,
-                            source = dev.lanthoor.spendly.core.model.finance.IncomeSource.OTHER,
-                            accountId = accountId,
-                            date = parsed.date,
-                            description = parsed.description,
-                            createdAt = now,
-                            modifiedAt = now,
-                            isRecurring = false,
-                            linkedExpenseId = null,
-                            smsSourceId = null,
-                            smsBody = body,
-                            smsConfidence = parsed.confidence,
-                            smsTimestamp = date,
-                            smsReviewed = false
-                        )
-                        val incomeId = incomeRepository.insertIncome(income)
-                        enrichSmsTransactionsUseCase.markPending(TransactionType.INCOME, incomeId)
+                        TransactionType.INCOME -> {
+                            val income = Income(
+                                id = 0,
+                                amount = parsed.amount,
+                                categoryId = categoryResolution.category?.id,
+                                source = dev.lanthoor.spendly.core.model.finance.IncomeSource.OTHER,
+                                accountId = accountId,
+                                date = parsed.date,
+                                description = parsed.description,
+                                createdAt = now,
+                                modifiedAt = now,
+                                isRecurring = false,
+                                linkedExpenseId = null,
+                                smsSourceId = null,
+                                smsBody = body,
+                                smsConfidence = parsed.confidence,
+                                smsTimestamp = date,
+                                smsReviewed = false
+                            )
+                            val incomeId = incomeRepository.insertIncome(income)
+                            enrichSmsTransactionsUseCase.markPending(TransactionType.INCOME, incomeId)
+                        }
                     }
                 }
-
-                // Mark seen to avoid duplicates within this run
-                duplicateDetector.markSeen(fingerprint)
 
                 // Check for cancellation
                 if (isStopped) {

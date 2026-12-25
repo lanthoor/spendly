@@ -16,6 +16,7 @@ import dev.lanthoor.spendly.data.local.dao.AccountDao
 import dev.lanthoor.spendly.data.local.dao.BudgetDao
 import dev.lanthoor.spendly.data.local.dao.CategoryDao
 import dev.lanthoor.spendly.data.local.dao.ExpenseDao
+import dev.lanthoor.spendly.data.local.dao.ImportedSmsDao
 import dev.lanthoor.spendly.data.local.dao.IncomeDao
 import dev.lanthoor.spendly.data.local.dao.ReceiptDao
 import dev.lanthoor.spendly.data.local.dao.RecurringTransactionDao
@@ -68,6 +69,7 @@ class ExportImportRepositoryImpl @Inject constructor(
     private val budgetDao: BudgetDao,
     private val recurringTransactionDao: RecurringTransactionDao,
     private val transactionAiEnrichmentDao: TransactionAiEnrichmentDao,
+    private val importedSmsDao: ImportedSmsDao,
     private val enrichSmsTransactionsUseCase: EnrichSmsTransactionsUseCase,
     private val database: SpendlyDatabase,
     @param:ApplicationContext private val context: Context
@@ -88,6 +90,7 @@ class ExportImportRepositoryImpl @Inject constructor(
         budgetDao = budgetDao,
         recurringTransactionDao = recurringTransactionDao,
         transactionAiEnrichmentDao = transactionAiEnrichmentDao,
+        importedSmsDao = importedSmsDao,
         context = context
     )
 
@@ -112,6 +115,7 @@ class ExportImportRepositoryImpl @Inject constructor(
             val budgets = budgetDao.getAllSnapshot()
             val recurring = recurringTransactionDao.getAllSnapshot()
             val aiEnrichments = transactionAiEnrichmentDao.getAllSnapshot()
+            val importedSms = importedSmsDao.getAllSnapshot()
 
             // Each file is read only when the backup gets to it, so one is in memory at a time (10-95%)
             val receiptExports = object : AbstractList<ReceiptExport>() {
@@ -152,7 +156,8 @@ class ExportImportRepositoryImpl @Inject constructor(
                 aiEnrichments = aiEnrichments.map { it.toExport() },
                 receipts = receiptExports,
                 budgets = budgets.map { it.toExport() },
-                recurringTransactions = recurring.map { it.toExport() }
+                recurringTransactions = recurring.map { it.toExport() },
+                importedSms = importedSms.map { it.toExport() }
             )
 
             val bytesWritten = writeBackup(export, outputStream, onProgress)
@@ -323,6 +328,7 @@ class ExportImportRepositoryImpl @Inject constructor(
             importOperations.importRecurringTransactions(export.recurringTransactions, idMappings)
 
             importOperations.importAiEnrichments(export.aiEnrichments, idMappings)
+            importOperations.importReadSms(export)
 
             // Phase 10: Finalize (98%)
             currentCoroutineContext().ensureActive()
