@@ -3,6 +3,7 @@ package dev.lanthoor.spendly.ui.screens.editor
 import dev.lanthoor.spendly.core.model.finance.IncomeSource
 import dev.lanthoor.spendly.core.model.finance.TransactionType
 import dev.lanthoor.spendly.core.ui.format.amountInputText
+import dev.lanthoor.spendly.core.ui.format.isSameAmount
 import dev.lanthoor.spendly.core.ui.format.parseAmountInput
 import dev.lanthoor.spendly.domain.model.Account
 import dev.lanthoor.spendly.domain.model.Category
@@ -11,6 +12,7 @@ import dev.lanthoor.spendly.domain.model.Income
 
 internal const val MAX_NOTE_LENGTH = 200
 private const val REFUND_ID = 108L
+private const val MILLIS_PER_MINUTE = 60_000L
 
 private val sourceByCategory = mapOf(
     Category.SALARY_CATEGORY_ID to IncomeSource.SALARY,
@@ -33,6 +35,19 @@ data class TransactionForm(
     val smsBody: String? = null
 ) {
     val amountInPaise: Long? get() = parseAmountInput(amount)
+
+    /**
+     * True when the two would not save the same thing. A time counts to the minute, which is all the
+     * form shows and lets anyone set.
+     */
+    fun differsFrom(start: TransactionForm): Boolean =
+        type != start.type ||
+            !isSameAmount(amount, start.amount) ||
+            categoryId != start.categoryId ||
+            accountId != start.accountId ||
+            date / MILLIS_PER_MINUTE != start.date / MILLIS_PER_MINUTE ||
+            note.trim() != start.note.trim() ||
+            refundForId != start.refundForId
 
     /** A refund can point at the expense it pays back. A link made earlier always stays visible. */
     val canLinkExpense: Boolean

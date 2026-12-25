@@ -97,4 +97,23 @@ class TransactionFormTest {
         assertEquals(100_000L, choices.budgetLeft(form, editedId = 2))
         assertNull(choices.budgetLeft(form.copy(categoryId = 6), editedId = null))
     }
+
+    @Test
+    fun `differs only in what would be saved differently`() {
+        val start = TransactionForm(amount = "250", date = 600_000, note = "Milk")
+        assertFalse(start.differsFrom(start))
+        assertFalse(start.copy(amount = "250.00", date = 600_000 + 59_000, note = " Milk ").differsFrom(start))
+
+        val changes = listOf(
+            start.withType(TransactionType.INCOME),
+            start.copy(amount = "251"),
+            start.copy(amount = ""),
+            start.copy(categoryId = 2),
+            start.copy(accountId = 2),
+            start.copy(date = 660_000),
+            start.copy(note = "Bread"),
+            start.copy(refundForId = 1)
+        )
+        changes.forEach { assertTrue(it.toString(), it.differsFrom(start)) }
+    }
 }

@@ -58,6 +58,7 @@ import dev.lanthoor.spendly.core.ui.format.withDate
 import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.ui.components.AccountSheet
 import dev.lanthoor.spendly.ui.components.DatePickerPopup
+import dev.lanthoor.spendly.ui.components.DiscardOnBack
 import dev.lanthoor.spendly.ui.components.FittedText
 import dev.lanthoor.spendly.ui.components.PrimaryButton
 import dev.lanthoor.spendly.ui.components.SegmentedControl
@@ -65,6 +66,7 @@ import dev.lanthoor.spendly.ui.components.SpendlyIconButton
 import dev.lanthoor.spendly.ui.components.SpendlyIcons
 import dev.lanthoor.spendly.ui.components.icon
 import dev.lanthoor.spendly.ui.components.label
+import dev.lanthoor.spendly.ui.components.rememberDiscardGuard
 import dev.lanthoor.spendly.ui.components.shortDay
 import dev.lanthoor.spendly.ui.screens.editor.components.CategoryLayout
 import dev.lanthoor.spendly.ui.screens.editor.components.CategoryTiles
@@ -86,6 +88,8 @@ fun AddTransactionScreen(onClose: () -> Unit, viewModel: TransactionEditorViewMo
     val category = choices.categories.find { it.id == form.categoryId }
 
     EditorEvents(viewModel, isNew = true, onClose)
+    val guard = rememberDiscardGuard(!isSaving && viewModel.hasChanges(form, pendingReceipts.size), onClose)
+    DiscardOnBack(guard)
 
     Column(
         Modifier
@@ -95,7 +99,7 @@ fun AddTransactionScreen(onClose: () -> Unit, viewModel: TransactionEditorViewMo
             .navigationBarsPadding()
             .imePadding()
     ) {
-        AddHeader(form.type, { type -> viewModel.update { it.withType(type) } }, onClose)
+        AddHeader(form.type, { type -> viewModel.update { it.withType(type) } }, guard::leave)
         CategoryLayout(
             modifier = Modifier
                 .weight(1f)

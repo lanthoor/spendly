@@ -116,4 +116,15 @@ class RecurringTransactionListScreenTest : ScreenTest() {
         tap(text(R.string.button_try_again))
         sees("Rent")
     }
+
+    @Test
+    fun aHalfFilledRecurringTransaction_asksBeforeItIsDropped() {
+        open()
+        tap(text(R.string.title_add_recurring))
+        type(text(R.string.label_note), "Milk")
+        tap(text(R.string.button_cancel))
+        sees(text(R.string.title_confirm_discard))
+        tap(text(R.string.button_discard))
+        doesNotSee(text(R.string.label_repeats))
+    }
 }

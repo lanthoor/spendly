@@ -28,6 +28,10 @@ fun amountInputText(paise: Long): String {
 /** True while [text] can still become an amount: up to nine digits, then up to two after the point. */
 fun isAmountInput(text: String): Boolean = amountInProgress.matches(text)
 
+/** True when two typed amounts say the same: "250" and "250.00" do. */
+fun isSameAmount(first: String, second: String): Boolean =
+    first == second || parseAmountInput(first)?.let { it == parseAmountInput(second) } == true
+
 /** Reads a typed amount, or null when it isn't one or isn't more than zero. */
 fun parseAmountInput(text: String): Long? = try {
     CurrencyUtils.parseRupeesToPaise(if (text.startsWith(".")) "0$text" else text).takeIf { it > 0 }

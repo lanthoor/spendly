@@ -13,8 +13,16 @@ import dev.lanthoor.spendly.testing.ScreenTest
 import dev.lanthoor.spendly.testing.expense
 import dev.lanthoor.spendly.testing.income
 import dev.lanthoor.spendly.testing.recurring
+import androidx.test.espresso.Espresso
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import org.junit.Assert.assertEquals
 import org.junit.Test
+
+private const val SWIPE_PIXELS = 2_000f
+private const val SWIPE_MILLIS = 100L
 
 class AccountListScreenTest : ScreenTest() {
     private fun account(id: Long, name: String, type: AccountType) = Account(
@@ -145,5 +153,40 @@ class AccountListScreenTest : ScreenTest() {
         accounts.table.isBroken = false
         tap(text(R.string.button_try_again))
         sees("Travel card")
+    }
+
+    @Test
+    fun aHalfFilledAccount_isNotDroppedByCancelBackOrASwipe() {
+        open()
+        tap(text(R.string.title_add_account))
+        type(text(R.string.label_name), "Savings jar")
+
+        tap(text(R.string.button_cancel))
+        sees(text(R.string.title_confirm_discard))
+        tap(text(R.string.button_keep_editing))
+
+        Espresso.pressBack()
+        sees(text(R.string.title_confirm_discard))
+        tap(text(R.string.button_keep_editing))
+
+        compose.onNodeWithText(text(R.string.label_colour)).performTouchInput {
+            swipe(center, center + Offset(0f, SWIPE_PIXELS), SWIPE_MILLIS)
+        }
+        sees(text(R.string.title_confirm_discard))
+        tap(text(R.string.button_keep_editing))
+        sees("Savings jar")
+
+        Espresso.pressBack()
+        tap(text(R.string.button_discard))
+        doesNotSee("Savings jar", text(R.string.label_colour))
+    }
+
+    @Test
+    fun anUntouchedAccount_closesOnBackWithoutAsking() {
+        open()
+        tap("Paytm")
+        sees(text(R.string.title_edit_account))
+        Espresso.pressBack()
+        doesNotSee(text(R.string.title_edit_account), text(R.string.title_confirm_discard))
     }
 }

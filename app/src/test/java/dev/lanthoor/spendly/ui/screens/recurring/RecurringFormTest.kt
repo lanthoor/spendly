@@ -5,6 +5,8 @@ import dev.lanthoor.spendly.core.model.finance.TransactionType
 import dev.lanthoor.spendly.core.ui.format.startMillis
 import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.domain.model.RecurringTransaction
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -77,5 +79,29 @@ class RecurringFormTest {
         val later = rent.copy(id = 8, nextDate = LocalDate.of(2027, 1, 1).startMillis())
         val months = listOf(later, rent).byMonth()
         assertEquals(listOf(YearMonth.of(2026, 2), YearMonth.of(2027, 1)), months.keys.toList())
+    }
+
+    @Test
+    fun `is changed only while something differs from how it opened`() {
+        val blank = RecurringForm()
+        val opened = RecurringForm.of(rent)
+        assertFalse(blank.isChanged(today))
+        assertFalse(opened.isChanged(today))
+        assertFalse(opened.copy(amount = "14000.00", note = " House rent ").isChanged(today))
+        // Picking the day it would have had anyway changes nothing
+        assertFalse(blank.copy(pickedDate = blank.nextDate(today) + 1).isChanged(today))
+
+        val changes = listOf(
+            blank.withType(TransactionType.INCOME),
+            blank.copy(amount = "5"),
+            blank.copy(categoryId = 2),
+            blank.copy(accountId = 2),
+            blank.copy(note = "Milk"),
+            blank.copy(frequency = RecurringFrequency.DAILY),
+            blank.copy(pickedDate = LocalDate.of(2026, 3, 9).startMillis()),
+            opened.copy(amount = "14001")
+        )
+        changes.forEach { assertTrue(it.toString(), it.isChanged(today)) }
+        assertFalse(opened.copy(amount = "1", isBusy = true).isChanged(today))
     }
 }

@@ -41,4 +41,19 @@ class BudgetFormTest {
         assertEquals(listOf(1L, categories[1].id), budgetChoices(categories, taken, food).map { it?.id })
         assertEquals(listOf(null, 1L), budgetChoices(categories.take(1), emptyList(), null).map { it?.id })
     }
+
+    @Test
+    fun `is changed only while something differs from how it opened`() {
+        assertFalse(BudgetForm(categoryId = 2).isChanged)
+        assertFalse(BudgetForm(food).isChanged)
+        assertFalse(BudgetForm(food).copy(amount = "5000.00").isChanged)
+
+        assertTrue(BudgetForm(categoryId = 2).copy(amount = "1").isChanged)
+        assertTrue(BudgetForm(categoryId = 2).copy(categoryId = null).isChanged)
+        assertTrue(BudgetForm(food).copy(amount = "6000").isChanged)
+        assertTrue(BudgetForm(food).copy(amount = "").isChanged)
+        assertTrue(BudgetForm(food).copy(categoryId = 2).isChanged)
+        assertFalse(BudgetForm(food).copy(categoryId = 2).copy(categoryId = food.categoryId).isChanged)
+        assertFalse(BudgetForm(food).copy(amount = "6000", isBusy = true).isChanged)
+    }
 }

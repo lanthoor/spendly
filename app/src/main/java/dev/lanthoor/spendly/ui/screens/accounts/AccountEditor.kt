@@ -47,6 +47,7 @@ import dev.lanthoor.spendly.ui.components.SpendlyIcons
 import dev.lanthoor.spendly.ui.components.SpendlySheet
 import dev.lanthoor.spendly.ui.components.icon
 import dev.lanthoor.spendly.ui.components.label
+import dev.lanthoor.spendly.ui.components.rememberDiscardGuard
 
 /** The sheet that adds or changes an account, with the choices it opens. */
 @Composable
@@ -56,9 +57,12 @@ internal fun AccountEditor(viewModel: AccountViewModel, accounts: List<AccountSu
     var isChoosingType by remember { mutableStateOf(false) }
     var isDeleting by remember { mutableStateOf(false) }
 
+    val guard = rememberDiscardGuard(form.isChanged, viewModel::close)
+
     SpendlySheet(
         title = stringResource(if (form.original == null) R.string.title_add_account else R.string.title_edit_account),
         onDismiss = viewModel::close,
+        guard = guard,
         headerAction = {
             if (form.canDelete) {
                 SpendlyIconButton(
@@ -70,7 +74,7 @@ internal fun AccountEditor(viewModel: AccountViewModel, accounts: List<AccountSu
             }
         },
         buttons = {
-            SecondaryButton(stringResource(R.string.button_cancel), viewModel::close, Modifier.weight(1f))
+            SecondaryButton(stringResource(R.string.button_cancel), guard::leave, Modifier.weight(1f))
             PrimaryButton(
                 text = stringResource(if (form.original == null) R.string.title_add_account else R.string.button_save),
                 onClick = viewModel::save,

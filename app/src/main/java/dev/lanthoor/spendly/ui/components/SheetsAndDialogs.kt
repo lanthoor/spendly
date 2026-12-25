@@ -1,16 +1,20 @@
 package dev.lanthoor.spendly.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -22,9 +26,16 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,12 +60,22 @@ fun SpendlySheet(
     modifier: Modifier = Modifier,
     isScrollable: Boolean = true,
     headerAction: @Composable () -> Unit = {},
+    guard: DiscardGuard? = null,
     buttons: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val currentGuard by rememberUpdatedState(guard)
+    // Swiping down, a tap outside and the screen reader's dismiss all ask here before the sheet hides
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { it != SheetValue.Hidden || currentGuard?.mayClose() != false }
+    )
+    val hasChanges = guard?.hasChanges == true
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        onDismissRequest = { if (guard?.mayClose() != false) onDismiss() },
+        sheetState = sheetState,
+        // Back is taken over below while there is something to lose, so the sheet doesn't start to close
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !hasChanges),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -69,6 +90,7 @@ fun SpendlySheet(
         },
         modifier = modifier
     ) {
+        if (guard != null) DiscardOnBack(guard)
         Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp)) {
             Row(
                 modifier = Modifier
@@ -221,6 +243,47 @@ fun SpendlyDialog(
             }
         }
     }
+}
+
+/** A [DiscardGuard] for the form on screen, with the question it asks. */
+@Composable
+fun rememberDiscardGuard(isChanged: Boolean, onClose: () -> Unit): DiscardGuard {
+    val changed by rememberUpdatedState(isChanged)
+    val close by rememberUpdatedState(onClose)
+    val asking = rememberSaveable { mutableStateOf(false) }
+    val guard = remember { DiscardGuard({ changed }, { close() }, asking) }
+    if (guard.isAsking) DiscardDialog(onKeep = guard::keepEditing, onDiscard = guard::discard)
+    return guard
+}
+
+/** Asks on Back while there is something to lose. A keyboard that is up gets the first Back, as anywhere. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun DiscardOnBack(guard: DiscardGuard) {
+    // Taken over only once the keyboard has gone, or this would come before the keyboard's own Back
+    BackHandler(enabled = guard.hasChanges && !WindowInsets.isImeVisible, onBack = guard::leave)
+}
+
+@Composable
+private fun DiscardDialog(onKeep: () -> Unit, onDiscard: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    SpendlyDialog(
+        title = stringResource(R.string.title_confirm_discard),
+        message = stringResource(R.string.msg_confirm_discard),
+        onDismiss = onKeep,
+        icon = SpendlyIcons.Warning,
+        iconTint = scheme.error,
+        iconBackground = MaterialTheme.spendlyColors.dangerTile,
+        buttons = {
+            QuietButton(text = stringResource(R.string.button_keep_editing), onClick = onKeep)
+            PrimaryButton(
+                text = stringResource(R.string.button_discard),
+                onClick = onDiscard,
+                color = scheme.error,
+                contentColor = scheme.onError
+            )
+        }
+    )
 }
 
 /** Asks before something is deleted for good. */

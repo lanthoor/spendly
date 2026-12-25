@@ -40,6 +40,7 @@ import dev.lanthoor.spendly.ui.components.CategorySheet
 import dev.lanthoor.spendly.ui.components.CategoryTile
 import dev.lanthoor.spendly.ui.components.DateTimeFields
 import dev.lanthoor.spendly.ui.components.DeleteDialog
+import dev.lanthoor.spendly.ui.components.DiscardOnBack
 import dev.lanthoor.spendly.ui.components.InputField
 import dev.lanthoor.spendly.ui.components.LoadFailedState
 import dev.lanthoor.spendly.ui.components.LoadingIndicator
@@ -50,6 +51,7 @@ import dev.lanthoor.spendly.ui.components.SpendlyIconButton
 import dev.lanthoor.spendly.ui.components.SpendlyIcons
 import dev.lanthoor.spendly.ui.components.SpendlyTopAppBar
 import dev.lanthoor.spendly.ui.components.icon
+import dev.lanthoor.spendly.ui.components.rememberDiscardGuard
 import dev.lanthoor.spendly.ui.screens.editor.components.ReceiptAdder
 import dev.lanthoor.spendly.ui.screens.editor.components.ReceiptTiles
 import dev.lanthoor.spendly.ui.screens.editor.components.RefundSheet
@@ -67,6 +69,10 @@ fun EditTransactionScreen(
     var picker by remember { mutableStateOf<EditPicker?>(null) }
     val isExpense = type == TransactionType.EXPENSE
     EditorEvents(viewModel, isNew = false, onClose)
+    val form by viewModel.form.collectAsStateWithLifecycle()
+    val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
+    val guard = rememberDiscardGuard(!isSaving && viewModel.hasChanges(form), onClose)
+    DiscardOnBack(guard)
 
     Column(
         Modifier
@@ -77,7 +83,7 @@ fun EditTransactionScreen(
     ) {
         SpendlyTopAppBar(
             title = stringResource(if (isExpense) R.string.screen_edit_expense_title else R.string.screen_edit_income_title),
-            onBack = onClose,
+            onBack = guard::leave,
             actions = {
                 if (status == EditorStatus.READY) {
                     SpendlyIconButton(

@@ -8,6 +8,10 @@
     <string name="button_close">Close</string>
     <string name="button_ok">OK</string>
     <string name="button_cancel">Cancel</string>
+    <string name="title_confirm_discard">Discard changes?</string>
+    <string name="msg_confirm_discard">What you entered here has not been saved.</string>
+    <string name="button_keep_editing">Keep editing</string>
+    <string name="button_discard">Discard</string>
     <string name="button_save">Save</string>
     <string name="button_delete">Delete</string>
     <string name="button_apply">Apply</string>

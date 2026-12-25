@@ -26,6 +26,7 @@ import dev.lanthoor.spendly.ui.components.SecondaryButton
 import dev.lanthoor.spendly.ui.components.SpendlyIconButton
 import dev.lanthoor.spendly.ui.components.SpendlyIcons
 import dev.lanthoor.spendly.ui.components.SpendlySheet
+import dev.lanthoor.spendly.ui.components.rememberDiscardGuard
 
 /** The sheet that adds or changes a budget, with the choices it opens. */
 @Composable
@@ -37,9 +38,12 @@ internal fun BudgetEditor(viewModel: BudgetViewModel, state: BudgetListState.Suc
     var isChoosing by remember { mutableStateOf(false) }
     var isDeleting by remember { mutableStateOf(false) }
 
+    val guard = rememberDiscardGuard(form.isChanged, viewModel::close)
+
     SpendlySheet(
         title = stringResource(if (isNew) R.string.title_add_budget else R.string.title_edit_budget),
         onDismiss = viewModel::close,
+        guard = guard,
         headerAction = {
             if (!isNew) {
                 SpendlyIconButton(
@@ -51,7 +55,7 @@ internal fun BudgetEditor(viewModel: BudgetViewModel, state: BudgetListState.Suc
             }
         },
         buttons = {
-            SecondaryButton(stringResource(R.string.button_cancel), viewModel::close, Modifier.weight(1f))
+            SecondaryButton(stringResource(R.string.button_cancel), guard::leave, Modifier.weight(1f))
             PrimaryButton(
                 text = stringResource(if (isNew) R.string.title_add_budget else R.string.button_save),
                 onClick = viewModel::save,
