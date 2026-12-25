@@ -28,6 +28,8 @@ import com.adamglin.phosphoricons.regular.ListBullets
 import com.adamglin.phosphoricons.regular.LockSimple
 import com.adamglin.phosphoricons.regular.MagicWand
 import com.adamglin.phosphoricons.regular.MagnifyingGlass
+import com.adamglin.phosphoricons.regular.MagnifyingGlassMinus
+import com.adamglin.phosphoricons.regular.MagnifyingGlassPlus
 import com.adamglin.phosphoricons.regular.Money
 import com.adamglin.phosphoricons.regular.NotePencil
 import com.adamglin.phosphoricons.regular.Paperclip
@@ -57,6 +59,8 @@ object SpendlyIcons {
     val Expand get() = PhosphorIcons.Regular.CaretDown
     val Back get() = PhosphorIcons.Regular.ArrowLeft
     val Close get() = PhosphorIcons.Regular.X
+    val ZoomIn get() = PhosphorIcons.Regular.MagnifyingGlassPlus
+    val ZoomOut get() = PhosphorIcons.Regular.MagnifyingGlassMinus
     val Search get() = PhosphorIcons.Regular.MagnifyingGlass
     val Filter get() = PhosphorIcons.Regular.FunnelSimple
     val AiDetails get() = PhosphorIcons.Regular.MagicWand
