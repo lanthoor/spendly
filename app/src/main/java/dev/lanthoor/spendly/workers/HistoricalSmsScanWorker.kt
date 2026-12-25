@@ -216,7 +216,8 @@ class HistoricalSmsScanWorker @AssistedInject constructor(
             Result.success()
         } catch (e: Exception) {
             Log.e(TAG, "Exception scanning historical SMS", e)
-            Result.retry()
+            // Ending here frees the Scan button. A retry would keep it off while waiting to run again.
+            Result.failure()
         }
     }
 
