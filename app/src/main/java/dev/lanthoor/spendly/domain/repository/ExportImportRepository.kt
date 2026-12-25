@@ -42,7 +42,7 @@ interface ExportImportRepository {
 }
 
 /** Why a backup could not be saved or restored, as far as that can be explained. */
-enum class BackupProblem { TOO_LARGE, NOT_ENOUGH_MEMORY, NO_SPACE, NOT_A_BACKUP, CANNOT_OPEN, OTHER }
+enum class BackupProblem { TOO_LARGE, NOT_ENOUGH_MEMORY, NO_SPACE, NOT_A_BACKUP, CANNOT_OPEN, INTERRUPTED, OTHER }
 
 /**
  * Progress states for export operation

@@ -20,6 +20,9 @@ object FileUtils {
     /** Where a restore keeps receipt pictures until the backup has been read. */
     const val RESTORING_DIRECTORY = "receipts-restoring"
 
+    /** Where, in the cache, a backup is put together before it is copied to the chosen file. */
+    const val BACKUP_DRAFT = "backup-draft.json"
+
     const val MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024L // 5MB
 
     /**

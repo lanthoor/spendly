@@ -35,6 +35,7 @@ internal fun BackupProblem.exportText(): Int = when (this) {
     BackupProblem.NO_SPACE -> R.string.error_export_no_space
     BackupProblem.TOO_LARGE -> R.string.error_export_too_large
     BackupProblem.NOT_ENOUGH_MEMORY -> R.string.error_export_memory
+    BackupProblem.INTERRUPTED -> R.string.error_export_interrupted
     else -> R.string.error_export_other
 }
 
@@ -44,5 +45,6 @@ internal fun BackupProblem.importText(): Int = when (this) {
     BackupProblem.TOO_LARGE -> R.string.error_import_too_large
     BackupProblem.NOT_ENOUGH_MEMORY -> R.string.error_import_memory
     BackupProblem.CANNOT_OPEN -> R.string.error_import_cannot_open
+    BackupProblem.INTERRUPTED -> R.string.error_import_interrupted
     BackupProblem.NO_SPACE, BackupProblem.OTHER -> R.string.error_import_other
 }

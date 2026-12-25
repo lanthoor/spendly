@@ -50,7 +50,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val TAG = "ExportImportRepository"
-private const val BACKUP_DRAFT = "backup-draft.json"
 
 // Shared by export and import, so every backup the app writes can be restored
 private const val MAX_BACKUP_SIZE_MB = 500
@@ -191,7 +190,7 @@ class ExportImportRepositoryImpl @Inject constructor(
         outputStream: OutputStream,
         onProgress: (ExportProgress) -> Unit
     ): Long? {
-        val draft = File(context.cacheDir, BACKUP_DRAFT)
+        val draft = File(context.cacheDir, FileUtils.BACKUP_DRAFT)
         try {
             draft.outputStream().buffered().use { json.encodeToStream(export, it) }
             val size = draft.length()

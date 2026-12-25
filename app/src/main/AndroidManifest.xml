@@ -69,6 +69,12 @@
             </intent-filter>
         </receiver>
 
+        <!-- Keeps a backup or restore going when the app is left -->
+        <service
+            android:name=".workers.BackupService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <!-- Foreground service for WorkManager - required for historical SMS scanning -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"

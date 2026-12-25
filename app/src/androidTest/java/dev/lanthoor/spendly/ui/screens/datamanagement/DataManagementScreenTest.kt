@@ -5,6 +5,11 @@ import android.text.format.Formatter
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.lanthoor.spendly.workers.BackupNote
+import dev.lanthoor.spendly.workers.BackupPhone
+import dev.lanthoor.spendly.workers.BackupRunner
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.domain.repository.BackupProblem
 import dev.lanthoor.spendly.domain.repository.ExportImportRepository
@@ -59,15 +64,34 @@ class DataManagementScreenTest : ScreenTest() {
 
     private fun open() {
         phone.pickedFile = Uri.fromFile(backup)
-        val categories = FakeCategories()
-        val viewModel = DataManagementViewModel(
+        val runner = BackupRunner(
             repository,
             EnrichSmsTransactionsUseCase(
-                categories, FakeExpenses(), FakeIncomes(), FakePreferences(), FakeAiDetails(), FakeAi(),
+                FakeCategories(), FakeExpenses(), FakeIncomes(), FakePreferences(), FakeAiDetails(), FakeAi(),
                 AiEnrichmentEngine()
-            )
+            ),
+            FilesOnly(),
+            CoroutineScope(SupervisorJob())
         )
-        show { DataManagementScreen({}, viewModel) }
+        val viewModel = DataManagementViewModel(runner)
+        show {
+            DataManagementScreen({}, viewModel)
+            BackupDialogHost(viewModel)
+        }
+    }
+
+    /** Reads and writes the chosen files, and leaves the app's own services and notifications alone. */
+    private inner class FilesOnly : BackupPhone {
+        override var note: BackupNote? = null
+        override fun openOutput(uri: String) = app.contentResolver.openOutputStream(Uri.parse(uri))
+        override fun openInput(uri: String) = app.contentResolver.openInputStream(Uri.parse(uri))
+        override fun keepAccess(uri: String) = Unit
+        override fun dropAccess(uri: String) = Unit
+        override fun delete(uri: String) = Unit
+        override fun keepRunning() = Unit
+        override fun discardDraft() = Unit
+        override fun announce(note: BackupNote) = Unit
+        override fun withdrawAnnouncement() = Unit
     }
 
     private fun restored(expenses: Int, incomes: Int, receipts: Int, budgets: Int) = text(

@@ -17,17 +17,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.ui.components.IconTile
 import dev.lanthoor.spendly.ui.components.NoticeCard
@@ -40,20 +37,27 @@ import dev.lanthoor.spendly.ui.theme.spendlyColors
 
 private const val JSON = "application/json"
 
-@Composable
-fun DataManagementScreen(onBack: () -> Unit, viewModel: DataManagementViewModel = hiltViewModel()) {
-    val resolver = LocalContext.current.applicationContext.contentResolver
-    val exporting by viewModel.exportProgress.collectAsStateWithLifecycle()
-    val importing by viewModel.importProgress.collectAsStateWithLifecycle()
+/** Chooses the file to back up to or restore from, and hands it to the view model. */
+internal class BackupPickers(val export: () -> Unit, val import: () -> Unit)
 
+@Composable
+internal fun rememberBackupPickers(viewModel: DataManagementViewModel): BackupPickers {
     val chooseTarget = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(JSON)) { uri ->
-        if (uri != null) viewModel.exportData { resolver.openOutputStream(uri) }
+        if (uri != null) viewModel.exportData(uri.toString())
     }
     val chooseBackup = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) viewModel.importData { resolver.openInputStream(uri) }
+        if (uri != null) viewModel.importData(uri.toString())
     }
-    val export = { chooseTarget.launch("spendly_backup_${System.currentTimeMillis()}.json") }
-    val import = { chooseBackup.launch(JSON) }
+    return BackupPickers(
+        export = { chooseTarget.launch("spendly_backup_${System.currentTimeMillis()}.json") },
+        import = { chooseBackup.launch(JSON) }
+    )
+}
+
+/** Progress and results are shown by [BackupDialogHost], above every screen. */
+@Composable
+fun DataManagementScreen(onBack: () -> Unit, viewModel: DataManagementViewModel = hiltViewModel()) {
+    val pickers = rememberBackupPickers(viewModel)
 
     Column(
         Modifier
@@ -73,20 +77,18 @@ fun DataManagementScreen(onBack: () -> Unit, viewModel: DataManagementViewModel 
                 title = stringResource(R.string.label_export_data),
                 text = stringResource(R.string.desc_export_data)
             ) {
-                PrimaryButton(stringResource(R.string.button_export_json), export, Modifier.fillMaxWidth())
+                PrimaryButton(stringResource(R.string.button_export_json), pickers.export, Modifier.fillMaxWidth())
             }
             ActionCard(
                 icon = SpendlyIcons.Import,
                 title = stringResource(R.string.label_import_data),
                 text = stringResource(R.string.desc_import_data)
             ) {
-                SecondaryButton(stringResource(R.string.button_import_json), import, Modifier.fillMaxWidth())
+                SecondaryButton(stringResource(R.string.button_import_json), pickers.import, Modifier.fillMaxWidth())
             }
             ImportNotice()
         }
     }
-    ExportDialogs(exporting, onRetry = export, onCancel = viewModel::cancel, onClose = viewModel::close)
-    ImportDialogs(importing, onRetry = import, onCancel = viewModel::cancel, onClose = viewModel::close)
 }
 
 @Composable
