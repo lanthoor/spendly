@@ -32,6 +32,7 @@ import dev.lanthoor.spendly.utils.ReceiptStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import androidx.test.espresso.Espresso
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -360,4 +361,45 @@ class TransactionEditorScreensTest : ScreenTest() {
     }
 
     private fun receiptFile() = File(folder.root, "bill.pdf").apply { writeText("%PDF-1.4\n%bill") }
+
+    @Test
+    fun leavingAHalfFilledExpense_asksFirst() {
+        openNew()
+        tap("8")
+        Espresso.pressBack()
+        sees(text(R.string.title_confirm_discard), text(R.string.msg_confirm_discard))
+        tap(text(R.string.button_keep_editing))
+        doesNotSee(text(R.string.title_confirm_discard))
+        sees("₹8")
+
+        tap(text(R.string.cd_close))
+        sees(text(R.string.title_confirm_discard))
+        assertEquals(0, closed)
+        tap(text(R.string.button_discard))
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun anUntouchedNewExpense_closesWithoutAsking() {
+        openNew()
+        tap("8")
+        tap(text(R.string.cd_delete_digit))
+        tap(text(R.string.cd_close))
+        assertEquals(1, closed)
+        doesNotSee(text(R.string.title_confirm_discard))
+    }
+
+    @Test
+    fun anEdit_asksOnlyWhileItDiffers() {
+        openExpense(1)
+        type(text(R.string.label_note), "Lunch")
+        Espresso.pressBack()
+        sees(text(R.string.title_confirm_discard))
+        tap(text(R.string.button_keep_editing))
+
+        type(text(R.string.label_note), "Swiggy")
+        tap(text(R.string.cd_navigate_back))
+        assertEquals(1, closed)
+        doesNotSee(text(R.string.title_confirm_discard))
+    }
 }

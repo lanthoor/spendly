@@ -234,4 +234,36 @@ class TransactionEditorViewModelTest {
         editor.deleteReceipt(receipt)
         editor.receipts.await { it.isEmpty() }
     }
+
+    @Test
+    fun `an untouched or restored form has nothing to lose`() {
+        val blank = editor()
+        assertFalse(blank.hasChanges(blank.form.value))
+        blank.update { it.copy(amount = "12") }
+        assertTrue(blank.hasChanges(blank.form.value))
+        blank.update { it.copy(amount = "") }
+        assertFalse(blank.hasChanges(blank.form.value))
+        assertTrue(blank.hasChanges(blank.form.value, pendingReceipts = 1))
+    }
+
+    @Test
+    fun `a saved transaction is compared with how it was loaded`() {
+        val editor = editor(TransactionEditorViewModel.ARG_EXPENSE_ID to 1L)
+        val loaded = editor.form.await { it.amount.isNotEmpty() }
+        assertFalse(editor.hasChanges(loaded))
+
+        editor.update { it.copy(note = "Tea") }
+        assertTrue(editor.hasChanges(editor.form.value))
+        editor.update { it.copy(note = loaded.note) }
+        assertFalse(editor.hasChanges(editor.form.value))
+    }
+
+    @Test
+    fun `once saved there is nothing left to lose`() {
+        val editor = editor()
+        editor.update { it.copy(amount = "12") }
+        editor.save()
+        editor.events.await { it == EditorEvent.SAVED }
+        assertFalse(editor.hasChanges(editor.form.value))
+    }
 }

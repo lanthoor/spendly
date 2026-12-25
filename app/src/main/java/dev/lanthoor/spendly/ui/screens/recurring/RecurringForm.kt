@@ -3,6 +3,7 @@ package dev.lanthoor.spendly.ui.screens.recurring
 import dev.lanthoor.spendly.core.model.finance.RecurringFrequency
 import dev.lanthoor.spendly.core.model.finance.TransactionType
 import dev.lanthoor.spendly.core.ui.format.amountInputText
+import dev.lanthoor.spendly.core.ui.format.isSameAmount
 import dev.lanthoor.spendly.core.ui.format.parseAmountInput
 import dev.lanthoor.spendly.core.ui.format.startMillis
 import dev.lanthoor.spendly.core.ui.format.toLocalDate
@@ -35,6 +36,20 @@ data class RecurringForm(
         RecurringFrequency.WEEKLY -> today.plusWeeks(1)
         RecurringFrequency.MONTHLY -> today.plusMonths(1)
     }.startMillis()
+
+    /** True when closing now would lose something. Not while saving, which carries on either way. */
+    fun isChanged(today: LocalDate): Boolean {
+        val start = original?.let(::of) ?: RecurringForm()
+        return !isBusy && (
+            type != start.type ||
+                !isSameAmount(amount, start.amount) ||
+                categoryId != start.categoryId ||
+                accountId != start.accountId ||
+                note.trim() != start.note.trim() ||
+                frequency != start.frequency ||
+                nextDate(today).toLocalDate() != start.nextDate(today).toLocalDate()
+            )
+    }
 
     fun withType(newType: TransactionType): RecurringForm =
         if (newType == type) this else copy(type = newType, categoryId = Category.defaultIdFor(newType))

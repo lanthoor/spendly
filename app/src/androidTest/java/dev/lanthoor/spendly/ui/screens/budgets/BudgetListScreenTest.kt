@@ -9,6 +9,7 @@ import dev.lanthoor.spendly.testing.FakeCategories
 import dev.lanthoor.spendly.testing.FakeExpenses
 import dev.lanthoor.spendly.testing.ScreenTest
 import dev.lanthoor.spendly.testing.expense
+import androidx.test.espresso.Espresso
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.YearMonth
@@ -99,5 +100,16 @@ class BudgetListScreenTest : ScreenTest() {
         budgets.table.isBroken = false
         tap(text(R.string.button_try_again))
         sees("Food")
+    }
+
+    @Test
+    fun aHalfFilledBudget_asksBeforeItIsDropped() {
+        open()
+        tap(text(R.string.title_add_budget))
+        type(text(R.string.label_monthly_limit), "15")
+        Espresso.pressBack()
+        tap(text(R.string.button_discard))
+        doesNotSee(text(R.string.label_monthly_limit))
+        assertEquals(3, budgets.table.all.size)
     }
 }

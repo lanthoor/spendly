@@ -53,4 +53,19 @@ class AccountFormTest {
         assertTrue(bank.isUsed)
         assertFalse(cash.isUsed)
     }
+
+    @Test
+    fun `is changed only while something differs from how it opened`() {
+        assertFalse(AccountForm().isChanged)
+        assertFalse(AccountForm(predefined).isChanged)
+        assertFalse(AccountForm().copy(name = "  ").isChanged)
+
+        assertTrue(AccountForm().copy(name = "Cash").isChanged)
+        assertTrue(AccountForm().copy(type = AccountType.CARD).isChanged)
+        assertTrue(AccountForm().copy(color = ACCOUNT_COLORS.last()).isChanged)
+        val renamed = AccountForm(predefined).copy(name = "Savings")
+        assertTrue(renamed.isChanged)
+        assertFalse(renamed.copy(name = predefined.name).isChanged)
+        assertFalse(renamed.copy(isBusy = true).isChanged)
+    }
 }

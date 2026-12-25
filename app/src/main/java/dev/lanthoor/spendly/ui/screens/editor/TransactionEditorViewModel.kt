@@ -84,6 +84,10 @@ class TransactionEditorViewModel @Inject constructor(
     private val _form = MutableStateFlow(TransactionForm())
     val form: StateFlow<TransactionForm> = _form.asStateFlow()
 
+    /** The form as it opened: blank, or as the transaction was saved. */
+    private var start = _form.value
+    private var isSaved = false
+
     private val _status = MutableStateFlow(EditorStatus.READY)
     val status: StateFlow<EditorStatus> = _status.asStateFlow()
 
@@ -128,18 +132,30 @@ class TransactionEditorViewModel @Inject constructor(
                     incomeRepository.getIncomeById(id).first()?.also { originalIncome = it }?.let(TransactionForm::of)
                 }
             }
-            if (loaded != null) _form.value = loaded
+            if (loaded != null) {
+                start = loaded
+                _form.value = loaded
+            }
             _status.value = if (loaded != null) EditorStatus.READY else EditorStatus.NOT_FOUND
         }
     }
 
     fun update(change: (TransactionForm) -> TransactionForm) = _form.update(change)
 
+    /**
+     * True when closing the screen would lose something. A receipt added or removed while editing is
+     * saved at once, so only the ones waiting for a new expense count.
+     */
+    fun hasChanges(form: TransactionForm, pendingReceipts: Int = 0): Boolean =
+        !isSaved && (form.differsFrom(start) || pendingReceipts > 0)
+
     fun save() {
         if (_isSaving.value) return
         _isSaving.value = true
         viewModelScope.launch {
-            _events.send(attempt("save the transaction") { store() } ?: EditorEvent.SAVE_FAILED)
+            val result = attempt("save the transaction") { store() } ?: EditorEvent.SAVE_FAILED
+            isSaved = result.isDone
+            _events.send(result)
             _isSaving.value = false
         }
     }

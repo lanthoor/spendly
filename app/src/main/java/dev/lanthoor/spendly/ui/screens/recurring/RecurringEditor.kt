@@ -37,6 +37,7 @@ import dev.lanthoor.spendly.ui.components.SpendlyIcons
 import dev.lanthoor.spendly.ui.components.SpendlySheet
 import dev.lanthoor.spendly.ui.components.icon
 import dev.lanthoor.spendly.ui.components.label
+import dev.lanthoor.spendly.ui.components.rememberDiscardGuard
 import java.time.LocalDate
 
 private enum class RecurringPicker { CATEGORY, ACCOUNT, DELETE }
@@ -49,9 +50,12 @@ internal fun RecurringEditor(viewModel: RecurringTransactionViewModel, state: Re
     val isNew = form.original == null
     var picker by remember { mutableStateOf<RecurringPicker?>(null) }
 
+    val guard = rememberDiscardGuard(form.isChanged(LocalDate.now()), viewModel::close)
+
     SpendlySheet(
         title = stringResource(if (isNew) R.string.title_add_recurring else R.string.title_edit_recurring),
         onDismiss = viewModel::close,
+        guard = guard,
         headerAction = {
             if (!isNew) {
                 SpendlyIconButton(
@@ -63,7 +67,7 @@ internal fun RecurringEditor(viewModel: RecurringTransactionViewModel, state: Re
             }
         },
         buttons = {
-            SecondaryButton(stringResource(R.string.button_cancel), viewModel::close, Modifier.weight(1f))
+            SecondaryButton(stringResource(R.string.button_cancel), guard::leave, Modifier.weight(1f))
             PrimaryButton(
                 text = stringResource(if (isNew) R.string.button_add else R.string.button_save),
                 onClick = viewModel::save,

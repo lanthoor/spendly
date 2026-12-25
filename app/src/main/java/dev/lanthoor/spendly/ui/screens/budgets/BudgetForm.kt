@@ -1,6 +1,7 @@
 package dev.lanthoor.spendly.ui.screens.budgets
 
 import dev.lanthoor.spendly.core.ui.format.amountInputText
+import dev.lanthoor.spendly.core.ui.format.isSameAmount
 import dev.lanthoor.spendly.core.ui.format.parseAmountInput
 import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.domain.model.Category
@@ -11,10 +12,17 @@ data class BudgetForm(
     val original: Budget? = null,
     val amount: String = original?.let { amountInputText(it.amount) }.orEmpty(),
     val categoryId: Long? = original?.categoryId,
+    /** What the sheet opened with, which for a new budget is the first category still free. */
+    val startCategoryId: Long? = categoryId,
     val isBusy: Boolean = false
 ) {
     val amountInPaise: Long? get() = parseAmountInput(amount)
     val canSave: Boolean get() = amountInPaise != null && !isBusy
+
+    /** True when closing now would lose something. Not while saving, which carries on either way. */
+    val isChanged: Boolean
+        get() = !isBusy &&
+            (categoryId != startCategoryId || !isSameAmount(amount, BudgetForm(original).amount))
 
     /**
      * The budget to save, or null without a valid amount. It counts from [month] on, until a later one

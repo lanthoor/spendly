@@ -21,6 +21,13 @@ data class AccountForm(
 ) {
     val canSave: Boolean get() = name.isNotBlank() && !isNameTaken && !isBusy
 
+    /** True when closing now would lose something. Not while saving, which carries on either way. */
+    val isChanged: Boolean
+        get() {
+            val start = AccountForm(original)
+            return !isBusy && (name.trim() != start.name.trim() || type != start.type || color != start.color)
+        }
+
     /** The default account always stays. */
     val canDelete: Boolean get() = original != null && original.id != Account.DEFAULT_ACCOUNT_ID
 
