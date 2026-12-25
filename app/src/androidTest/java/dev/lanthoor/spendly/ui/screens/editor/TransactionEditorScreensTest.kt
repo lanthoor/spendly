@@ -2,7 +2,9 @@ package dev.lanthoor.spendly.ui.screens.editor
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -30,6 +32,7 @@ import dev.lanthoor.spendly.testing.afterRestart
 import dev.lanthoor.spendly.testing.expense
 import dev.lanthoor.spendly.testing.income
 import dev.lanthoor.spendly.testing.smsExpense
+import dev.lanthoor.spendly.ui.components.HiddenWhile
 import dev.lanthoor.spendly.utils.BudgetNotificationService
 import dev.lanthoor.spendly.utils.ReceiptStore
 import kotlinx.coroutines.CoroutineScope
@@ -226,7 +229,11 @@ class TransactionEditorScreensTest : ScreenTest() {
     @Test
     fun aSavedExpense_canBeChanged() {
         openExpense(1)
-        sees(text(R.string.screen_edit_expense_title), text(R.string.label_pdf), text(R.string.cd_receipt_image))
+        sees(
+            text(R.string.screen_edit_expense_title),
+            text(R.string.label_pdf),
+            text(R.string.cd_open_receipt, 2, 2)
+        )
         type(text(R.string.label_amount_spent), "")
         sees(text(R.string.error_enter_amount))
         button(text(R.string.button_save_changes)).assertIsNotEnabled()
@@ -314,11 +321,99 @@ class TransactionEditorScreensTest : ScreenTest() {
         openExpense(3)
         tap(text(R.string.button_add))
         tap(text(R.string.choose_from_files))
-        sees(text(R.string.cd_receipt_image))
+        sees(text(R.string.cd_open_receipt, 1, 1))
         doesNotSee(text(R.string.label_pdf))
         val receipt = receipts.table.all.last()
         assertEquals("WEBP", receipt.fileType)
         assertNotNull(BitmapFactory.decodeFile(File(phone.filesDir, receipt.filePath).path))
+    }
+
+    private fun picture(file: File) = file.apply {
+        parentFile?.mkdirs()
+        outputStream().use {
+            Bitmap.createBitmap(40, 60, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
+    private fun twoPagePdf(file: File) = file.apply {
+        val pdf = PdfDocument()
+        repeat(2) { pdf.finishPage(pdf.startPage(PdfDocument.PageInfo.Builder(200, 300, it + 1).create())) }
+        outputStream().use(pdf::writeTo)
+        pdf.close()
+    }
+
+    @Test
+    fun aSavedPicture_opensFullScreenAndZooms() {
+        picture(File(phone.filesDir, "receipts/bill.jpg"))
+        openExpense(1)
+        type(text(R.string.label_note), "Dinner")
+        tap(text(R.string.cd_open_receipt, 2, 2))
+        sees(text(R.string.title_receipt_of, 2, 2), text(R.string.cd_receipt_image))
+
+        tap(text(R.string.cd_zoom_in))
+        tap(text(R.string.cd_zoom_out))
+        sees(text(R.string.cd_zoom_in))
+        tap(text(R.string.cd_close))
+
+        doesNotSee(text(R.string.title_receipt_of, 2, 2))
+        sees("Dinner")
+    }
+
+    @Test
+    fun aMissingReceipt_saysSo() {
+        openExpense(1)
+        listOf(1, 2).forEach { number ->
+            tap(text(R.string.cd_open_receipt, number, 2))
+            sees(text(R.string.msg_receipt_unreadable))
+            doesNotSee(text(R.string.cd_zoom_in))
+            tap(text(R.string.cd_close))
+            doesNotSee(text(R.string.msg_receipt_unreadable))
+        }
+    }
+
+    @Test
+    fun aDamagedSavedPdf_saysSo() {
+        File(phone.filesDir, "receipts").mkdirs()
+        File(phone.filesDir, "receipts/bill.pdf").writeText("%PDF-1.4")
+        openExpense(1)
+        tap(text(R.string.cd_open_receipt, 1, 2))
+        sees(text(R.string.msg_receipt_unreadable))
+    }
+
+    @Test
+    fun aChosenPdf_canBeReadPageByPageBeforeSaving() {
+        phone.pickedFile = Uri.fromFile(twoPagePdf(File(folder.root, "two.pdf")))
+        openNew()
+        tap("6")
+        tap(text(R.string.label_receipt))
+        tap(text(R.string.choose_from_files))
+        tap(plural(R.plurals.receipt_count, 1, 1))
+        tap(text(R.string.cd_open_receipt, 1, 1))
+        sees(text(R.string.label_page_of, 1, 2), text(R.string.cd_pdf_page, 1))
+        button(text(R.string.cd_previous_page)).assertIsNotEnabled()
+
+        tap(text(R.string.cd_next_page))
+        sees(text(R.string.label_page_of, 2, 2), text(R.string.cd_pdf_page, 2))
+        button(text(R.string.cd_next_page)).assertIsNotEnabled()
+        tap(text(R.string.cd_close))
+
+        doesNotSee(text(R.string.label_page_of, 2, 2))
+        sees(text(R.string.header_add_receipt), "₹6")
+    }
+
+    @Test
+    fun anOpenReceipt_isHiddenWithTheScreenAndComesBackAfter() {
+        picture(File(phone.filesDir, "receipts/bill.jpg"))
+        val isHidden = mutableStateOf(false)
+        val viewModel = editor(TransactionEditorViewModel.ARG_EXPENSE_ID to 1L)
+        show { HiddenWhile(isHidden.value) { EditTransactionScreen(TransactionType.EXPENSE, {}, viewModel) } }
+        tap(text(R.string.cd_open_receipt, 2, 2))
+        sees(text(R.string.title_receipt_of, 2, 2))
+
+        compose.runOnIdle { isHidden.value = true }
+        doesNotSee(text(R.string.title_receipt_of, 2, 2))
+        compose.runOnIdle { isHidden.value = false }
+        sees(text(R.string.title_receipt_of, 2, 2))
     }
 
     @Test

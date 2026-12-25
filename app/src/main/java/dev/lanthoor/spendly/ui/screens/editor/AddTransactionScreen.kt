@@ -212,7 +212,7 @@ fun AddTransactionScreen(onClose: () -> Unit, viewModel: TransactionEditorViewMo
         isOpen = picker == AddPicker.RECEIPT,
         onClose = close,
         onPicked = viewModel::addReceipt,
-        pendingCount = pendingReceipts.size,
+        pending = pendingReceipts,
         onRemovePending = viewModel::clearPendingReceipts
     )
 }
