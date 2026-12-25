@@ -51,12 +51,13 @@ class FakePhone(base: Context, private val files: File) : ContextWrapper(base), 
         if (!hasAppsForLinks && intent.action != Settings.ACTION_SETTINGS) throw ActivityNotFoundException()
     }
 
-    override fun checkPermission(permission: String, pid: Int, uid: Int): Int =
-        if (permission == Manifest.permission.CAMERA) {
-            PackageManager.PERMISSION_DENIED
-        } else {
-            super.checkPermission(permission, pid, uid)
-        }
+    // SMS access is what someone has answered; the camera is never already allowed
+    override fun checkPermission(permission: String, pid: Int, uid: Int): Int = when (permission) {
+        Manifest.permission.CAMERA -> PackageManager.PERMISSION_DENIED
+        Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS ->
+            if (isAllowed) PackageManager.PERMISSION_GRANTED else PackageManager.PERMISSION_DENIED
+        else -> super.checkPermission(permission, pid, uid)
+    }
 
     override fun getFilesDir(): File = files
     override fun getApplicationContext(): Context = this

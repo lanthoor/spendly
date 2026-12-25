@@ -2,9 +2,12 @@ package dev.lanthoor.spendly.ui.screens.settings
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import dev.lanthoor.spendly.BuildConfig
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.preferences.AppColorScheme
@@ -106,6 +109,9 @@ class SettingsScreensTest : ScreenTest() {
         tap(text(R.string.button_not_now))
         assertFalse(preferences.readsSms.value)
 
+        // Turned on earlier, with the access taken away since
+        preferences.readsSms.value = true
+        sees(text(R.string.settings_scan_needs_access))
         tap(text(R.string.button_scan))
         phone.hasAppsForLinks = false
         tap(text(R.string.button_open_settings))
@@ -114,6 +120,22 @@ class SettingsScreensTest : ScreenTest() {
             listOf(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Settings.ACTION_SETTINGS),
             phone.opened.map { it.action }
         )
+    }
+
+    @Test
+    fun scanning_isOffAndSaysWhy_whileBankSmsIsNotRead() {
+        phone.isAllowed = true
+        open()
+        sees(text(R.string.settings_scan_needs_reading_on))
+        // One thing to TalkBack: what it is and why it is off
+        compose.onNode(
+            hasText(text(R.string.settings_scan_historical_sms)) and hasText(text(R.string.settings_scan_needs_reading_on))
+        ).assertExists()
+        button(text(R.string.button_scan)).assertIsNotEnabled()
+
+        tap(text(R.string.settings_enable_sms_auto_detection))
+        sees(text(R.string.settings_scan_historical_sms_desc))
+        button(text(R.string.button_scan)).assertIsEnabled()
     }
 
     @Test

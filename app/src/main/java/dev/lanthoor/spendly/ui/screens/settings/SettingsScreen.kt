@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -23,7 +24,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -202,6 +205,14 @@ private fun SmsSettings(viewModel: SettingsViewModel, onDenied: () -> Unit) {
         }
     }
 
+    var hasAccess by remember { mutableStateOf(context.canReadSms()) }
+    // The access can be given or taken away while someone is in the phone's settings
+    LifecycleResumeEffect(context) {
+        hasAccess = context.canReadSms()
+        onPauseOrDispose {}
+    }
+    val scanRow = ScanRow.of(readsSms, hasAccess)
+
     SectionLabel(stringResource(R.string.section_sms_auto_detection))
     GroupCard {
         SwitchRow(
@@ -213,10 +224,16 @@ private fun SmsSettings(viewModel: SettingsViewModel, onDenied: () -> Unit) {
         )
         ListRow(
             title = stringResource(R.string.settings_scan_historical_sms),
-            subtitle = stringResource(R.string.settings_scan_historical_sms_desc),
+            subtitle = stringResource(scanRow.note),
+            // Read as one, so TalkBack says why next to what
+            modifier = Modifier.semantics(mergeDescendants = true) {},
             leading = { IconTile(SpendlyIcons.Scan) },
             trailing = {
-                QuietButton(stringResource(R.string.button_scan), onClick = { scan.launch(smsPermissions) })
+                QuietButton(
+                    stringResource(R.string.button_scan),
+                    onClick = { scan.launch(smsPermissions) },
+                    enabled = scanRow.canScan
+                )
             }
         )
     }
@@ -269,6 +286,10 @@ private fun LockAfterSheet(viewModel: SettingsViewModel, onDismiss: () -> Unit) 
             )
         }
     }
+}
+
+private fun Context.canReadSms(): Boolean = smsPermissions.all {
+    ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
 }
 
 private fun Context.openSettings(intent: Intent) {

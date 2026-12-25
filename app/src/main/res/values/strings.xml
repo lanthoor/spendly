@@ -126,6 +126,8 @@
     <string name="settings_enable_sms_auto_detection_desc">Adds transactions for you to check</string>
     <string name="settings_scan_historical_sms">Scan older messages</string>
     <string name="settings_scan_historical_sms_desc">Runs in the background</string>
+    <string name="settings_scan_needs_reading_on">Turn on Read bank SMS to scan</string>
+    <string name="settings_scan_needs_access">Needs SMS access. Tap Scan to allow it</string>
 
     <string name="section_security">Security</string>
     <string name="settings_app_lock">App lock</string>
