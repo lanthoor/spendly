@@ -90,7 +90,7 @@ sealed class ImportProgress {
     data class ImportingBudgets(val progress: Int = 85) : ImportProgress()
     data class ImportingRecurring(val progress: Int = 92) : ImportProgress()
     data class Finalizing(val progress: Int = 98) : ImportProgress()
-    data class Success(val recordCounts: Map<String, Int>) : ImportProgress()
+    data class Success(val recordCounts: Map<String, Int>, val receiptsNotRestored: Int = 0) : ImportProgress()
     data class Error(val message: String, val problem: BackupProblem = BackupProblem.OTHER) : ImportProgress()
     object Cancelled : ImportProgress()
 }
@@ -107,7 +107,7 @@ sealed class ExportResult {
  * Result of an import operation
  */
 sealed class ImportResult {
-    data class Success(val recordCounts: Map<String, Int>) : ImportResult()
+    data class Success(val recordCounts: Map<String, Int>, val receiptsNotRestored: Int = 0) : ImportResult()
     data class Failure(val message: String, val problem: BackupProblem = BackupProblem.OTHER) : ImportResult()
 }
 

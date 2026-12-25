@@ -567,6 +567,10 @@
         <item quantity="other">%1$d records saved. The file is %2$s.</item>
     </plurals>
     <string name="msg_import_finished">Restored %1$s, %2$s, %3$s and %4$s.</string>
+    <plurals name="msg_receipts_not_restored">
+        <item quantity="one">%d receipt couldn’t be restored. Its file is missing or damaged in the backup.</item>
+        <item quantity="other">%d receipts couldn’t be restored. Their files are missing or damaged in the backup.</item>
+    </plurals>
     <plurals name="income_entry_count">
         <item quantity="one">%d income entry</item>
         <item quantity="other">%d income entries</item>

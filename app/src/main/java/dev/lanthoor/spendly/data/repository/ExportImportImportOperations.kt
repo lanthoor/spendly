@@ -100,11 +100,13 @@ class ExportImportImportOperations(
         }
     }
 
+    /** Returns how many receipts had no usable file in the backup and were left out. */
     suspend fun importReceipts(
         receipts: List<ReceiptExport>,
         mappings: IdMappings,
         onProgress: (ImportProgress) -> Unit
-    ) = coroutineScope {
+    ): Int = coroutineScope {
+        var notRestored = 0
         val receiptsDir = FileUtils.getReceiptsDirectory(context)
 
         receipts.forEachIndexed { index, receiptExport ->
@@ -114,13 +116,18 @@ class ExportImportImportOperations(
             val newExpenseId = mappings.expenses[receiptExport.expenseId]
                 ?: throw IllegalStateException("Missing expense ID mapping: ${receiptExport.expenseId}")
 
-            val bytes = receiptExport.decodedFile() ?: return@forEachIndexed
+            val bytes = receiptExport.decodedFile()
+            if (bytes == null) {
+                notRestored++
+                return@forEachIndexed
+            }
             val fileName =
                 "receipt_${newExpenseId}_${System.currentTimeMillis()}_$index.${receiptExport.fileType.lowercase()}"
             // A file that cannot be written fails the restore, which keeps the receipts there were
             File(receiptsDir, fileName).writeBytes(bytes)
             receiptDao.insert(receiptExport.toEntity(newExpenseId, "receipts/$fileName"))
         }
+        notRestored
     }
 
     private fun ReceiptExport.decodedFile(): ByteArray? {

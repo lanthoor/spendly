@@ -30,6 +30,7 @@ import java.io.OutputStream
 
 class DataManagementScreenTest : ScreenTest() {
     private val backup by lazy { File(folder.root, "backup.json") }
+    private var notRestored = 0
 
     /** Writes and reads a one-line file in place of a real backup. */
     private val repository = object : ExportImportRepository by unused() {
@@ -51,8 +52,8 @@ class DataManagementScreenTest : ScreenTest() {
                 return ImportResult.Failure("No backup", BackupProblem.NOT_A_BACKUP)
             }
             val counts = mapOf("expenses" to 2, "income" to 1, "receipts" to 1)
-            onProgress(ImportProgress.Success(counts))
-            return ImportResult.Success(counts)
+            onProgress(ImportProgress.Success(counts, notRestored))
+            return ImportResult.Success(counts, notRestored)
         }
     }
 
@@ -90,6 +91,20 @@ class DataManagementScreenTest : ScreenTest() {
 
         tap(text(R.string.button_import_json))
         sees(text(R.string.title_import_success), restored(2, 1, 1, 0))
+        tap(text(R.string.button_ok))
+        doesNotSee(text(R.string.title_import_success))
+    }
+
+    @Test
+    fun receiptsThatCouldNotBeRestored_areCounted() {
+        notRestored = 2
+        backup.writeText("backup")
+        open()
+
+        tap(text(R.string.button_import_json))
+
+        val warning = plural(R.plurals.msg_receipts_not_restored, 2, 2)
+        sees(text(R.string.title_import_success), restored(2, 1, 1, 0) + "\n\n" + warning)
         tap(text(R.string.button_ok))
         doesNotSee(text(R.string.title_import_success))
     }
