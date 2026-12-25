@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.di
 
+import dev.lanthoor.spendly.domain.repository.SmsScanner
+import dev.lanthoor.spendly.workers.WorkManagerSmsScanner
 import dev.lanthoor.spendly.data.repository.ImportedSmsRepositoryImpl
 import dev.lanthoor.spendly.domain.repository.ImportedSmsRepository
 import dagger.Binds
@@ -147,4 +149,8 @@ abstract class RepositoryModule {
     abstract fun bindImportedSmsRepository(
         impl: ImportedSmsRepositoryImpl
     ): ImportedSmsRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindSmsScanner(impl: WorkManagerSmsScanner): SmsScanner
 }

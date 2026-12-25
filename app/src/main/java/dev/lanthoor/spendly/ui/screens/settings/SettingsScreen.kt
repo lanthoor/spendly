@@ -24,14 +24,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.preferences.AppTheme
 import dev.lanthoor.spendly.core.model.preferences.LockTimeout
@@ -51,7 +51,6 @@ import dev.lanthoor.spendly.ui.components.SwitchRow
 import dev.lanthoor.spendly.ui.components.floatingBarPadding
 import dev.lanthoor.spendly.ui.components.label
 import dev.lanthoor.spendly.ui.screens.settings.components.ColorSchemePicker
-import dev.lanthoor.spendly.workers.HistoricalSmsScanWorker
 
 private val smsPermissions = arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS)
 
@@ -196,9 +195,7 @@ private fun SmsSettings(viewModel: SettingsViewModel, onDenied: () -> Unit) {
     }
     val scan = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         if (granted.values.all { it }) {
-            WorkManager.getInstance(context).enqueue(
-                OneTimeWorkRequestBuilder<HistoricalSmsScanWorker>().addTag(HistoricalSmsScanWorker.WORK_TAG).build()
-            )
+            viewModel.startScan()
             toaster.info(scanStarted, SpendlyIcons.Scan)
         } else {
             onDenied()
@@ -211,7 +208,8 @@ private fun SmsSettings(viewModel: SettingsViewModel, onDenied: () -> Unit) {
         hasAccess = context.canReadSms()
         onPauseOrDispose {}
     }
-    val scanRow = ScanRow.of(readsSms, hasAccess)
+    val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
+    val scanRow = ScanRow.of(readsSms, hasAccess, isScanning)
 
     SectionLabel(stringResource(R.string.section_sms_auto_detection))
     GroupCard {
@@ -225,8 +223,8 @@ private fun SmsSettings(viewModel: SettingsViewModel, onDenied: () -> Unit) {
         ListRow(
             title = stringResource(R.string.settings_scan_historical_sms),
             subtitle = stringResource(scanRow.note),
-            // Read as one, so TalkBack says why next to what
-            modifier = Modifier.semantics(mergeDescendants = true) {},
+            // Read as one, so TalkBack says why next to what, and again when that changes
+            modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
             leading = { IconTile(SpendlyIcons.Scan) },
             trailing = {
                 QuietButton(

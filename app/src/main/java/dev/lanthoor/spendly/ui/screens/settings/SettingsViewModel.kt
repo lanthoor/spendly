@@ -12,6 +12,7 @@ import dev.lanthoor.spendly.domain.repository.ExpenseRepository
 import dev.lanthoor.spendly.domain.repository.PreferencesRepository
 import dev.lanthoor.spendly.domain.repository.RecurringTransactionRepository
 import dev.lanthoor.spendly.domain.repository.ScreenLockRepository
+import dev.lanthoor.spendly.domain.repository.SmsScanner
 import dev.lanthoor.spendly.domain.usecase.budgets.BudgetListStateInput
 import dev.lanthoor.spendly.domain.usecase.budgets.BuildBudgetListStateUseCase
 import kotlinx.coroutines.flow.Flow
@@ -45,13 +46,16 @@ class SettingsViewModel @Inject constructor(
     expenseRepository: ExpenseRepository,
     recurringRepository: RecurringTransactionRepository,
     private val buildBudgetList: BuildBudgetListStateUseCase,
-    private val screenLock: ScreenLockRepository
+    private val screenLock: ScreenLockRepository,
+    private val smsScanner: SmsScanner
 ) : ViewModel() {
     private val _hasScreenLock = MutableStateFlow(screenLock.hasScreenLock())
 
     val theme: StateFlow<AppTheme> = preferences.getTheme().asState(AppTheme.SYSTEM)
     val colorScheme: StateFlow<AppColorScheme> = preferences.getColorScheme().asState(AppColorScheme.DEFAULT)
     val readsSms: StateFlow<Boolean> = preferences.getSmsAutoDetectionEnabled().asState(false)
+
+    val isScanning: StateFlow<Boolean> = smsScanner.isScanning.asState(false)
 
     /** Whether the phone has the PIN, pattern or password that the app lock asks for. */
     val hasScreenLock: StateFlow<Boolean> = _hasScreenLock.asStateFlow()
@@ -92,6 +96,8 @@ class SettingsViewModel @Inject constructor(
     fun setReadsSms(isOn: Boolean) {
         viewModelScope.launch { preferences.setSmsAutoDetectionEnabled(isOn) }
     }
+
+    fun startScan() = smsScanner.start()
 
     /** The screen lock can be added or removed while someone is away in the phone's settings. */
     fun checkScreenLock() {

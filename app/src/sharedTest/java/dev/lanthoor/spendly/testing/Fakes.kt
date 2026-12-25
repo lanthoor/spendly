@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.testing
 
+import dev.lanthoor.spendly.domain.repository.SmsScanner
 import dev.lanthoor.spendly.core.model.finance.IncomeSource
 import dev.lanthoor.spendly.core.model.preferences.AiEnrichmentSettings
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
@@ -224,4 +225,15 @@ fun recurring(id: Long, accountId: Long = 1) = RecurringTransaction(
 /** A phone whose screen lock can be added and removed. */
 class FakeScreenLock(var isSet: Boolean = true) : ScreenLockRepository {
     override fun hasScreenLock() = isSet
+}
+
+/** Counts the scans asked for. As the real one does, it keeps the one that is running. */
+class FakeSmsScanner : SmsScanner {
+    override val isScanning = MutableStateFlow(false)
+    var started = 0
+
+    override fun start() {
+        if (!isScanning.value) started++
+        isScanning.value = true
+    }
 }

@@ -21,6 +21,7 @@ import dev.lanthoor.spendly.testing.FakeExpenses
 import dev.lanthoor.spendly.testing.FakePreferences
 import dev.lanthoor.spendly.testing.FakeRecurring
 import dev.lanthoor.spendly.testing.FakeScreenLock
+import dev.lanthoor.spendly.testing.FakeSmsScanner
 import dev.lanthoor.spendly.testing.ScreenTest
 import dev.lanthoor.spendly.testing.expense
 import dev.lanthoor.spendly.testing.recurring
@@ -34,6 +35,7 @@ class SettingsScreensTest : ScreenTest() {
     private val today = LocalDate.now()
     private val preferences = FakePreferences()
     private val screenLock = FakeScreenLock()
+    private val scanner = FakeSmsScanner()
     private val visited = mutableListOf<String>()
 
     private fun budget(id: Long, categoryId: Long?, rupees: Long) =
@@ -42,7 +44,7 @@ class SettingsScreensTest : ScreenTest() {
     private fun open(budgets: FakeBudgets = FakeBudgets(), recurring: FakeRecurring = FakeRecurring()) {
         val viewModel = SettingsViewModel(
             preferences, FakeAccounts(), budgets, FakeExpenses(expense(1, 300)), recurring,
-            BuildBudgetListStateUseCase(), screenLock
+            BuildBudgetListStateUseCase(), screenLock, scanner
         )
         val links = SettingsLinks(
             onAccounts = { visited += "accounts" },
@@ -134,6 +136,21 @@ class SettingsScreensTest : ScreenTest() {
         button(text(R.string.button_scan)).assertIsNotEnabled()
 
         tap(text(R.string.settings_enable_sms_auto_detection))
+        sees(text(R.string.settings_scan_historical_sms_desc))
+        button(text(R.string.button_scan)).assertIsEnabled()
+    }
+
+    @Test
+    fun scan_isOffWhileOneRuns_andComesBackWhenItEnds() {
+        phone.isAllowed = true
+        preferences.readsSms.value = true
+        open()
+        tap(text(R.string.button_scan))
+        sees(text(R.string.settings_scan_running))
+        button(text(R.string.button_scan)).assertIsNotEnabled()
+        assertEquals(1, scanner.started)
+
+        scanner.isScanning.value = false
         sees(text(R.string.settings_scan_historical_sms_desc))
         button(text(R.string.button_scan)).assertIsEnabled()
     }

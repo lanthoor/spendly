@@ -33,11 +33,7 @@ class HistoricalSmsScanControlReceiver : BroadcastReceiver() {
                 }
 
                 HistoricalSmsScanWorker.ACTION_RESUME -> {
-                    // Enqueue a new scan with the same tag
-                    val request = androidx.work.OneTimeWorkRequestBuilder<HistoricalSmsScanWorker>()
-                        .addTag(HistoricalSmsScanWorker.WORK_TAG)
-                        .build()
-                    wm.enqueue(request)
+                    WorkManagerSmsScanner(context.applicationContext).start()
                 }
             }
         } catch (e: Exception) {

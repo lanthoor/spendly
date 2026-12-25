@@ -11,6 +11,7 @@ import dev.lanthoor.spendly.testing.FakeExpenses
 import dev.lanthoor.spendly.testing.FakePreferences
 import dev.lanthoor.spendly.testing.FakeRecurring
 import dev.lanthoor.spendly.testing.FakeScreenLock
+import dev.lanthoor.spendly.testing.FakeSmsScanner
 import dev.lanthoor.spendly.testing.MainThreadRule
 import dev.lanthoor.spendly.testing.await
 import dev.lanthoor.spendly.testing.expense
@@ -29,6 +30,7 @@ class SettingsViewModelTest {
     private val accounts = FakeAccounts()
     private val preferences = FakePreferences()
     private val screenLock = FakeScreenLock()
+    private val scanner = FakeSmsScanner()
     private val viewModel by lazy {
         SettingsViewModel(
             preferences,
@@ -40,7 +42,8 @@ class SettingsViewModelTest {
             FakeExpenses(expense(1, 300)),
             FakeRecurring(recurring(1)),
             BuildBudgetListStateUseCase(),
-            screenLock
+            screenLock,
+            scanner
         )
     }
 
@@ -48,6 +51,17 @@ class SettingsViewModelTest {
     fun `the rows sum up the money settings`() {
         val expected = MoneySummary(accounts.table.all.size, budgetCount = 2, budgetLeft = 70_000, recurringCount = 1)
         assertEquals(expected, viewModel.money.await { it != null })
+    }
+
+    @Test
+    fun `asking for a scan twice starts one, and shows it until it ends`() {
+        viewModel.startScan()
+        viewModel.startScan()
+        viewModel.isScanning.await { it }
+        assertEquals(1, scanner.started)
+
+        scanner.isScanning.value = false
+        viewModel.isScanning.await { !it }
     }
 
     @Test

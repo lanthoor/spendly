@@ -127,6 +127,7 @@
     <string name="settings_scan_historical_sms">Scan older messages</string>
     <string name="settings_scan_historical_sms_desc">Runs in the background</string>
     <string name="settings_scan_needs_reading_on">Turn on Read bank SMS to scan</string>
+    <string name="settings_scan_running">Scanning now. You can leave this screen</string>
     <string name="settings_scan_needs_access">Needs SMS access. Tap Scan to allow it</string>
 
     <string name="section_security">Security</string>
