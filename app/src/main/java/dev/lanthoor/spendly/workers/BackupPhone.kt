@@ -21,10 +21,16 @@ data class BackupNote(
     val bytes: Long = 0
 )
 
+/** A backup that was chosen, and waits for a yes before it replaces anything. */
+data class PendingRestore(val uri: String, val fileName: String?)
+
 /** What [BackupRunner] needs from the phone. */
 interface BackupPhone {
     fun openOutput(uri: String): OutputStream?
     fun openInput(uri: String): InputStream?
+
+    /** What the file is called, or null where that can't be found out. */
+    fun fileName(uri: String): String?
 
     /** Keeps the right to delete the file, should the app be closed before the backup is finished. */
     fun keepAccess(uri: String)

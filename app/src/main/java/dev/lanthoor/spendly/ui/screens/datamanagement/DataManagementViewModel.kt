@@ -15,7 +15,13 @@ class DataManagementViewModel @Inject constructor(
 
     fun exportData(uri: String) = runner.export(uri)
 
-    fun importData(uri: String) = runner.import(uri)
+    val restoreToConfirm = runner.restoreToConfirm
+
+    fun askToImport(uri: String) = runner.askToImport(uri)
+
+    fun confirmImport() = runner.confirmImport()
+
+    fun dismissImport() = runner.dismissImport()
 
     fun cancel() = runner.cancel()
 

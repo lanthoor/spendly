@@ -41,6 +41,9 @@ class BackupRunner @Inject constructor(
     private val _isRunning = MutableStateFlow(false)
     val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
 
+    private val _restoreToConfirm = MutableStateFlow<PendingRestore?>(null)
+    val restoreToConfirm: StateFlow<PendingRestore?> = _restoreToConfirm.asStateFlow()
+
     private var job: Job? = null
 
     /** The run that may still report. A cancelled one finds that this has moved on. */
@@ -83,9 +86,26 @@ class BackupRunner @Inject constructor(
         finish(run, note)
     }
 
+    /** Holds the chosen file until [confirmImport] or [dismissImport]. Nothing is read or changed. */
+    fun askToImport(uri: String) {
+        if (_isRunning.value) return
+        scope.launch(Dispatchers.IO) { _restoreToConfirm.value = PendingRestore(uri, phone.fileName(uri)) }
+    }
+
+    @Synchronized
+    fun confirmImport() {
+        val chosen = _restoreToConfirm.value ?: return
+        _restoreToConfirm.value = null
+        import(chosen.uri)
+    }
+
+    fun dismissImport() {
+        _restoreToConfirm.value = null
+    }
+
     /** Replaces all data with what is in the file at [uri]. Does nothing while another run is going. */
     @Synchronized
-    fun import(uri: String) = start(BackupNote(isExport = false, isRunning = true)) { run ->
+    private fun import(uri: String) = start(BackupNote(isExport = false, isRunning = true)) { run ->
         val result = try {
             phone.openInput(uri)?.use { stream ->
                 repository.importAllData(
