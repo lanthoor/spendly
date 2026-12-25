@@ -1,6 +1,7 @@
 package dev.lanthoor.spendly.ui.screens.accounts
 
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -10,6 +11,7 @@ import dev.lanthoor.spendly.domain.repository.ExpenseRepository
 import dev.lanthoor.spendly.domain.repository.IncomeRepository
 import dev.lanthoor.spendly.domain.repository.RecurringTransactionRepository
 import dev.lanthoor.spendly.ui.components.FormEvent
+import dev.lanthoor.spendly.ui.components.restoreSheet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -39,6 +41,7 @@ sealed interface AccountListState {
 /** The accounts, and the one being added or changed. */
 @HiltViewModel
 class AccountViewModel @Inject constructor(
+    private val savedState: SavedStateHandle,
     private val accountRepository: AccountRepository,
     expenseRepository: ExpenseRepository,
     incomeRepository: IncomeRepository,
@@ -81,17 +84,31 @@ class AccountViewModel @Inject constructor(
     private val _events = Channel<FormEvent>(Channel.BUFFERED)
     val events: Flow<FormEvent> = _events.receiveAsFlow()
 
+    init {
+        viewModelScope.restoreSheet(ACCOUNT_SHEET, savedState, accountRepository::getAccountById) { account ->
+            // Not over a sheet opened by hand in the meantime
+            if (_form.value == null) show(AccountForm(account).withKept(savedState))
+        }
+    }
+
+    /**
+     * Shows [form], and keeps it in case Android closes the app. Nothing is kept while it is being saved
+     * or deleted, so that one already stored can't come back to be stored twice.
+     */
+    private fun show(form: AccountForm?) {
+        _form.value = form
+        if (form == null || form.isBusy) ACCOUNT_SHEET.forget(savedState) else form.keepIn(savedState)
+    }
+
     fun retry() = attempt.update { it + 1 }
 
     fun open(account: Account? = null) {
-        _form.value = AccountForm(account)
+        show(AccountForm(account))
     }
 
-    fun close() {
-        _form.value = null
-    }
+    fun close() = show(null)
 
-    fun update(edit: (AccountForm) -> AccountForm) = _form.update { it?.let(edit) }
+    fun update(edit: (AccountForm) -> AccountForm) = show(_form.value?.let(edit))
 
     fun save() {
         val form = _form.value ?: return

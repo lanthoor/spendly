@@ -27,7 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,8 +57,8 @@ import dev.lanthoor.spendly.core.ui.format.toLocalDate
 import dev.lanthoor.spendly.core.ui.format.withDate
 import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.ui.components.AccountSheet
+import dev.lanthoor.spendly.ui.components.AskBeforeDiscarding
 import dev.lanthoor.spendly.ui.components.DatePickerPopup
-import dev.lanthoor.spendly.ui.components.DiscardOnBack
 import dev.lanthoor.spendly.ui.components.FittedText
 import dev.lanthoor.spendly.ui.components.PrimaryButton
 import dev.lanthoor.spendly.ui.components.SegmentedControl
@@ -84,12 +84,12 @@ fun AddTransactionScreen(onClose: () -> Unit, viewModel: TransactionEditorViewMo
     val budgetLeft by viewModel.budgetLeft.collectAsStateWithLifecycle()
     val pendingReceipts by viewModel.pendingReceipts.collectAsStateWithLifecycle()
     val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
-    var picker by remember { mutableStateOf<AddPicker?>(null) }
+    var picker by rememberSaveable { mutableStateOf<AddPicker?>(null) }
     val category = choices.categories.find { it.id == form.categoryId }
 
     EditorEvents(viewModel, isNew = true, onClose)
     val guard = rememberDiscardGuard(!isSaving && viewModel.hasChanges(form, pendingReceipts.size), onClose)
-    DiscardOnBack(guard)
+    AskBeforeDiscarding(guard)
 
     Column(
         Modifier

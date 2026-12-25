@@ -62,8 +62,9 @@ abstract class ScreenTest {
     protected fun show(
         theme: AppTheme = AppTheme.LIGHT,
         scheme: AppColorScheme = AppColorScheme.DEFAULT,
+        setContent: (@Composable () -> Unit) -> Unit = compose::setContent,
         content: @Composable () -> Unit
-    ) = compose.setContent {
+    ) = setContent {
         SpendlyTheme(theme, scheme) {
             // Without the real keyboard, which slides in and moves what a test is about to tap
             InterceptPlatformTextInput({ _, _ -> awaitCancellation() }) {

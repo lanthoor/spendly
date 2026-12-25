@@ -1,8 +1,12 @@
 package dev.lanthoor.spendly.ui.screens.accounts
 
+import androidx.lifecycle.SavedStateHandle
 import dev.lanthoor.spendly.core.model.finance.AccountType
 import dev.lanthoor.spendly.core.ui.format.getDefaultIcon
 import dev.lanthoor.spendly.domain.model.Account
+import dev.lanthoor.spendly.ui.components.SavedSheet
+import dev.lanthoor.spendly.ui.components.keep
+import dev.lanthoor.spendly.ui.components.kept
 
 internal const val MAX_NAME_LENGTH = 50
 
@@ -31,6 +35,23 @@ data class AccountForm(
     /** The default account always stays. */
     val canDelete: Boolean get() = original != null && original.id != Account.DEFAULT_ACCOUNT_ID
 
+    /** Keeps the open sheet in [state]: which account, and the fields that were changed. */
+    fun keepIn(state: SavedStateHandle) {
+        val start = AccountForm(original)
+        state[KEY_OPEN] = true
+        state[KEY_ID] = original?.id
+        state.keep(KEY_NAME, name, start.name)
+        state.keep(KEY_TYPE, type.name, start.type.name)
+        state.keep(KEY_COLOR, color, start.color)
+    }
+
+    /** This form with the fields kept in [state] put back. */
+    fun withKept(state: SavedStateHandle) = copy(
+        name = state.kept(KEY_NAME, name),
+        type = AccountType.valueOf(state.kept(KEY_TYPE, type.name)),
+        color = state.kept(KEY_COLOR, color)
+    )
+
     fun toAccount(now: Long): Account {
         val base = original ?: Account(
             name = "",
@@ -51,6 +72,13 @@ data class AccountForm(
         )
     }
 }
+
+private const val KEY_NAME = "account.name"
+private const val KEY_TYPE = "account.type"
+private const val KEY_COLOR = "account.color"
+private const val KEY_OPEN = "account.open"
+private const val KEY_ID = "account.id"
+internal val ACCOUNT_SHEET = SavedSheet(KEY_OPEN, KEY_ID, listOf(KEY_NAME, KEY_TYPE, KEY_COLOR))
 
 /** An account with how much is recorded in it. */
 data class AccountSummary(

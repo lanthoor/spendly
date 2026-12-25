@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -35,7 +36,7 @@ internal fun BudgetEditor(viewModel: BudgetViewModel, state: BudgetListState.Suc
     val form = open ?: return
     val isNew = form.original == null
     val category = state.categories.find { it.id == form.categoryId }
-    var isChoosing by remember { mutableStateOf(false) }
+    var isChoosing by rememberSaveable { mutableStateOf(false) }
     var isDeleting by remember { mutableStateOf(false) }
 
     val guard = rememberDiscardGuard(form.isChanged, viewModel::close)

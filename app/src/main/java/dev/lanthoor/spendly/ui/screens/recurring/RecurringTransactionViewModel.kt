@@ -1,6 +1,7 @@
 package dev.lanthoor.spendly.ui.screens.recurring
 
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -11,6 +12,7 @@ import dev.lanthoor.spendly.domain.repository.AccountRepository
 import dev.lanthoor.spendly.domain.repository.CategoryRepository
 import dev.lanthoor.spendly.domain.repository.RecurringTransactionRepository
 import dev.lanthoor.spendly.ui.components.FormEvent
+import dev.lanthoor.spendly.ui.components.restoreSheet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -44,6 +46,7 @@ sealed interface RecurringListState {
 /** The recurring transactions, and the one being added or changed. */
 @HiltViewModel
 class RecurringTransactionViewModel @Inject constructor(
+    private val savedState: SavedStateHandle,
     private val recurringRepository: RecurringTransactionRepository,
     categoryRepository: CategoryRepository,
     accountRepository: AccountRepository
@@ -72,21 +75,35 @@ class RecurringTransactionViewModel @Inject constructor(
     private val _events = Channel<FormEvent>(Channel.BUFFERED)
     val events: Flow<FormEvent> = _events.receiveAsFlow()
 
+    init {
+        viewModelScope.restoreSheet(RECURRING_SHEET, savedState, recurringRepository::getRecurringTransactionById) { row ->
+            // Not over a sheet opened by hand in the meantime
+            if (_form.value == null) show((row?.let(RecurringForm::of) ?: RecurringForm()).withKept(savedState))
+        }
+    }
+
+    /**
+     * Shows [form], and keeps it in case Android closes the app. Nothing is kept while it is being saved
+     * or deleted, so that one already stored can't come back to be stored twice.
+     */
+    private fun show(form: RecurringForm?) {
+        _form.value = form
+        if (form == null || form.isBusy) RECURRING_SHEET.forget(savedState) else form.keepIn(savedState)
+    }
+
     fun retry() = attempt.update { it + 1 }
 
     fun openNew() {
-        _form.value = RecurringForm()
+        show(RecurringForm())
     }
 
     fun open(recurring: RecurringTransaction) {
-        _form.value = RecurringForm.of(recurring)
+        show(RecurringForm.of(recurring))
     }
 
-    fun close() {
-        _form.value = null
-    }
+    fun close() = show(null)
 
-    fun update(edit: (RecurringForm) -> RecurringForm) = _form.update { it?.let(edit) }
+    fun update(edit: (RecurringForm) -> RecurringForm) = show(_form.value?.let(edit))
 
     fun save() {
         val form = _form.value ?: return

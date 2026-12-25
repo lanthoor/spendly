@@ -6,7 +6,9 @@ import android.net.Uri
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.lifecycle.SavedStateHandle
+import androidx.test.espresso.Espresso
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.finance.TransactionType
 import dev.lanthoor.spendly.core.ui.format.formatDate
@@ -24,6 +26,7 @@ import dev.lanthoor.spendly.testing.FakeIncomes
 import dev.lanthoor.spendly.testing.FakeReceipts
 import dev.lanthoor.spendly.testing.NEW_ID
 import dev.lanthoor.spendly.testing.ScreenTest
+import dev.lanthoor.spendly.testing.afterRestart
 import dev.lanthoor.spendly.testing.expense
 import dev.lanthoor.spendly.testing.income
 import dev.lanthoor.spendly.testing.smsExpense
@@ -32,7 +35,6 @@ import dev.lanthoor.spendly.utils.ReceiptStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import androidx.test.espresso.Espresso
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -61,9 +63,13 @@ class TransactionEditorScreensTest : ScreenTest() {
     @After
     fun stop() = appScope.cancel()
 
-    private fun editor(vararg route: Pair<String, Any>, budgets: FakeBudgets = FakeBudgets()) =
+    private fun editor(
+        vararg route: Pair<String, Any>,
+        budgets: FakeBudgets = FakeBudgets(),
+        saved: SavedStateHandle = SavedStateHandle(route.toMap())
+    ) =
         TransactionEditorViewModel(
-            savedState = SavedStateHandle(route.toMap()),
+            savedState = saved,
             expenseRepository = expenses,
             incomeRepository = incomes,
             receiptRepository = receipts,
@@ -401,5 +407,39 @@ class TransactionEditorScreensTest : ScreenTest() {
         tap(text(R.string.cd_navigate_back))
         assertEquals(1, closed)
         doesNotSee(text(R.string.title_confirm_discard))
+    }
+
+    @Test
+    fun aHalfFilledExpense_comesBackWithItsReceipt_afterAndroidClosedTheApp() {
+        val saved = SavedStateHandle()
+        val receipt = Uri.parse("content://files/receipt/1")
+        val viewModel = editor(saved = saved)
+        viewModel.update { it.copy(amount = "42", note = "Lunch") }
+        viewModel.addReceipt(receipt)
+
+        val restored = editor(saved = saved.afterRestart())
+
+        assertEquals(viewModel.form.value, restored.form.value)
+        assertEquals(listOf(receipt), restored.pendingReceipts.value)
+        show { AddTransactionScreen({ closed++ }, restored) }
+        sees("₹42", plural(R.plurals.receipt_count, 1, 1))
+        tap(text(R.string.cd_close))
+        sees(text(R.string.title_confirm_discard))
+    }
+
+    @Test
+    fun anOpenDatePicker_staysOpenWhenThePhoneTurns() {
+        val restoration = StateRestorationTester(compose)
+        val viewModel = editor()
+        show(setContent = restoration::setContent) { AddTransactionScreen({ closed++ }, viewModel) }
+        tap(text(R.string.label_today))
+        tap(text(R.string.cd_previous_month))
+        val day = today.minusMonths(1).withDayOfMonth(9)
+        tap(formatLongDay(day))
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        tap(text(R.string.button_ok))
+        assertEquals(day, viewModel.form.value.date.toLocalDate())
     }
 }

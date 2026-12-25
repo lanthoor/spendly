@@ -16,6 +16,7 @@ import dev.lanthoor.spendly.testing.FakeIncomes
 import dev.lanthoor.spendly.testing.FakeReceipts
 import dev.lanthoor.spendly.testing.MainThreadRule
 import dev.lanthoor.spendly.testing.NEW_ID
+import dev.lanthoor.spendly.testing.afterRestart
 import dev.lanthoor.spendly.testing.await
 import dev.lanthoor.spendly.testing.expense
 import dev.lanthoor.spendly.testing.income
@@ -52,11 +53,12 @@ class TransactionEditorViewModelTest {
     private fun editor(
         vararg route: Pair<String, Any>,
         repository: ExpenseRepository = expenses,
-        receipts: ReceiptRepository = this.receipts
+        receipts: ReceiptRepository = this.receipts,
+        saved: SavedStateHandle = SavedStateHandle(route.toMap())
     ): TransactionEditorViewModel {
         val context = ContextWrapper(null)
         return TransactionEditorViewModel(
-            savedState = SavedStateHandle(route.toMap()),
+            savedState = saved,
             expenseRepository = repository,
             incomeRepository = incomes,
             receiptRepository = receipts,
@@ -265,5 +267,74 @@ class TransactionEditorViewModelTest {
         editor.save()
         editor.events.await { it == EditorEvent.SAVED }
         assertFalse(editor.hasChanges(editor.form.value))
+    }
+
+    @Test
+    fun `a half-filled new transaction comes back after Android closed the app`() {
+        val saved = SavedStateHandle()
+        val editor = editor(saved = saved)
+        editor.update {
+            it.withType(TransactionType.INCOME).copy(amount = "12", note = "Cash", accountId = 2, date = 1_000L)
+        }
+        val restored = editor(saved = saved.afterRestart())
+        assertEquals(editor.form.value, restored.form.value)
+        assertTrue(restored.hasChanges(restored.form.value))
+    }
+
+    @Test
+    fun `an untouched form comes back untouched, with the date it opened with`() {
+        val saved = SavedStateHandle()
+        val editor = editor(saved = saved)
+        val restored = editor(saved = saved.afterRestart())
+        assertEquals(editor.form.value, restored.form.value)
+        assertFalse(restored.hasChanges(restored.form.value))
+    }
+
+    @Test
+    fun `an edit comes back over the saved transaction`() {
+        val route = TransactionEditorViewModel.ARG_EXPENSE_ID to 1L
+        val saved = SavedStateHandle(mapOf(route))
+        val editor = editor(route, saved = saved)
+        editor.status.await { it == EditorStatus.READY }
+        editor.update { it.copy(amount = "99", categoryId = null) }
+        val restored = editor(route, saved = saved.afterRestart())
+        restored.status.await { it == EditorStatus.READY }
+        assertEquals(editor.form.value, restored.form.value)
+        assertTrue(restored.hasChanges(restored.form.value))
+    }
+
+    @Test
+    fun `a saved transaction does not come back as a half-filled one`() {
+        val saved = SavedStateHandle()
+        val editor = editor(saved = saved)
+        editor.update { it.copy(amount = "10") }
+        editor.save()
+        assertEquals(EditorEvent.SAVED, editor.events.await())
+        assertEquals("", editor(saved = saved.afterRestart()).form.value.amount)
+    }
+
+    @Test
+    fun `a failed save keeps what was typed`() {
+        val saved = SavedStateHandle()
+        val editor = editor(saved = saved)
+        editor.update { it.copy(amount = "10") }
+        editor.choices.await { it.categories.isNotEmpty() }
+        expenses.table.isBroken = true
+        editor.save()
+        assertEquals(EditorEvent.SAVE_FAILED, editor.events.await())
+        editor.isSaving.await { !it }
+        assertEquals("10", editor(saved = saved.afterRestart()).form.value.amount)
+    }
+
+    @Test
+    fun `a deleted transaction keeps nothing`() {
+        val route = TransactionEditorViewModel.ARG_EXPENSE_ID to 1L
+        val saved = SavedStateHandle(mapOf(route))
+        val editor = editor(route, saved = saved)
+        editor.status.await { it == EditorStatus.READY }
+        editor.update { it.copy(amount = "99") }
+        editor.delete()
+        assertEquals(EditorEvent.DELETED, editor.events.await())
+        assertFalse(saved.contains("form.amount"))
     }
 }

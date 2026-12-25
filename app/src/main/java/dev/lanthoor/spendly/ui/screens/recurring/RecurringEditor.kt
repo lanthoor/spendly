@@ -6,7 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -48,7 +48,7 @@ internal fun RecurringEditor(viewModel: RecurringTransactionViewModel, state: Re
     val open by viewModel.form.collectAsStateWithLifecycle()
     val form = open ?: return
     val isNew = form.original == null
-    var picker by remember { mutableStateOf<RecurringPicker?>(null) }
+    var picker by rememberSaveable { mutableStateOf<RecurringPicker?>(null) }
 
     val guard = rememberDiscardGuard(form.isChanged(LocalDate.now()), viewModel::close)
 

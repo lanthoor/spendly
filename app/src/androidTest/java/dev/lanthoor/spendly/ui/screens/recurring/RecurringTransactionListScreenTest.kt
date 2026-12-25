@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.ui.screens.recurring
 
+import androidx.lifecycle.SavedStateHandle
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.ui.format.formatDate
 import dev.lanthoor.spendly.core.ui.format.formatDayMonth
@@ -32,7 +33,7 @@ class RecurringTransactionListScreenTest : ScreenTest() {
     private val table = FakeRecurring(rent, pay, fee)
 
     private fun open(repository: FakeRecurring = table) {
-        val viewModel = RecurringTransactionViewModel(repository, FakeCategories(), FakeAccounts())
+        val viewModel = RecurringTransactionViewModel(SavedStateHandle(), repository, FakeCategories(), FakeAccounts())
         show { RecurringTransactionListScreen({}, viewModel) }
     }
 

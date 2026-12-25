@@ -1,7 +1,13 @@
 package dev.lanthoor.spendly.ui.screens.accounts
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.lifecycle.SavedStateHandle
+import androidx.test.espresso.Espresso
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.finance.AccountType
 import dev.lanthoor.spendly.domain.model.Account
@@ -13,11 +19,6 @@ import dev.lanthoor.spendly.testing.ScreenTest
 import dev.lanthoor.spendly.testing.expense
 import dev.lanthoor.spendly.testing.income
 import dev.lanthoor.spendly.testing.recurring
-import androidx.test.espresso.Espresso
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipe
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -39,6 +40,7 @@ class AccountListScreenTest : ScreenTest() {
 
     private fun open(accounts: FakeAccounts = this.accounts) {
         val viewModel = AccountViewModel(
+            SavedStateHandle(),
             accounts,
             FakeExpenses(expense(1, 10, accountId = 2), expense(2, 20, accountId = 2)),
             FakeIncomes(income(1, 30, accountId = 2)),

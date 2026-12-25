@@ -1,11 +1,14 @@
 package dev.lanthoor.spendly.ui.screens.accounts
 
+import androidx.lifecycle.SavedStateHandle
+import dev.lanthoor.spendly.core.model.finance.AccountType
 import dev.lanthoor.spendly.domain.model.Account
 import dev.lanthoor.spendly.testing.FakeAccounts
 import dev.lanthoor.spendly.testing.FakeExpenses
 import dev.lanthoor.spendly.testing.FakeIncomes
 import dev.lanthoor.spendly.testing.FakeRecurring
 import dev.lanthoor.spendly.testing.MainThreadRule
+import dev.lanthoor.spendly.testing.afterRestart
 import dev.lanthoor.spendly.testing.await
 import dev.lanthoor.spendly.testing.expense
 import dev.lanthoor.spendly.testing.income
@@ -25,14 +28,17 @@ class AccountViewModelTest {
     private val main = Account.PREDEFINED.first()
     private val travel = main.copy(id = 7, name = "Travel card", isCustom = true)
     private val accounts = FakeAccounts(main, travel)
-    private val viewModel by lazy {
+    private val saved = SavedStateHandle()
+    private val viewModel by lazy { viewModel(saved) }
+
+    private fun viewModel(state: SavedStateHandle) =
         AccountViewModel(
+            state,
             accounts,
             FakeExpenses(expense(1, 10, accountId = 7), expense(2, 10, accountId = 7), expense(3, 10)),
             FakeIncomes(income(1, 10, accountId = 7)),
             FakeRecurring(recurring(1, accountId = 7))
         )
-    }
 
     private fun success() = viewModel.state.await { it is AccountListState.Success } as AccountListState.Success
 
@@ -115,5 +121,52 @@ class AccountViewModelTest {
         viewModel.save()
         assertFalse(viewModel.form.value!!.isBusy)
         assertEquals(listOf(main, travel), accounts.table.all)
+    }
+
+    @Test
+    fun `a half-filled account comes back after Android closed the app`() {
+        viewModel.open()
+        viewModel.update { it.copy(name = "Joint", type = AccountType.WALLET, color = ACCOUNT_COLORS.last()) }
+        val restored = viewModel(saved.afterRestart()).form.value!!
+        assertEquals(viewModel.form.value, restored)
+        assertTrue(restored.isChanged)
+    }
+
+    @Test
+    fun `an edit comes back over the account as it is saved now`() {
+        viewModel.open(travel)
+        viewModel.update { it.copy(name = "Trips") }
+        val renamedElsewhere = travel.copy(color = ACCOUNT_COLORS.last())
+        accounts.table.replace(renamedElsewhere)
+        val restored = viewModel(saved.afterRestart()).form.await { it != null }!!
+        assertEquals(AccountForm(renamedElsewhere, name = "Trips"), restored)
+    }
+
+    @Test
+    fun `a closed or saved account does not come back`() {
+        viewModel.open(travel)
+        viewModel.close()
+        assertNull(viewModel(saved.afterRestart()).form.value)
+        viewModel.open()
+        viewModel.update { it.copy(name = "Joint") }
+        viewModel.save()
+        assertEquals(FormEvent.ADDED, viewModel.events.await())
+        assertNull(viewModel(saved.afterRestart()).form.value)
+    }
+
+    @Test
+    fun `an account deleted meanwhile stays closed`() {
+        viewModel.open(travel)
+        accounts.table.remove(travel.id)
+        val state = saved.afterRestart()
+        assertNull(viewModel(state).form.value)
+        assertFalse(ACCOUNT_SHEET.isOpen(state))
+    }
+
+    @Test
+    fun `failing to read the account leaves the sheet closed`() {
+        viewModel.open(travel)
+        accounts.table.isBroken = true
+        assertNull(viewModel(saved.afterRestart()).form.value)
     }
 }
