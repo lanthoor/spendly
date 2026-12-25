@@ -8,6 +8,7 @@ import dev.lanthoor.spendly.data.local.dao.AccountDao
 import dev.lanthoor.spendly.data.local.dao.BudgetDao
 import dev.lanthoor.spendly.data.local.dao.CategoryDao
 import dev.lanthoor.spendly.data.local.dao.ExpenseDao
+import dev.lanthoor.spendly.data.local.dao.ImportedSmsDao
 import dev.lanthoor.spendly.data.local.dao.IncomeDao
 import dev.lanthoor.spendly.data.local.dao.ReceiptDao
 import dev.lanthoor.spendly.data.local.dao.RecurringTransactionDao
@@ -16,6 +17,7 @@ import dev.lanthoor.spendly.data.local.entities.AccountEntity
 import dev.lanthoor.spendly.data.local.entities.BudgetEntity
 import dev.lanthoor.spendly.data.local.entities.CategoryEntity
 import dev.lanthoor.spendly.data.local.entities.ExpenseEntity
+import dev.lanthoor.spendly.data.local.entities.ImportedSmsEntity
 import dev.lanthoor.spendly.data.local.entities.IncomeEntity
 import dev.lanthoor.spendly.data.local.entities.ReceiptEntity
 import dev.lanthoor.spendly.data.local.entities.RecurringTransactionEntity
@@ -58,6 +60,7 @@ import dev.lanthoor.spendly.data.local.entities.TransactionAiEnrichmentEntity
  * - BudgetEntity: Monthly budgets per category
  * - RecurringTransactionEntity: Recurring transaction configurations
  * - AccountEntity: Financial accounts (predefined + custom)
+ * - ImportedSmsEntity: SMS already read as a transaction
  */
 @Database(
     entities = [
@@ -68,9 +71,10 @@ import dev.lanthoor.spendly.data.local.entities.TransactionAiEnrichmentEntity
         BudgetEntity::class,
         RecurringTransactionEntity::class,
         AccountEntity::class,
-        TransactionAiEnrichmentEntity::class
+        TransactionAiEnrichmentEntity::class,
+        ImportedSmsEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = true
 )
 abstract class SpendlyDatabase : RoomDatabase() {
@@ -84,6 +88,7 @@ abstract class SpendlyDatabase : RoomDatabase() {
     abstract fun recurringTransactionDao(): RecurringTransactionDao
     abstract fun accountDao(): AccountDao
     abstract fun transactionAiEnrichmentDao(): TransactionAiEnrichmentDao
+    abstract fun importedSmsDao(): ImportedSmsDao
 
     companion object {
         const val DATABASE_NAME = "spendly_database"
@@ -357,6 +362,33 @@ abstract class SpendlyDatabase : RoomDatabase() {
         val MIGRATION_6_7 = object : Migration(6, 7) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE recurring_transactions ADD COLUMN day_of_month INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        /**
+         * Adds the record of SMS already read, filled from the transactions there are. Who sent those
+         * messages wasn't saved.
+         */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS imported_sms (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "body_hash TEXT NOT NULL, sender TEXT, sent_at INTEGER NOT NULL)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_imported_sms_body_hash ON imported_sms (body_hash)")
+                db.query(
+                    "SELECT sms_body, sms_timestamp FROM expenses " +
+                        "WHERE sms_body IS NOT NULL AND sms_timestamp IS NOT NULL " +
+                        "UNION ALL SELECT sms_body, sms_timestamp FROM income " +
+                        "WHERE sms_body IS NOT NULL AND sms_timestamp IS NOT NULL"
+                ).use { row ->
+                    while (row.moveToNext()) {
+                        db.execSQL(
+                            "INSERT INTO imported_sms (body_hash, sent_at) VALUES (?, ?)",
+                            arrayOf<Any>(SmsBodyHash.of(row.getString(0)), row.getLong(1))
+                        )
+                    }
+                }
             }
         }
     }

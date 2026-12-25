@@ -12,7 +12,10 @@ import dev.lanthoor.spendly.data.local.dao.AccountDao
 import dev.lanthoor.spendly.data.local.dao.BudgetDao
 import dev.lanthoor.spendly.data.local.dao.CategoryDao
 import dev.lanthoor.spendly.data.local.dao.ExpenseDao
+import dev.lanthoor.spendly.data.local.SmsBodyHash
+import dev.lanthoor.spendly.data.local.dao.ImportedSmsDao
 import dev.lanthoor.spendly.data.local.dao.IncomeDao
+import dev.lanthoor.spendly.data.local.entities.ImportedSmsEntity
 import dev.lanthoor.spendly.data.local.dao.ReceiptDao
 import dev.lanthoor.spendly.data.local.dao.RecurringTransactionDao
 import dev.lanthoor.spendly.data.local.dao.TransactionAiEnrichmentDao
@@ -34,6 +37,7 @@ class ExportImportImportOperations(
     private val budgetDao: BudgetDao,
     private val recurringTransactionDao: RecurringTransactionDao,
     private val transactionAiEnrichmentDao: TransactionAiEnrichmentDao,
+    private val importedSmsDao: ImportedSmsDao,
     private val context: Context
 ) {
 
@@ -45,6 +49,7 @@ class ExportImportImportOperations(
         budgetDao.deleteAll()
         recurringTransactionDao.deleteAll()
         transactionAiEnrichmentDao.deleteAll()
+        importedSmsDao.deleteAll()
 
         categoryDao.deleteCustomCategories()
         accountDao.deleteCustomAccounts()
@@ -181,4 +186,23 @@ class ExportImportImportOperations(
             }
         }
     }
+
+    /** An older backup has no record of the SMS read, so it is made from its transactions. */
+    suspend fun importReadSms(export: SpendlyExport) = coroutineScope {
+        val read = if (export.metadata.databaseVersion >= FIRST_VERSION_WITH_READ_SMS) {
+            export.importedSms.map { it.toEntity() }
+        } else {
+            (export.expenses.map { it.smsBody to it.smsTimestamp } + export.income.map { it.smsBody to it.smsTimestamp })
+                .mapNotNull { (body, at) ->
+                    if (body == null || at == null) return@mapNotNull null
+                    ImportedSmsEntity(bodyHash = SmsBodyHash.of(body), sender = null, sentAt = at)
+                }
+        }
+        read.forEach {
+            ensureActive()
+            importedSmsDao.insert(it)
+        }
+    }
 }
+
+private const val FIRST_VERSION_WITH_READ_SMS = 8

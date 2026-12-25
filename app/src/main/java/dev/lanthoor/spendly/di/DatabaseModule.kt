@@ -17,6 +17,7 @@ import dev.lanthoor.spendly.data.local.dao.ExpenseDao
 import dev.lanthoor.spendly.data.local.dao.IncomeDao
 import dev.lanthoor.spendly.data.local.dao.ReceiptDao
 import dev.lanthoor.spendly.data.local.dao.RecurringTransactionDao
+import dev.lanthoor.spendly.data.local.dao.ImportedSmsDao
 import dev.lanthoor.spendly.data.local.dao.TransactionAiEnrichmentDao
 import javax.inject.Singleton
 
@@ -56,7 +57,8 @@ object DatabaseModule {
                 SpendlyDatabase.MIGRATION_3_4,
                 SpendlyDatabase.MIGRATION_4_5,
                 SpendlyDatabase.MIGRATION_5_6,
-                SpendlyDatabase.MIGRATION_6_7
+                SpendlyDatabase.MIGRATION_6_7,
+                SpendlyDatabase.MIGRATION_7_8
             )
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onOpen(db: SupportSQLiteDatabase) {
@@ -122,4 +124,8 @@ object DatabaseModule {
     @Provides
     fun provideTransactionAiEnrichmentDao(database: SpendlyDatabase): TransactionAiEnrichmentDao =
         database.transactionAiEnrichmentDao()
+
+    @Provides
+    fun provideImportedSmsDao(database: SpendlyDatabase): ImportedSmsDao =
+        database.importedSmsDao()
 }

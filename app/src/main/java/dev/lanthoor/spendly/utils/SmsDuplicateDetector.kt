@@ -1,6 +1,6 @@
 package dev.lanthoor.spendly.utils
 
-import java.util.ArrayDeque
+import kotlin.math.abs
 
 class SmsDuplicateDetector {
     enum class DuplicateReason {
@@ -9,121 +9,63 @@ class SmsDuplicateDetector {
     }
 
     companion object {
+        /** How far apart two times of one message can be. */
+        const val SAME_MESSAGE_MS = 5 * 1000L
         const val SEMANTIC_WINDOW_MS = 10 * 60 * 1000L
         const val REFERENCE_WINDOW_MS = 24 * 60 * 60 * 1000L
     }
 
-    private val strictSeen = mutableSetOf<String>()
-    private val strictBodyTimestampSeen = mutableSetOf<String>()
-    private val strictBodyTimestampSeenWithoutSender = mutableSetOf<String>()
-    private val strictBodySenderTimes = mutableMapOf<String, ArrayDeque<Long>>()
-    private val semanticSeen = mutableMapOf<String, ArrayDeque<Long>>()
-    private val semanticUnknownSenderSeen = mutableMapOf<String, ArrayDeque<Long>>()
-    private val referenceSeen = mutableMapOf<String, ArrayDeque<Long>>()
+    private val byBody = mutableMapOf<String, MutableList<SmsFingerprint>>()
+    private val byPayment = mutableMapOf<String, MutableList<SmsFingerprint>>()
+    private val byReference = mutableMapOf<String, MutableList<SmsFingerprint>>()
 
     fun preload(fingerprints: Iterable<SmsFingerprint>) {
         fingerprints.forEach { markSeen(it) }
     }
 
-    fun findDuplicateReason(fingerprint: SmsFingerprint): DuplicateReason? {
-        if (strictSeen.contains(fingerprint.strictKey)) {
-            return DuplicateReason.STRICT
-        }
-
-        if (!fingerprint.hasSender && strictBodyTimestampSeen.contains(fingerprint.strictBodyTimestampKey)) {
-            return DuplicateReason.STRICT
-        }
-
-        if (fingerprint.hasSender &&
-            strictBodyTimestampSeenWithoutSender.contains(fingerprint.strictBodyTimestampKey)
-        ) {
-            return DuplicateReason.STRICT
-        }
-
-        if (hasSameReference(fingerprint)) {
-            return DuplicateReason.SEMANTIC
-        }
-
-        if (!fingerprint.hasSender) {
-            val semanticAnySenderKey = fingerprint.semanticAnySenderKey
-            if (semanticAnySenderKey != null) {
-                val candidates = semanticUnknownSenderSeen[semanticAnySenderKey]
-                if (containsInWindow(candidates, fingerprint.timestamp)) {
-                    return DuplicateReason.SEMANTIC
-                }
-            }
-            return null
-        }
-
-        val exactMessageDriftDuplicate = containsInWindow(
-            strictBodySenderTimes[fingerprint.strictBodySenderKey],
-            fingerprint.timestamp
-        )
-        if (exactMessageDriftDuplicate) {
-            return DuplicateReason.STRICT
-        }
-
-        val semanticSenderKey = fingerprint.semanticSenderKey
-        if (semanticSenderKey != null) {
-            val candidates = semanticSeen[semanticSenderKey]
-            if (containsInWindow(candidates, fingerprint.timestamp)) {
-                return DuplicateReason.SEMANTIC
-            }
-        }
-
-        val semanticAnySenderKey = fingerprint.semanticAnySenderKey
-        if (semanticAnySenderKey != null) {
-            val anySenderCandidates = semanticUnknownSenderSeen[semanticAnySenderKey]
-            if (containsInWindow(anySenderCandidates, fingerprint.timestamp)) {
-                return DuplicateReason.SEMANTIC
-            }
-        }
-
-        return null
+    /**
+     * Why the message reports a payment already seen, or null when it doesn't.
+     *
+     * Two payments can look alike, such as the same amount to the same place a few minutes apart,
+     * so only a repeat of one message, a shared reference number or a differently worded second
+     * report count as duplicates.
+     */
+    fun findDuplicateReason(fingerprint: SmsFingerprint): DuplicateReason? = when {
+        isSameMessage(fingerprint) -> DuplicateReason.STRICT
+        hasSameReference(fingerprint) || isSecondReport(fingerprint) -> DuplicateReason.SEMANTIC
+        else -> null
     }
 
     fun markSeen(fingerprint: SmsFingerprint) {
-        strictSeen.add(fingerprint.strictKey)
-        strictBodyTimestampSeen.add(fingerprint.strictBodyTimestampKey)
-        if (!fingerprint.hasSender) {
-            strictBodyTimestampSeenWithoutSender.add(fingerprint.strictBodyTimestampKey)
-        }
-        strictBodySenderTimes.addTimestamp(fingerprint.strictBodySenderKey, fingerprint.timestamp)
-        fingerprint.referenceKey?.let { referenceSeen.addTimestamp(it, fingerprint.timestamp) }
-
-        val semanticSenderKey = fingerprint.semanticSenderKey
-        if (semanticSenderKey != null) {
-            semanticSeen.addTimestamp(semanticSenderKey, fingerprint.timestamp)
-        }
-
-        val semanticAnySenderKey = fingerprint.semanticAnySenderKey
-        if (semanticAnySenderKey != null && !fingerprint.hasSender) {
-            semanticUnknownSenderSeen.addTimestamp(semanticAnySenderKey, fingerprint.timestamp)
-        }
+        byBody.getOrPut(fingerprint.body) { mutableListOf() }.add(fingerprint)
+        fingerprint.paymentKey?.let { byPayment.getOrPut(it) { mutableListOf() }.add(fingerprint) }
+        fingerprint.referenceKey?.let { byReference.getOrPut(it) { mutableListOf() }.add(fingerprint) }
     }
+
+    private fun isSameMessage(fingerprint: SmsFingerprint): Boolean =
+        byBody[fingerprint.body].orEmpty().any {
+            it.isFromSameSenderAs(fingerprint) && it.isWithin(SAME_MESSAGE_MS, fingerprint)
+        }
 
     /** One payment reported twice, such as by the bank and by the payment app. */
-    private fun hasSameReference(fingerprint: SmsFingerprint): Boolean {
-        val times = referenceSeen[fingerprint.referenceKey] ?: return false
-        return times.any { kotlin.math.abs(it - fingerprint.timestamp) <= REFERENCE_WINDOW_MS }
-    }
+    private fun hasSameReference(fingerprint: SmsFingerprint): Boolean =
+        byReference[fingerprint.referenceKey].orEmpty().any { it.isWithin(REFERENCE_WINDOW_MS, fingerprint) }
 
-    private fun containsInWindow(candidates: ArrayDeque<Long>?, timestamp: Long): Boolean {
-        if (candidates == null || candidates.isEmpty()) return false
+    /**
+     * The same amount, account and place soon after. A bank words each message about a payment the
+     * same way, so two alike from it are two payments, not one reported twice.
+     */
+    private fun isSecondReport(fingerprint: SmsFingerprint): Boolean =
+        byPayment[fingerprint.paymentKey].orEmpty().any {
+            it.isFromSameSenderAs(fingerprint) &&
+                it.wording != fingerprint.wording &&
+                it.isWithin(SEMANTIC_WINDOW_MS, fingerprint)
+        }
 
-        pruneForTimestamp(candidates, timestamp)
-        val minTime = timestamp - SEMANTIC_WINDOW_MS
-        val maxTime = timestamp + SEMANTIC_WINDOW_MS
-        return candidates.any { existing -> existing in minTime..maxTime }
-    }
+    // A saved transaction doesn't say who sent its message
+    private fun SmsFingerprint.isFromSameSenderAs(other: SmsFingerprint) =
+        sender.isEmpty() || other.sender.isEmpty() || sender == other.sender
 
-    private fun pruneForTimestamp(candidates: ArrayDeque<Long>, timestamp: Long) {
-        val threshold = timestamp + SEMANTIC_WINDOW_MS
-        candidates.removeIf { it > threshold }
-    }
-
-    private fun MutableMap<String, ArrayDeque<Long>>.addTimestamp(key: String, timestamp: Long) {
-        val queue = getOrPut(key) { ArrayDeque() }
-        queue.addLast(timestamp)
-    }
+    private fun SmsFingerprint.isWithin(window: Long, other: SmsFingerprint) =
+        abs(timestamp - other.timestamp) <= window
 }
