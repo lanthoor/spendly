@@ -15,6 +15,7 @@ import dev.lanthoor.spendly.domain.repository.ScreenLockRepository
 import dev.lanthoor.spendly.domain.repository.SmsScanner
 import dev.lanthoor.spendly.domain.usecase.budgets.BudgetListStateInput
 import dev.lanthoor.spendly.domain.usecase.budgets.BuildBudgetListStateUseCase
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.YearMonth
@@ -83,7 +85,10 @@ class SettingsViewModel @Inject constructor(
             recurringCount = recurring.size
         )
         summary
-    }.catch { emit(null) }.asState(null)
+    }.catch { emit(null) }
+        // Loading and sorting every record would hold up the screen
+        .flowOn(Dispatchers.Default)
+        .asState(null)
 
     fun setTheme(theme: AppTheme) {
         viewModelScope.launch { preferences.setTheme(theme) }
