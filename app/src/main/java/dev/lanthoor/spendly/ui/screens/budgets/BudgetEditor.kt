@@ -61,6 +61,7 @@ internal fun BudgetEditor(viewModel: BudgetViewModel, state: BudgetListState.Suc
                 text = stringResource(if (isNew) R.string.title_add_budget else R.string.button_save),
                 onClick = viewModel::save,
                 enabled = form.canSave,
+                missing = stringResource(R.string.button_enter_amount),
                 isBusy = form.isBusy,
                 modifier = Modifier.weight(1f)
             )

@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.ui.screens.recurring
 
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.lifecycle.SavedStateHandle
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.ui.format.formatDate
@@ -15,10 +16,10 @@ import dev.lanthoor.spendly.testing.FakeCategories
 import dev.lanthoor.spendly.testing.FakeRecurring
 import dev.lanthoor.spendly.testing.ScreenTest
 import dev.lanthoor.spendly.testing.recurring
-import org.junit.Assert.assertEquals
-import org.junit.Test
 import java.time.LocalDate
 import java.time.YearMonth
+import org.junit.Assert.assertEquals
+import org.junit.Test
 
 class RecurringTransactionListScreenTest : ScreenTest() {
     private val today = LocalDate.now()
@@ -53,6 +54,7 @@ class RecurringTransactionListScreenTest : ScreenTest() {
     fun oneCanBeAdded_withEverythingChosen() {
         open()
         tap(text(R.string.cd_add_recurring_transaction))
+        button(text(R.string.button_enter_amount)).assertIsNotEnabled()
         type(text(R.string.label_amount), "899")
         type(text(R.string.label_note), "Broadband")
         tap(text(R.string.label_category))

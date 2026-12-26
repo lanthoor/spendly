@@ -72,6 +72,7 @@ internal fun RecurringEditor(viewModel: RecurringTransactionViewModel, state: Re
                 text = stringResource(if (isNew) R.string.button_add else R.string.button_save),
                 onClick = viewModel::save,
                 enabled = form.canSave,
+                missing = stringResource(R.string.button_enter_amount),
                 isBusy = form.isBusy,
                 modifier = Modifier.weight(1f)
             )

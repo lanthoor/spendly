@@ -175,6 +175,7 @@ fun AddTransactionScreen(onClose: () -> Unit, viewModel: TransactionEditorViewMo
                 text = form.amountInPaise?.let { stringResource(R.string.button_save_amount, formatRupees(it)) }
                     ?: stringResource(R.string.button_save),
                 enabled = form.amountInPaise != null,
+                missing = stringResource(R.string.button_enter_amount),
                 isBusy = isSaving,
                 onClick = viewModel::save,
                 modifier = Modifier

@@ -35,14 +35,23 @@ fun PrimaryButton(
     enabled: Boolean = true,
     isBusy: Boolean = false,
     color: Color = MaterialTheme.colorScheme.primary,
-    contentColor: Color = MaterialTheme.colorScheme.onPrimary
+    contentColor: Color = MaterialTheme.colorScheme.onPrimary,
+    /** What has to be done before the button works, which it then says in place of [text]. */
+    missing: String? = null
 ) {
+    val reason = missing?.takeIf { !enabled && !isBusy }
     Button(
         onClick = onClick,
         enabled = enabled && !isBusy,
         shape = ButtonShape,
         contentPadding = ButtonPadding,
-        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = contentColor),
+        // A reason is there to be read, so it isn't faded like other words on a button that is off
+        colors = ButtonDefaults.buttonColors(
+            containerColor = color,
+            contentColor = contentColor,
+            disabledContainerColor = if (reason == null) Color.Unspecified else MaterialTheme.colorScheme.surfaceVariant,
+            disabledContentColor = if (reason == null) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant
+        ),
         modifier = modifier.heightIn(min = 48.dp)
     ) {
         if (isBusy) {
@@ -53,7 +62,7 @@ fun PrimaryButton(
                 strokeWidth = 2.dp
             )
         } else {
-            Text(text = text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+            Text(text = reason ?: text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
         }
     }
 }

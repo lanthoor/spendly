@@ -80,6 +80,9 @@ internal fun AccountEditor(viewModel: AccountViewModel, accounts: List<AccountSu
                 text = stringResource(if (form.original == null) R.string.title_add_account else R.string.button_save),
                 onClick = viewModel::save,
                 enabled = form.canSave,
+                missing = stringResource(
+                    if (form.isNameTaken) R.string.button_change_name else R.string.button_enter_name
+                ),
                 isBusy = form.isBusy,
                 modifier = Modifier.weight(1f)
             )

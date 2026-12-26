@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.ui.screens.budgets
 
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.espresso.Espresso
 import dev.lanthoor.spendly.R
@@ -11,9 +12,9 @@ import dev.lanthoor.spendly.testing.FakeCategories
 import dev.lanthoor.spendly.testing.FakeExpenses
 import dev.lanthoor.spendly.testing.ScreenTest
 import dev.lanthoor.spendly.testing.expense
+import java.time.YearMonth
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.time.YearMonth
 
 class BudgetListScreenTest : ScreenTest() {
     private val month = YearMonth.now()
@@ -46,6 +47,7 @@ class BudgetListScreenTest : ScreenTest() {
     fun aBudgetCanBeAddedForAnotherCategory() {
         open()
         tap(text(R.string.title_add_budget))
+        button(text(R.string.button_enter_amount)).assertIsNotEnabled()
         type(text(R.string.label_monthly_limit), "1500")
         tap(text(R.string.title_budget_for))
         tap("Shopping")
