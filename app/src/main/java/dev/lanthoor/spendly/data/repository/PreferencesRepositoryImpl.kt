@@ -1,10 +1,14 @@
 package dev.lanthoor.spendly.data.repository
 
+import android.util.Log
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import dev.lanthoor.spendly.data.local.APP_LOCK_ENABLED_KEY
+import dev.lanthoor.spendly.data.local.SETTINGS_AFTER_DAMAGE
 import dev.lanthoor.spendly.domain.repository.PreferencesRepository
 import dev.lanthoor.spendly.core.model.preferences.AppColorScheme
 import dev.lanthoor.spendly.core.model.preferences.AppTheme
@@ -15,7 +19,9 @@ import dev.lanthoor.spendly.core.model.preferences.LockTimeout
 import dev.lanthoor.spendly.core.model.preferences.TimePeriod
 import dev.lanthoor.spendly.core.model.preferences.YearType
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -29,7 +35,6 @@ class PreferencesRepositoryImpl @Inject constructor(
         private val COLOR_SCHEME_KEY = stringPreferencesKey("color_scheme")
         private val SMS_AUTO_DETECTION_KEY = booleanPreferencesKey("sms_auto_detection")
         private val YEAR_TYPE_KEY = stringPreferencesKey("year_type")
-        private val APP_LOCK_ENABLED_KEY = booleanPreferencesKey("app_lock_enabled")
         private val LOCK_TIMEOUT_KEY = stringPreferencesKey("lock_timeout")
         private val ANALYTICS_TIME_PERIOD_KEY = stringPreferencesKey("analytics_time_period")
         private val AI_ENRICHMENT_ENABLED_KEY = booleanPreferencesKey("ai_enrichment_enabled")
@@ -40,95 +45,103 @@ class PreferencesRepositoryImpl @Inject constructor(
         private val AI_PROMPT_VERSION_KEY = stringPreferencesKey("ai_prompt_version")
         private val AI_BATCH_SIZE_KEY = stringPreferencesKey("ai_batch_size")
 
+        private const val TAG = "PreferencesRepository"
         private const val DEFAULT_AI_PROMPT_VERSION = AiPromptVersion.CURRENT
         private const val DEFAULT_AI_BATCH_SIZE = 20
     }
 
+    // A file that can't be read at all counts as lost too
+    private val settings: Flow<Preferences> = dataStore.data.catch { error ->
+        if (error !is IOException) throw error
+        Log.e(TAG, "Couldn't read the settings", error)
+        emit(SETTINGS_AFTER_DAMAGE)
+    }
+
     override fun getTheme(): Flow<AppTheme> {
-        return dataStore.data.map { preferences ->
+        return settings.map { preferences ->
             val themeName = preferences[THEME_KEY] ?: AppTheme.SYSTEM.name
             AppTheme.fromStringOrDefault(themeName, AppTheme.SYSTEM)
         }
     }
 
     override suspend fun setTheme(theme: AppTheme) {
-        dataStore.edit { preferences ->
+        save { preferences ->
             preferences[THEME_KEY] = theme.name
         }
     }
 
     override fun getColorScheme(): Flow<AppColorScheme> =
-        dataStore.data.map { AppColorScheme.fromStringOrDefault(it[COLOR_SCHEME_KEY]) }
+        settings.map { AppColorScheme.fromStringOrDefault(it[COLOR_SCHEME_KEY]) }
 
     override suspend fun setColorScheme(scheme: AppColorScheme) {
-        dataStore.edit { it[COLOR_SCHEME_KEY] = scheme.name }
+        save { it[COLOR_SCHEME_KEY] = scheme.name }
     }
 
     override fun getSmsAutoDetectionEnabled(): Flow<Boolean> {
-        return dataStore.data.map { preferences ->
+        return settings.map { preferences ->
             preferences[SMS_AUTO_DETECTION_KEY] ?: false  // Default: disabled
         }
     }
 
     override suspend fun setSmsAutoDetectionEnabled(enabled: Boolean) {
-        dataStore.edit { preferences ->
+        save { preferences ->
             preferences[SMS_AUTO_DETECTION_KEY] = enabled
         }
     }
 
     override fun getYearType(): Flow<YearType> {
-        return dataStore.data.map { preferences ->
+        return settings.map { preferences ->
             val typeName = preferences[YEAR_TYPE_KEY] ?: YearType.CALENDAR.name
             YearType.fromStringOrDefault(typeName, YearType.CALENDAR)
         }
     }
 
     override suspend fun setYearType(yearType: YearType) {
-        dataStore.edit { preferences ->
+        save { preferences ->
             preferences[YEAR_TYPE_KEY] = yearType.name
         }
     }
 
     override fun getAppLockEnabled(): Flow<Boolean> {
-        return dataStore.data.map { preferences ->
+        return settings.map { preferences ->
             preferences[APP_LOCK_ENABLED_KEY] ?: false  // Default: disabled
         }
     }
 
     override suspend fun setAppLockEnabled(enabled: Boolean) {
-        dataStore.edit { preferences ->
+        save { preferences ->
             preferences[APP_LOCK_ENABLED_KEY] = enabled
         }
     }
 
     override fun getLockTimeout(): Flow<LockTimeout> {
-        return dataStore.data.map { preferences ->
+        return settings.map { preferences ->
             val timeoutName = preferences[LOCK_TIMEOUT_KEY] ?: LockTimeout.IMMEDIATELY.name
             LockTimeout.fromStringOrDefault(timeoutName, LockTimeout.IMMEDIATELY)
         }
     }
 
     override suspend fun setLockTimeout(timeout: LockTimeout) {
-        dataStore.edit { preferences ->
+        save { preferences ->
             preferences[LOCK_TIMEOUT_KEY] = timeout.name
         }
     }
 
     override fun getAnalyticsTimePeriod(): Flow<TimePeriod> {
-        return dataStore.data.map { preferences ->
+        return settings.map { preferences ->
             val periodString = preferences[ANALYTICS_TIME_PERIOD_KEY] ?: "THIS_MONTH"
             TimePeriod.fromStringOrDefault(periodString, TimePeriod.ThisMonth)
         }
     }
 
     override suspend fun setAnalyticsTimePeriod(period: TimePeriod) {
-        dataStore.edit { preferences ->
+        save { preferences ->
             preferences[ANALYTICS_TIME_PERIOD_KEY] = period.toString()
         }
     }
 
     override fun getAiEnrichmentSettings(): Flow<AiEnrichmentSettings> {
-        return dataStore.data.map { preferences ->
+        return settings.map { preferences ->
             val availabilityRaw = preferences[AI_MODEL_AVAILABILITY_KEY] ?: AiModelAvailability.UNKNOWN.name
             val availability = AiModelAvailability.entries.firstOrNull { it.name == availabilityRaw }
                 ?: AiModelAvailability.UNKNOWN
@@ -151,7 +164,7 @@ class PreferencesRepositoryImpl @Inject constructor(
     }
 
     override suspend fun setAiEnrichmentEnabled(enabled: Boolean) {
-        dataStore.edit { preferences ->
+        save { preferences ->
             preferences[AI_ENRICHMENT_ENABLED_KEY] = enabled
         }
     }
@@ -162,7 +175,7 @@ class PreferencesRepositoryImpl @Inject constructor(
         baseModelName: String?,
         lastErrorCode: String?
     ) {
-        dataStore.edit { preferences ->
+        save { preferences ->
             preferences[AI_MODEL_AVAILABILITY_KEY] = availability.name
             preferences[AI_MODEL_LAST_CHECKED_AT_KEY] = checkedAt.toString()
             if (baseModelName.isNullOrBlank()) {
@@ -179,14 +192,23 @@ class PreferencesRepositoryImpl @Inject constructor(
     }
 
     override suspend fun setAiEnrichmentBatchSize(batchSize: Int) {
-        dataStore.edit { preferences ->
+        save { preferences ->
             preferences[AI_BATCH_SIZE_KEY] = batchSize.coerceIn(1, 100).toString()
         }
     }
 
     override suspend fun setAiPromptVersion(promptVersion: Int) {
-        dataStore.edit { preferences ->
+        save { preferences ->
             preferences[AI_PROMPT_VERSION_KEY] = promptVersion.toString()
+        }
+    }
+
+    /** A choice that can't be saved is left as it was rather than closing the app. */
+    private suspend fun save(change: (MutablePreferences) -> Unit) {
+        try {
+            dataStore.edit { change(it) }
+        } catch (error: IOException) {
+            Log.e(TAG, "Couldn't save the settings", error)
         }
     }
 }
