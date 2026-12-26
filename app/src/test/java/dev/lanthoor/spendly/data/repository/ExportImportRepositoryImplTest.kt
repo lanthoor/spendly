@@ -46,6 +46,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import java.util.concurrent.Executor
 
 /** Restoring into a real database is covered by BackupRoundTripTest on the emulator. */
 class ExportImportRepositoryImplTest {
@@ -99,13 +100,24 @@ class ExportImportRepositoryImplTest {
         )
     }
 
-    /** An export asks the database for nothing but its version. */
+    /** An export asks the database for nothing but its version, and a transaction to read in. */
     private class VersionOnlyDatabase : SpendlyDatabase() {
+        override val transactionExecutor = Executor { it.run() }
+
         override val openHelper: SupportSQLiteOpenHelper = object : SupportSQLiteOpenHelper by unused() {
             override val readableDatabase = object : SupportSQLiteDatabase by unused() {
                 override var version = 6
             }
         }
+
+        @Deprecated("Deprecated in Room")
+        override fun beginTransaction() = Unit
+
+        @Deprecated("Deprecated in Room")
+        override fun setTransactionSuccessful() = Unit
+
+        @Deprecated("Deprecated in Room")
+        override fun endTransaction() = Unit
 
         override fun categoryDao() = unused<CategoryDao>()
         override fun expenseDao() = unused<ExpenseDao>()

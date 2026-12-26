@@ -21,6 +21,7 @@ class LeftoverReceiptCleaner @Inject constructor(
 
     /** [clean] for a caller that already holds [receiptFilesLock]. */
     suspend fun removeUnused() {
+        if (receiptFilesKept) return
         // By name, so that every form of saved path keeps its file
         val inUse = receiptDao.getAllSnapshot().map { File(it.filePath).name }.toSet()
         FileUtils.getReceiptsDirectory(context).listFiles().orEmpty()

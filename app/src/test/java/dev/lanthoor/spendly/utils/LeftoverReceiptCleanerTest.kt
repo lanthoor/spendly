@@ -53,6 +53,20 @@ class LeftoverReceiptCleanerTest {
     }
 
     @Test
+    fun `no receipt file is removed while a backup is being made`() = runTest {
+        saved("deleted-meanwhile.pdf")
+
+        keepingReceiptFiles {
+            assertTrue(FileUtils.deleteReceiptFile(context, "receipts/deleted-meanwhile.pdf"))
+            cleaner.clean()
+            assertEquals(listOf("deleted-meanwhile.pdf"), kept())
+        }
+        cleaner.clean()
+
+        assertEquals(emptyList<String>(), kept())
+    }
+
+    @Test
     fun `nothing outside the receipts folder is touched`() = runTest {
         val other = File(folder.root, "settings.txt").apply { writeText("keep") }
         val inner = File(folder.newFolder("receipts", "inner"), "one.pdf").apply { writeText("keep") }

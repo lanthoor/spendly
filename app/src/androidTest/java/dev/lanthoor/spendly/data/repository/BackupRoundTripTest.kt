@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.lanthoor.spendly.data.local.SpendlyDatabase
 import dev.lanthoor.spendly.domain.repository.BackupProblem
+import dev.lanthoor.spendly.domain.repository.ExportProgress
 import dev.lanthoor.spendly.domain.repository.ExportResult
 import dev.lanthoor.spendly.domain.repository.ImportProgress
 import dev.lanthoor.spendly.domain.repository.ImportResult
@@ -16,6 +17,7 @@ import dev.lanthoor.spendly.utils.LeftoverReceiptCleaner
 import dev.lanthoor.spendly.utils.TestDataBuilders
 import dev.lanthoor.spendly.utils.ai.MlKitPromptTransactionAiModelGateway
 import dev.lanthoor.spendly.utils.createTestDatabase
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -191,6 +193,25 @@ class BackupRoundTripTest {
         val result = repository.importAllData(backup.byteInputStream(), {}) { throw IOException("no model") }
 
         assertTrue(result is ImportResult.Success)
+    }
+
+    /** A receipt deleted while the backup is being made was there when it was read, so it stays in. */
+    @Test
+    fun receiptDeletedDuringABackup_isStillInIt_andItsFileGoesAfterwards() = runBlocking {
+        addSmsExpense()
+        val receipts = ReceiptRepositoryImpl(database.receiptDao(), context)
+        val receipt = receipts.getReceiptsByExpense(database.expenseDao().getAllSnapshot().single().id).first().single()
+        val out = ByteArrayOutputStream()
+
+        val result = repository.exportAllData(out) {
+            if (it is ExportProgress.ProcessingReceipts) runBlocking { receipts.deleteReceipt(receipt) }
+        }
+
+        assertTrue("$result", result is ExportResult.Success)
+        assertEquals(emptyList<String>(), receiptFiles())
+        assertTrue(import(out.toString("UTF-8")) is ImportResult.Success)
+        val restored = database.receiptDao().getAllSnapshot().single()
+        assertEquals("picture", File(context.filesDir, restored.filePath).readText())
     }
 
     private fun receiptFiles() = File(context.filesDir, "receipts").list().orEmpty().sorted()
