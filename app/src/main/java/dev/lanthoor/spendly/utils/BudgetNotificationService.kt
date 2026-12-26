@@ -1,6 +1,5 @@
 package dev.lanthoor.spendly.utils
 
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -35,7 +34,6 @@ class BudgetNotificationService @Inject constructor(
     private val categoryRepository: CategoryRepository
 ) {
     companion object {
-        private const val NOTIFICATION_CHANNEL_ID = "budget_alerts"
         private const val NOTIFICATION_ID_BASE = 1000
         private const val DEBOUNCE_MILLIS = 1000L
 
@@ -69,9 +67,6 @@ class BudgetNotificationService @Inject constructor(
      * 4. Update notification flag in database
      */
     suspend fun checkBudgetsAndNotify() {
-        // Create notification channel (safe to call multiple times)
-        createNotificationChannel()
-
         // Get current month and year
         val now = LocalDate.now()
         val currentMonth = now.monthValue
@@ -177,7 +172,7 @@ class BudgetNotificationService @Inject constructor(
         )
 
         // Build notification
-        val notification = NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, NotificationChannels.BUDGET_ALERTS)
             .setSmallIcon(R.drawable.ic_launcher_foreground) // Use app icon
             .setContentTitle(title)
             .setContentText(text)
@@ -190,25 +185,6 @@ class BudgetNotificationService @Inject constructor(
 
         // Send notification (use unique ID per budget)
         notificationManager.notify(notificationId, notification)
-    }
-
-    /**
-     * Creates the notification channel for budget alerts.
-     * Required for Android 8.0+ (API 26+).
-     */
-    private fun createNotificationChannel() {
-        val channel = NotificationChannel(
-            NOTIFICATION_CHANNEL_ID,
-            context.getString(R.string.notification_channel_name),
-            NotificationManager.IMPORTANCE_HIGH
-        ).apply {
-            description = context.getString(R.string.notification_channel_description)
-            enableVibration(true)
-        }
-
-        val notificationManager =
-            context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        notificationManager.createNotificationChannel(channel)
     }
 
     /**
