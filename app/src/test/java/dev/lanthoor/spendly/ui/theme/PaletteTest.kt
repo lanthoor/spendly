@@ -177,6 +177,7 @@ class PaletteTest {
                     material.onSurface to material.surface,
                     material.onSurfaceVariant to material.background,
                     material.onSurfaceVariant to material.surface,
+                    material.onSurfaceVariant to material.surfaceVariant,
                     material.primary to material.background,
                     material.primary to material.surface,
                     material.onPrimary to material.primary,

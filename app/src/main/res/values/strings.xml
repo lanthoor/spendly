@@ -408,6 +408,9 @@
     <string name="label_refund_for">Refund for</string>
     <string name="label_no_linked_expense">No linked expense</string>
     <string name="label_created_from_sms">Created from a bank SMS</string>
+    <string name="button_enter_amount">Enter an amount</string>
+    <string name="button_enter_name">Enter a name</string>
+    <string name="button_change_name">Use another name</string>
     <string name="error_enter_amount">Enter an amount above ₹0</string>
     <string name="msg_expense_updated">Expense updated</string>
     <string name="msg_income_updated">Income updated</string>

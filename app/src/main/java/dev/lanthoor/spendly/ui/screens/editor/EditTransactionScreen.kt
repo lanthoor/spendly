@@ -173,6 +173,7 @@ private fun ColumnScope.EditForm(viewModel: TransactionEditorViewModel, onOpen: 
         text = stringResource(R.string.button_save_changes),
         onClick = viewModel::save,
         enabled = form.amountInPaise != null,
+        missing = stringResource(R.string.button_enter_amount),
         isBusy = isSaving,
         modifier = Modifier
             .fillMaxWidth()

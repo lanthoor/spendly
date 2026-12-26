@@ -64,7 +64,7 @@ class AccountListScreenTest : ScreenTest() {
     fun anAccountCanBeAdded_withItsTypeAndColour() {
         open()
         tap(text(R.string.cd_add_account))
-        button(text(R.string.title_add_account)).assertIsNotEnabled()
+        button(text(R.string.button_enter_name)).assertIsNotEnabled()
 
         type(text(R.string.label_name), "Paytm")
         tap(text(R.string.account_type_bank))
@@ -73,6 +73,7 @@ class AccountListScreenTest : ScreenTest() {
         button("Gold").assertIsSelected()
         tap(text(R.string.title_add_account))
         sees(text(R.string.error_account_name_taken))
+        button(text(R.string.button_change_name)).assertIsNotEnabled()
 
         type(text(R.string.label_name), "Purse")
         tap(text(R.string.title_add_account))

@@ -106,7 +106,7 @@ class TransactionEditorScreensTest : ScreenTest() {
     @Test
     fun aNewExpense_isTypedOnTheKeypadAndSaved() {
         openNew()
-        button(text(R.string.button_save)).assertIsNotEnabled()
+        button(text(R.string.button_enter_amount)).assertIsNotEnabled()
         listOf("1", "2", "0", "5").forEach(::tap)
         tap(text(R.string.cd_delete_digit))
         tap(text(R.string.cd_decimal_point))
@@ -261,7 +261,7 @@ class TransactionEditorScreensTest : ScreenTest() {
         )
         type(text(R.string.label_amount_spent), "")
         sees(text(R.string.error_enter_amount))
-        button(text(R.string.button_save_changes)).assertIsNotEnabled()
+        button(text(R.string.button_enter_amount)).assertIsNotEnabled()
 
         type(text(R.string.label_amount_spent), "450")
         type(text(R.string.label_note), "Swiggy dinner")
