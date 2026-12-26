@@ -1,7 +1,6 @@
 package dev.lanthoor.spendly.workers
 
 import android.content.Context
-import android.util.Log
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -36,15 +35,12 @@ class BudgetNotificationWorker @AssistedInject constructor(
      * Executes the worker task: check budgets and send notifications.
      *
      * @return Result.success() if notifications checked successfully,
-     *         Result.retry() if an error occurred
+     *         Result.retry() if an error occurred, and Result.failure() once it has been tried often enough
      */
     override suspend fun doWork(): Result {
-        return try {
+        return retryingAFewTimes(runAttemptCount, TAG, "Failed to create budget notifications") {
             budgetNotificationService.checkBudgetsAndNotify()
             Result.success()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to create budget notifications", e)
-            Result.retry()
         }
     }
 }

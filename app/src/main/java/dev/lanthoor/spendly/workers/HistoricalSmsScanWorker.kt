@@ -32,6 +32,7 @@ import dev.lanthoor.spendly.core.model.finance.TransactionType
 import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
 import dev.lanthoor.spendly.domain.usecase.transactions.SmsImportFilter
 import dev.lanthoor.spendly.domain.usecase.transactions.nextWhileReadingSms
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
@@ -95,125 +96,128 @@ class HistoricalSmsScanWorker @AssistedInject constructor(
             val cursor: Cursor? = resolver.query(uri, projection, null, null, "date DESC")
             cursor ?: return@withContext Result.success()
 
-            val totalCount = cursor.count
-            var processed = 0
-            var lastProgressUpdateTime = 0L
-            val progressUpdateIntervalMs = 5000L // Update at most once per 5 seconds
-            val accounts = accountRepository.getAllAccounts().firstOrNull().orEmpty()
-            val defaultAccountId = SmsAccountMatcher.resolveDefaultAccountId(accounts)
-            if (defaultAccountId == null) {
-                cursor.close()
-                return@withContext Result.success()
-            }
-            val categories = categoryRepository.getAllCategories().first()
-            val categoryLookup = SmsCategoryMatcher.buildCategoryLookup(categories)
+            // Closed however the scan ends
+            cursor.use {
 
-            while (preferencesRepository.nextWhileReadingSms(cursor::moveToNext)) {
-                val sender = cursor.getString(1) ?: ""
-                val body = cursor.getString(2) ?: ""
-                val receivedAt = cursor.getLong(3)
-                // The time a live message carries. 0 where the messaging app didn't keep it.
-                val sentAt = cursor.getLong(4).takeIf { it > 0 }
-                val date = sentAt ?: receivedAt
-
-                // Progress update (debounced to once per 5 seconds)
-                processed++
-                val currentTime = System.currentTimeMillis()
-                if (currentTime - lastProgressUpdateTime >= progressUpdateIntervalMs) {
-                    setProgress(workDataOf("progress" to processed, "total" to totalCount))
-                    setForegroundAsync(createForegroundInfo(processed, totalCount))
-                    lastProgressUpdateTime = currentTime
+                val totalCount = cursor.count
+                var processed = 0
+                var lastProgressUpdateTime = 0L
+                val progressUpdateIntervalMs = 5000L // Update at most once per 5 seconds
+                val accounts = accountRepository.getAllAccounts().firstOrNull().orEmpty()
+                val defaultAccountId = SmsAccountMatcher.resolveDefaultAccountId(accounts)
+                if (defaultAccountId == null) {
+                    return@withContext Result.success()
                 }
+                val categories = categoryRepository.getAllCategories().first()
+                val categoryLookup = SmsCategoryMatcher.buildCategoryLookup(categories)
 
-                if (!SmsParser.isKnownBankSender(sender)) continue
+                while (preferencesRepository.nextWhileReadingSms(cursor::moveToNext)) {
+                    val sender = cursor.getString(1) ?: ""
+                    val body = cursor.getString(2) ?: ""
+                    val receivedAt = cursor.getLong(3)
+                    // The time a live message carries. 0 where the messaging app didn't keep it.
+                    val sentAt = cursor.getLong(4).takeIf { it > 0 }
+                    val date = sentAt ?: receivedAt
 
-                // Attempt parse
-                val parsed = SmsParser.parseBankSms(body, sender, date) ?: continue
+                    // Progress update (debounced to once per 5 seconds)
+                    processed++
+                    val currentTime = System.currentTimeMillis()
+                    if (currentTime - lastProgressUpdateTime >= progressUpdateIntervalMs) {
+                        setProgress(workDataOf("progress" to processed, "total" to totalCount))
+                        setForegroundAsync(createForegroundInfo(processed, totalCount))
+                        lastProgressUpdateTime = currentTime
+                    }
 
-                // Create transaction similar to SmsTransactionCreationWorker
-                val categoryResolution = SmsCategoryMatcher.resolveCategory(
-                    parsed = parsed,
-                    smsBody = body,
-                    sender = sender,
-                    categoryLookup = categoryLookup
-                )
+                    if (!SmsParser.isKnownBankSender(sender)) continue
 
-                if (categoryResolution.matchedCategory != null || categoryResolution.category == null) {
-                    Log.d(
-                        TAG,
-                        "Category selected=${categoryResolution.category?.name ?: "None"} type=${parsed.transactionType} reason=${categoryResolution.reason}"
+                    // Attempt parse
+                    val parsed = SmsParser.parseBankSms(body, sender, date) ?: continue
+
+                    // Create transaction similar to SmsTransactionCreationWorker
+                    val categoryResolution = SmsCategoryMatcher.resolveCategory(
+                        parsed = parsed,
+                        smsBody = body,
+                        sender = sender,
+                        categoryLookup = categoryLookup
                     )
-                }
-                val now = System.currentTimeMillis()
-                val matchedAccountId = SmsAccountMatcher.resolveAccountId(
-                    accounts = accounts,
-                    parsed = parsed,
-                    sender = sender,
-                    body = body
-                )
-                val accountId = matchedAccountId ?: defaultAccountId
 
-                smsImportFilter.import(sender, body, sentAt, receivedAt, parsed) {
-                    when (parsed.transactionType) {
-                        TransactionType.EXPENSE -> {
-                            val expense = Expense(
-                                id = 0,
-                                amount = parsed.amount,
-                                categoryId = categoryResolution.category?.id,
-                                accountId = accountId,
-                                date = parsed.date,
-                                description = parsed.description,
-                                createdAt = now,
-                                modifiedAt = now,
-                                receipts = emptyList(),
-                                smsSourceId = null,
-                                smsBody = body,
-                                smsConfidence = parsed.confidence,
-                                smsTimestamp = date,
-                                smsReviewed = false
-                            )
-                            val expenseId = expenseRepository.insertExpense(expense)
-                            enrichSmsTransactionsUseCase.markPending(TransactionType.EXPENSE, expenseId)
-                        }
+                    if (categoryResolution.matchedCategory != null || categoryResolution.category == null) {
+                        Log.d(
+                            TAG,
+                            "Category selected=${categoryResolution.category?.name ?: "None"} type=${parsed.transactionType} reason=${categoryResolution.reason}"
+                        )
+                    }
+                    val now = System.currentTimeMillis()
+                    val matchedAccountId = SmsAccountMatcher.resolveAccountId(
+                        accounts = accounts,
+                        parsed = parsed,
+                        sender = sender,
+                        body = body
+                    )
+                    val accountId = matchedAccountId ?: defaultAccountId
 
-                        TransactionType.INCOME -> {
-                            val income = Income(
-                                id = 0,
-                                amount = parsed.amount,
-                                categoryId = categoryResolution.category?.id,
-                                source = dev.lanthoor.spendly.core.model.finance.IncomeSource.OTHER,
-                                accountId = accountId,
-                                date = parsed.date,
-                                description = parsed.description,
-                                createdAt = now,
-                                modifiedAt = now,
-                                isRecurring = false,
-                                linkedExpenseId = null,
-                                smsSourceId = null,
-                                smsBody = body,
-                                smsConfidence = parsed.confidence,
-                                smsTimestamp = date,
-                                smsReviewed = false
-                            )
-                            val incomeId = incomeRepository.insertIncome(income)
-                            enrichSmsTransactionsUseCase.markPending(TransactionType.INCOME, incomeId)
+                    smsImportFilter.import(sender, body, sentAt, receivedAt, parsed) {
+                        when (parsed.transactionType) {
+                            TransactionType.EXPENSE -> {
+                                val expense = Expense(
+                                    id = 0,
+                                    amount = parsed.amount,
+                                    categoryId = categoryResolution.category?.id,
+                                    accountId = accountId,
+                                    date = parsed.date,
+                                    description = parsed.description,
+                                    createdAt = now,
+                                    modifiedAt = now,
+                                    receipts = emptyList(),
+                                    smsSourceId = null,
+                                    smsBody = body,
+                                    smsConfidence = parsed.confidence,
+                                    smsTimestamp = date,
+                                    smsReviewed = false
+                                )
+                                val expenseId = expenseRepository.insertExpense(expense)
+                                enrichSmsTransactionsUseCase.markPending(TransactionType.EXPENSE, expenseId)
+                            }
+
+                            TransactionType.INCOME -> {
+                                val income = Income(
+                                    id = 0,
+                                    amount = parsed.amount,
+                                    categoryId = categoryResolution.category?.id,
+                                    source = dev.lanthoor.spendly.core.model.finance.IncomeSource.OTHER,
+                                    accountId = accountId,
+                                    date = parsed.date,
+                                    description = parsed.description,
+                                    createdAt = now,
+                                    modifiedAt = now,
+                                    isRecurring = false,
+                                    linkedExpenseId = null,
+                                    smsSourceId = null,
+                                    smsBody = body,
+                                    smsConfidence = parsed.confidence,
+                                    smsTimestamp = date,
+                                    smsReviewed = false
+                                )
+                                val incomeId = incomeRepository.insertIncome(income)
+                                enrichSmsTransactionsUseCase.markPending(TransactionType.INCOME, incomeId)
+                            }
                         }
+                    }
+
+                    // Check for cancellation
+                    if (isStopped) {
+                        return@withContext Result.failure()
                     }
                 }
 
-                // Check for cancellation
-                if (isStopped) {
-                    cursor.close()
-                    return@withContext Result.failure()
-                }
+                // Final progress update & notification
+                setProgress(workDataOf("progress" to totalCount, "total" to totalCount))
+                setForegroundAsync(createForegroundInfo(totalCount, totalCount))
+
+                Result.success()
             }
-
-            cursor.close()
-            // Final progress update & notification
-            setProgress(workDataOf("progress" to totalCount, "total" to totalCount))
-            setForegroundAsync(createForegroundInfo(totalCount, totalCount))
-
-            Result.success()
+        } catch (e: CancellationException) {
+            throw e // The scan was cancelled, which is not a failure
         } catch (e: Exception) {
             Log.e(TAG, "Exception scanning historical SMS", e)
             // Ending here frees the Scan button. A retry would keep it off while waiting to run again.

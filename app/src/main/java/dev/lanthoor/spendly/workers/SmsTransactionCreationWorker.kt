@@ -48,21 +48,21 @@ class SmsTransactionCreationWorker @AssistedInject constructor(
     }
 
     override suspend fun doWork(): Result {
-        return try {
+        return retryingAFewTimes(runAttemptCount, TAG, "Exception during SMS transaction creation") {
             // Check if SMS auto-detection is enabled in settings
             val autoDetectionEnabled = preferencesRepository.getSmsAutoDetectionEnabled().first()
             if (!autoDetectionEnabled) {
-                return Result.success()  // Not an error, just disabled
+                return@retryingAFewTimes Result.success()  // Not an error, just disabled
             }
 
             // Extract input
-            val sender = inputData.getString(KEY_SENDER) ?: return Result.failure()
-            val body = inputData.getString(KEY_BODY) ?: return Result.failure()
+            val sender = inputData.getString(KEY_SENDER) ?: return@retryingAFewTimes Result.failure()
+            val body = inputData.getString(KEY_BODY) ?: return@retryingAFewTimes Result.failure()
             val timestamp = inputData.getLong(KEY_TIMESTAMP, System.currentTimeMillis())
 
             // Parse SMS
             val parsed = SmsParser.parseBankSms(body, sender, timestamp)
-                ?: return Result.success()  // Not an error, just not a valid transaction
+                ?: return@retryingAFewTimes Result.success()  // Not an error, just not a valid transaction
 
             val minSmsTimestamp = timestamp - PRELOAD_LOOKBACK_MS
             smsImportFilter.preload(
@@ -72,7 +72,7 @@ class SmsTransactionCreationWorker @AssistedInject constructor(
 
             val accounts = accountRepository.getAllAccounts().firstOrNull().orEmpty()
             val defaultAccountId = SmsAccountMatcher.resolveDefaultAccountId(accounts)
-                ?: return Result.failure()
+                ?: return@retryingAFewTimes Result.failure()
             val matchedAccountId = SmsAccountMatcher.resolveAccountId(
                 accounts = accounts,
                 parsed = parsed,
@@ -160,11 +160,6 @@ class SmsTransactionCreationWorker @AssistedInject constructor(
             }
 
             Result.success()
-
-        } catch (e: Exception) {
-            Log.e(TAG, "Exception during SMS transaction creation", e)
-            Log.e(TAG, "Stack trace: ${e.stackTraceToString()}")
-            Result.retry()
         }
     }
 }
