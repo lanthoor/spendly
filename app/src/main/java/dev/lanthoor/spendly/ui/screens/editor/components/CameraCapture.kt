@@ -14,10 +14,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -108,42 +107,45 @@ fun CameraCapture(onPhotoCaptured: (Uri) -> Unit, onDismiss: () -> Unit) {
             .background(CameraBackground)
     ) {
         AndroidView(factory = { preview }, modifier = Modifier.fillMaxSize())
+        // The picture fills the screen; the controls stay clear of the system's buttons and the cutout
         Box(
             Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(start = 34.dp, end = 34.dp, top = 72.dp, bottom = 200.dp)
-                .border(2.dp, CameraForeground.copy(alpha = 0.75f), RoundedCornerShape(24.dp))
-        )
-        SpendlyIconButton(
-            icon = SpendlyIcons.Close,
-            contentDescription = stringResource(R.string.cd_cancel),
-            onClick = onDismiss,
-            tint = CameraForeground,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .statusBarsPadding()
-                .padding(8.dp)
-                .background(CameraScrim, CircleShape)
-        )
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .safeDrawingPadding()
         ) {
-            Text(
-                text = stringResource(error ?: R.string.hint_fit_receipt),
-                color = CameraForeground,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier
-                    .background(CameraScrim, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(start = 34.dp, end = 34.dp, top = 72.dp, bottom = 200.dp)
+                    .border(2.dp, CameraForeground.copy(alpha = 0.75f), RoundedCornerShape(24.dp))
             )
-            Shutter(isEnabled = isReady && !isCapturing, isBusy = isCapturing || (!isReady && error == null), ::takePhoto)
+            SpendlyIconButton(
+                icon = SpendlyIcons.Close,
+                contentDescription = stringResource(R.string.cd_cancel),
+                onClick = onDismiss,
+                tint = CameraForeground,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(8.dp)
+                    .background(CameraScrim, CircleShape)
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    text = stringResource(error ?: R.string.hint_fit_receipt),
+                    color = CameraForeground,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier
+                        .background(CameraScrim, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+                Shutter(isEnabled = isReady && !isCapturing, isBusy = isCapturing || (!isReady && error == null), ::takePhoto)
+            }
         }
     }
 }
