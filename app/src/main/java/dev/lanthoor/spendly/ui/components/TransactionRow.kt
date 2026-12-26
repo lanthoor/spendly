@@ -15,6 +15,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -103,16 +106,31 @@ fun TransactionRow(
 @Composable
 internal fun WordsAndAmount(modifier: Modifier, content: @Composable () -> Unit) {
     Layout(content, modifier) { (words, amount), constraints ->
-        val width = constraints.maxWidth
-        val gap = 12.dp.roundToPx()
-        val loose = Constraints(maxWidth = width)
-        val sum = amount.measure(loose)
-        val isBeside = fitsBeside(sum.width, width, gap)
-        val text = words.measure(if (isBeside) Constraints(maxWidth = width - sum.width - gap) else loose)
-        val height = if (isBeside) maxOf(text.height, sum.height) else text.height + sum.height
-        layout(width, height) {
-            text.placeRelative(0, if (isBeside) (height - text.height) / 2 else 0)
-            sum.placeRelative(width - sum.width, if (isBeside) (height - sum.height) / 2 else text.height)
-        }
+        val block = wordsAndAmount(words, amount, constraints.maxWidth)
+        layout(constraints.maxWidth, block.height) { block.place(this, 0, 0) }
+    }
+}
+
+/** Words and their amount once measured: how tall they are together, and where they go from [place]. */
+internal class MeasuredWordsAndAmount(val height: Int, val place: Placeable.PlacementScope.(x: Int, y: Int) -> Unit)
+
+/** The words keep room for their longest one, [longestWord] wide, if the amount is to sit beside them. */
+internal fun MeasureScope.wordsAndAmount(
+    words: Measurable,
+    amount: Measurable,
+    width: Int,
+    longestWord: Int = 0
+): MeasuredWordsAndAmount {
+    val gap = 12.dp.roundToPx()
+    val loose = Constraints(maxWidth = width)
+    val sum = amount.measure(loose)
+    val isBeside = fitsBeside(sum.width, width, gap, longestWord)
+    val text = words.measure(if (isBeside) Constraints(maxWidth = width - sum.width - gap) else loose)
+    val height = if (isBeside) maxOf(text.height, sum.height) else text.height + sum.height
+    val textTop = if (isBeside) (height - text.height) / 2 else 0
+    val sumTop = if (isBeside) (height - sum.height) / 2 else text.height
+    return MeasuredWordsAndAmount(height) { x, y ->
+        text.placeRelative(x, y + textTop)
+        sum.placeRelative(x + width - sum.width, y + sumTop)
     }
 }
