@@ -110,6 +110,7 @@ class TransactionListScreenTest : ScreenTest() {
     fun searching_showsMatchesOnly_andCanBeCleared() {
         openUsual()
         type(text(R.string.cd_search_transactions), "metro")
+        assertFieldSpeaks(text(R.string.cd_search_transactions), "metro")
         doesNotSee("Dinner")
         sees("Metro")
 

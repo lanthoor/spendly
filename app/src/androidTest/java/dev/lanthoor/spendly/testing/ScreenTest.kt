@@ -12,8 +12,10 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -115,8 +117,20 @@ abstract class ScreenTest {
         compose.waitForIdle()
     }
 
+    /**
+     * The text field called [name] that holds [value]. TalkBack must get the name as a label, so
+     * that a description never stands in for what was typed.
+     */
+    protected fun assertFieldSpeaks(name: String, value: String) {
+        val field = hasSetTextAction() and hasText(name)
+        waitFor(field)
+        compose.onAllNodes(field).onLast()
+            .assert(hasText(value))
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+    }
+
     protected fun type(field: String, value: String) {
-        val matcher = hasSetTextAction() and hasContentDescription(field)
+        val matcher = hasSetTextAction() and hasText(field)
         waitFor(matcher)
         compose.onAllNodes(matcher).onLast().performTextReplacement(value)
         compose.waitForIdle()

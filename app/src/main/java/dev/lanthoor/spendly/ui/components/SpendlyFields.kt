@@ -38,9 +38,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -65,6 +66,12 @@ fun fieldColor(surface: FieldSurface): Color = when (surface) {
     FieldSurface.PAGE -> MaterialTheme.colorScheme.surface
     FieldSurface.SHEET -> MaterialTheme.colorScheme.background
 }
+
+/**
+ * Names a text field that shows no label of its own. Use it inside the decoration box: TalkBack
+ * then says the name along with what was typed, which a content description would not promise.
+ */
+fun Modifier.fieldName(name: String): Modifier = semantics { text = AnnotatedString(name) }
 
 /** A field that opens a picker when tapped. */
 @Composable
@@ -147,10 +154,7 @@ fun InputField(
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier
                 .fillMaxWidth()
-                .semantics {
-                    contentDescription = label
-                    if (errorText != null) error(errorText)
-                },
+                .semantics { if (errorText != null) error(errorText) },
             decorationBox = { innerField ->
                 Row(
                     modifier = Modifier
@@ -213,7 +217,6 @@ fun AmountField(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(label, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val style = fittedStyle(
                     text = "$symbol$value,,,,",
@@ -231,10 +234,13 @@ fun AmountField(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focus)
-                        .semantics {
-                            contentDescription = label
-                            if (errorText != null) error(errorText)
+                        .semantics { if (errorText != null) error(errorText) },
+                    decorationBox = { innerField ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(label, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                            innerField()
                         }
+                    }
                 )
             }
         }

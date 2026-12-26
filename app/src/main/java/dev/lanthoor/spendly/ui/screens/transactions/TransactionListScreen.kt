@@ -61,6 +61,7 @@ import dev.lanthoor.spendly.ui.components.SpendlyIconButton
 import dev.lanthoor.spendly.ui.components.SpendlyIcons
 import dev.lanthoor.spendly.ui.components.TransactionRow
 import dev.lanthoor.spendly.ui.components.dayHeading
+import dev.lanthoor.spendly.ui.components.fieldName
 import dev.lanthoor.spendly.ui.components.floatingBarPadding
 import dev.lanthoor.spendly.ui.screens.transactions.components.CategoryFilterSheet
 import dev.lanthoor.spendly.ui.screens.transactions.components.FilterSheet
@@ -288,8 +289,7 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .semantics { contentDescription = label },
+            .padding(horizontal = 16.dp),
         decorationBox = { innerField ->
             Row(
                 modifier = Modifier
@@ -300,7 +300,12 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(SpendlyIcons.Search, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                Icon(
+                    SpendlyIcons.Search,
+                    null,
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp).fieldName(label)
+                )
                 Box(Modifier.weight(1f)) {
                     if (query.isEmpty()) {
                         Text(
