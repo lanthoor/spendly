@@ -24,9 +24,12 @@ private const val LARGEST_TEXT = 2f
 
 /** Amounts in crores with paise, on a narrow screen with the largest text. */
 class LargeAmountsTest : ScreenTest() {
-    private fun showNarrow(content: @androidx.compose.runtime.Composable () -> Unit) = show {
+    private fun showNarrow(
+        textScale: Float = LARGEST_TEXT,
+        content: @androidx.compose.runtime.Composable () -> Unit
+    ) = show {
         val density = LocalDensity.current.density
-        CompositionLocalProvider(LocalDensity provides Density(density, LARGEST_TEXT)) {
+        CompositionLocalProvider(LocalDensity provides Density(density, textScale)) {
             Column(Modifier.width(300.dp)) { content() }
         }
     }
@@ -60,6 +63,32 @@ class LargeAmountsTest : ScreenTest() {
         }
         assertWhole(formatRupees(CRORES))
     }
+
+    /** Every line but the last ends between words, and none is cut short. */
+    private fun assertNameWhole(name: String) {
+        val layout = layoutOf(name)
+        assertTrue("$name is cut off", !layout.isLineEllipsized(layout.lineCount - 1) && !layout.hasVisualOverflow)
+        repeat(layout.lineCount - 1) { line ->
+            val end = layout.getLineEnd(line)
+            assertTrue("$name is broken in the middle", name[end - 1] == ' ' || name[end] == ' ')
+        }
+    }
+
+    private fun assertCategoryNameWhole(name: String, textScale: Float, amount: Long) {
+        val category = Category(id = 1, name = name, icon = "build", color = 0, isCustom = true, sortOrder = 1)
+        showNarrow(textScale) {
+            CategoryChangeRow(CategoryChange(category, amount, 0), largestAmount = amount, sameText = "same")
+        }
+        assertNameWhole(name)
+        assertWhole(formatRupees(amount))
+    }
+
+    @Test
+    fun aLongCategoryName_staysWholeWithLargerText() = assertCategoryNameWhole("Groceries and household", 1.3f, 508_800)
+
+    @Test
+    fun aLongCategoryName_staysWholeBesideCrores() =
+        assertCategoryNameWhole("Home services and repairs", LARGEST_TEXT, CRORES)
 
     @Test
     fun theRaceAmounts_stackInsteadOfBeingCut() {

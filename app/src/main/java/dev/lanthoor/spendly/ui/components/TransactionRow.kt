@@ -106,7 +106,8 @@ fun TransactionRow(
 @Composable
 internal fun WordsAndAmount(modifier: Modifier, content: @Composable () -> Unit) {
     Layout(content, modifier) { (words, amount), constraints ->
-        val block = wordsAndAmount(words, amount, constraints.maxWidth)
+        val sum = amount.measure(Constraints(maxWidth = constraints.maxWidth))
+        val block = wordsAndAmount(words, sum, constraints.maxWidth)
         layout(constraints.maxWidth, block.height) { block.place(this, 0, 0) }
     }
 }
@@ -117,15 +118,13 @@ internal class MeasuredWordsAndAmount(val height: Int, val place: Placeable.Plac
 /** The words keep room for their longest one, [longestWord] wide, if the amount is to sit beside them. */
 internal fun MeasureScope.wordsAndAmount(
     words: Measurable,
-    amount: Measurable,
+    sum: Placeable,
     width: Int,
     longestWord: Int = 0
 ): MeasuredWordsAndAmount {
     val gap = 12.dp.roundToPx()
-    val loose = Constraints(maxWidth = width)
-    val sum = amount.measure(loose)
     val isBeside = fitsBeside(sum.width, width, gap, longestWord)
-    val text = words.measure(if (isBeside) Constraints(maxWidth = width - sum.width - gap) else loose)
+    val text = words.measure(Constraints(maxWidth = if (isBeside) width - sum.width - gap else width))
     val height = if (isBeside) maxOf(text.height, sum.height) else text.height + sum.height
     val textTop = if (isBeside) (height - text.height) / 2 else 0
     val sumTop = if (isBeside) (height - sum.height) / 2 else text.height
