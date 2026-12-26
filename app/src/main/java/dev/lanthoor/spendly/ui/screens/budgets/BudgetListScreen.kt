@@ -20,12 +20,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,6 +52,7 @@ import dev.lanthoor.spendly.ui.components.SpendlyIcons
 import dev.lanthoor.spendly.ui.components.SpendlyTopAppBar
 import dev.lanthoor.spendly.ui.components.budgetColor
 import dev.lanthoor.spendly.ui.components.leftOrOver
+import dev.lanthoor.spendly.ui.components.wordsAndAmount
 import dev.lanthoor.spendly.ui.theme.spendlyColors
 import java.time.YearMonth
 
@@ -186,13 +188,9 @@ private fun OverallCard(overall: BudgetWithProgress, pace: BudgetPace?, month: Y
 private fun CategoryBudgetCard(budget: BudgetWithProgress, onClick: () -> Unit) {
     val color = budgetColor(budget.progress)
     SpendlyCard(onClick = onClick) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(bottom = 12.dp)
-        ) {
+        BudgetHeading(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
             CategoryTile(budget.category)
-            Column(Modifier.weight(1f)) {
+            Column {
                 Text(
                     text = budget.category?.name ?: stringResource(R.string.label_unknown_category),
                     style = MaterialTheme.typography.titleSmall,
@@ -205,14 +203,40 @@ private fun CategoryBudgetCard(budget: BudgetWithProgress, onClick: () -> Unit) 
                     modifier = Modifier.padding(top = 2.dp)
                 )
             }
-            Text(
+            FittedText(
                 text = leftOrOver(budget.budget.amount - budget.currentSpent),
                 style = MaterialTheme.typography.titleSmall,
-                color = color,
-                maxLines = 1
+                color = color
             )
         }
         MeterBar(budget.progress / PERCENT, color)
+    }
+}
+
+/**
+ * The tile, the words and the amount of a category budget, in a row where they fit. With large text
+ * the amount goes under the words, and the words under the tile, so that no word or amount is broken.
+ */
+@Composable
+private fun BudgetHeading(modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { (tile, words, amount), constraints ->
+        val width = constraints.maxWidth
+        val gap = 12.dp.roundToPx()
+        val icon = tile.measure(Constraints())
+        val longestWord = words.minIntrinsicWidth(Constraints.Infinity)
+        val indent = icon.width + gap
+        val isBesideTile = longestWord <= width - indent
+        val block = wordsAndAmount(words, amount, if (isBesideTile) width - indent else width, longestWord)
+        val height = if (isBesideTile) maxOf(icon.height, block.height) else icon.height + gap + block.height
+        layout(width, height) {
+            if (isBesideTile) {
+                icon.placeRelative(0, (height - icon.height) / 2)
+                block.place(this, indent, (height - block.height) / 2)
+            } else {
+                icon.placeRelative(0, 0)
+                block.place(this, 0, icon.height + gap)
+            }
+        }
     }
 }
 

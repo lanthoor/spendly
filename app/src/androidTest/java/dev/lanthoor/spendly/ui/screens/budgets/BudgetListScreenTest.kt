@@ -1,6 +1,16 @@
 package dev.lanthoor.spendly.ui.screens.budgets
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.espresso.Espresso
 import dev.lanthoor.spendly.R
@@ -14,7 +24,10 @@ import dev.lanthoor.spendly.testing.ScreenTest
 import dev.lanthoor.spendly.testing.expense
 import java.time.YearMonth
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+
+private const val LARGEST_TEXT = 2f
 
 class BudgetListScreenTest : ScreenTest() {
     private val month = YearMonth.now()
@@ -24,13 +37,45 @@ class BudgetListScreenTest : ScreenTest() {
 
     private val budgets = FakeBudgets(budget(1, null, 10_000), budget(2, 1, 500), budget(3, 2, 200))
 
-    private fun open(budgets: FakeBudgets = this.budgets) {
+    private fun open(budgets: FakeBudgets = this.budgets, isNarrowWithLargeText: Boolean = false) {
         val viewModel = BudgetViewModel(
             SavedStateHandle(),
             budgets, FakeCategories(), FakeExpenses(expense(1, 400), expense(2, 260, categoryId = 2)),
             BuildBudgetListStateUseCase()
         )
-        show { BudgetListScreen({}, viewModel) }
+        show {
+            if (isNarrowWithLargeText) {
+                val density = LocalDensity.current.density
+                CompositionLocalProvider(LocalDensity provides Density(density, LARGEST_TEXT)) {
+                    Box(Modifier.width(320.dp)) { BudgetListScreen({}, viewModel) }
+                }
+            } else {
+                BudgetListScreen({}, viewModel)
+            }
+        }
+    }
+
+    /** Where each line of the text ends, to tell whether a word or an amount was broken. */
+    private fun assertNothingBroken(shown: String) {
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNode(hasText(shown), useUnmergedTree = true).fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+        val layout = layouts.first()
+        repeat(layout.lineCount - 1) { line ->
+            val end = layout.getLineEnd(line)
+            assertTrue("$shown is broken in the middle", shown[end - 1] == ' ' || shown[end] == ' ')
+        }
+        assertTrue("$shown is cut off", layout.getLineRight(0) <= layout.size.width + 1f)
+    }
+
+    @Test
+    fun largeAmountsAndText_breakNoWordOrAmount() {
+        val limit = 2_500_000_000L
+        open(FakeBudgets(budget(1, 1, limit)), isNarrowWithLargeText = true)
+
+        assertNothingBroken("Food")
+        assertNothingBroken(text(R.string.budget_left, "₹2,49,99,99,600"))
+        assertNothingBroken(text(R.string.spent_of, "₹400", "₹2,50,00,00,000"))
     }
 
     @Test

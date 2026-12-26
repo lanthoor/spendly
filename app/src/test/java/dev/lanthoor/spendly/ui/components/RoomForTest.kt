@@ -17,6 +17,12 @@ class RoomForTest {
     }
 
     @Test
+    fun `an amount goes under words whose longest one needs the room`() {
+        assertTrue(fitsBeside(amount = 200, row = 800, gap = 36, longestWord = 564))
+        assertFalse(fitsBeside(amount = 200, row = 800, gap = 36, longestWord = 565))
+    }
+
+    @Test
     fun `two cards share a row only when the wider one fits in half of it`() {
         assertTrue(fitSideBySide(widest = 390, row = 800, gap = 20))
         assertFalse(fitSideBySide(widest = 391, row = 800, gap = 20))
