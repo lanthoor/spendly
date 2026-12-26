@@ -13,6 +13,7 @@ import dev.lanthoor.spendly.domain.repository.RecurringTransactionRepository
 import dev.lanthoor.spendly.ui.components.FormEvent
 import dev.lanthoor.spendly.ui.components.restoreSheet
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -74,7 +76,10 @@ class AccountViewModel @Inject constructor(
             Log.e(TAG, "Couldn't load accounts", error)
             emit(AccountListState.Error)
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), AccountListState.Loading)
+    }
+        // Loading and sorting every record would hold up the screen
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), AccountListState.Loading)
 
     private val _form = MutableStateFlow<AccountForm?>(null)
 

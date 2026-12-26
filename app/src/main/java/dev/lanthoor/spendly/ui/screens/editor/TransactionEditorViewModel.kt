@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -116,12 +117,15 @@ class TransactionEditorViewModel @Inject constructor(
         expenseRepository.getAllExpenses(),
         budgetRepository.getAllBudgets(),
         ::EditorChoices
-    ).asState(EditorChoices())
+    )
+        // Loading and sorting every record would hold up the screen
+        .flowOn(Dispatchers.Default)
+        .asState(EditorChoices())
 
     /** What is left of the chosen category's budget, not counting this transaction; null without one. */
     val budgetLeft: StateFlow<Long?> = combine(_form, choices) { form, choices ->
         if (form.type == TransactionType.EXPENSE) choices.budgetLeft(form, expenseId) else null
-    }.asState(null)
+    }.flowOn(Dispatchers.Default).asState(null)
 
     init {
         load()

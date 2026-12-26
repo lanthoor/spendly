@@ -16,7 +16,11 @@ import dev.lanthoor.spendly.testing.MainThreadRule
 import dev.lanthoor.spendly.testing.await
 import dev.lanthoor.spendly.testing.expense
 import dev.lanthoor.spendly.testing.recurring
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -28,6 +32,7 @@ class SettingsViewModelTest {
 
     private val today = LocalDate.now()
     private val accounts = FakeAccounts()
+    private val expenses = FakeExpenses(expense(1, 300))
     private val preferences = FakePreferences()
     private val screenLock = FakeScreenLock()
     private val scanner = FakeSmsScanner()
@@ -39,7 +44,7 @@ class SettingsViewModelTest {
                 Budget(1, null, 100_000, today.monthValue, today.year),
                 Budget(2, 1, 50_000, today.monthValue, today.year)
             ),
-            FakeExpenses(expense(1, 300)),
+            expenses,
             FakeRecurring(recurring(1)),
             BuildBudgetListStateUseCase(),
             screenLock,
@@ -51,6 +56,12 @@ class SettingsViewModelTest {
     fun `the rows sum up the money settings`() {
         val expected = MoneySummary(accounts.table.all.size, budgetCount = 2, budgetLeft = 70_000, recurringCount = 1)
         assertEquals(expected, viewModel.money.await { it != null })
+    }
+
+    @Test
+    fun `the rows say less when the money cannot be loaded`() {
+        expenses.table.isBroken = true
+        assertNull(runBlocking { withTimeoutOrNull(500) { viewModel.money.first { it != null } } })
     }
 
     @Test
