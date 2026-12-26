@@ -15,6 +15,7 @@ env:
 jobs:
   release:
     name: Build & upload to Play Store
+    environment: release
     runs-on: ubuntu-latest
     permissions:
       contents: read
