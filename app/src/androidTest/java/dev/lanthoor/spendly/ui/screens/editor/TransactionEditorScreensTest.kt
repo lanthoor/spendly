@@ -9,6 +9,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.espresso.Espresso
 import dev.lanthoor.spendly.R
@@ -35,6 +37,8 @@ import dev.lanthoor.spendly.testing.smsExpense
 import dev.lanthoor.spendly.ui.components.HiddenWhile
 import dev.lanthoor.spendly.utils.BudgetNotificationService
 import dev.lanthoor.spendly.utils.ReceiptStore
+import java.io.File
+import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -43,8 +47,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
-import java.time.LocalDate
 
 class TransactionEditorScreensTest : ScreenTest() {
     private val today = LocalDate.now()
@@ -123,6 +125,23 @@ class TransactionEditorScreensTest : ScreenTest() {
         assertEquals(listOf(12_050L, 2L, 2L), listOf(saved.amount, saved.categoryId, saved.accountId))
         assertEquals("Metro", saved.description)
         assertEquals(1, closed)
+    }
+
+    @Test
+    fun theTypedAmount_isSpokenOnlyAfterAPause() {
+        openNew()
+        sees("₹0")
+        compose.mainClock.autoAdvance = false
+
+        listOf("2", "5", "0").forEach { key ->
+            button(key).performClick()
+            compose.mainClock.advanceTimeBy(300)
+        }
+        compose.onNodeWithContentDescription("₹0").assertExists()
+        compose.onNodeWithContentDescription("₹250").assertDoesNotExist()
+
+        compose.mainClock.advanceTimeBy(1_100)
+        compose.onNodeWithContentDescription("₹250").assertExists()
     }
 
     @Test

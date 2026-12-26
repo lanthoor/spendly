@@ -25,8 +25,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,6 +41,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -72,6 +75,7 @@ import dev.lanthoor.spendly.ui.components.shortDay
 import dev.lanthoor.spendly.ui.screens.editor.components.CategoryLayout
 import dev.lanthoor.spendly.ui.screens.editor.components.CategoryTiles
 import dev.lanthoor.spendly.ui.screens.editor.components.ReceiptAdder
+import kotlinx.coroutines.delay
 
 private val DetailShape = RoundedCornerShape(14.dp)
 
@@ -107,16 +111,7 @@ fun AddTransactionScreen(onClose: () -> Unit, viewModel: TransactionEditorViewMo
                 .padding(horizontal = 16.dp),
             top = {
                 Column {
-                    FittedText(
-                        text = typedAmount(form.amount),
-                        style = MaterialTheme.typography.displayMedium.copy(fontSize = 56.sp, lineHeight = 68.sp),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp)
-                            .semantics { liveRegion = LiveRegionMode.Polite }
-                    )
+                    TypedAmount(typedAmount(form.amount))
                     Text(
                         text = hint(category, budgetLeft),
                         style = MaterialTheme.typography.bodySmall,
@@ -217,6 +212,32 @@ fun AddTransactionScreen(onClose: () -> Unit, viewModel: TransactionEditorViewMo
         onRemovePending = viewModel::clearPendingReceipts
     )
 }
+
+/** The amount as it is typed. A screen reader hears it once the typing stops, not after every key. */
+@Composable
+private fun TypedAmount(amount: String) {
+    var spoken by remember { mutableStateOf(amount) }
+    LaunchedEffect(amount) {
+        delay(AMOUNT_PAUSE_MILLIS)
+        spoken = amount
+    }
+    FittedText(
+        text = amount,
+        style = MaterialTheme.typography.displayMedium.copy(fontSize = 56.sp, lineHeight = 68.sp),
+        color = MaterialTheme.colorScheme.onBackground,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            // In place of the text's own words, which would be read out on every change
+            .clearAndSetSemantics {
+                contentDescription = spoken
+                liveRegion = LiveRegionMode.Polite
+            }
+    )
+}
+
+private const val AMOUNT_PAUSE_MILLIS = 1_000L
 
 @Composable
 private fun hint(category: Category?, budgetLeft: Long?): String = when {
