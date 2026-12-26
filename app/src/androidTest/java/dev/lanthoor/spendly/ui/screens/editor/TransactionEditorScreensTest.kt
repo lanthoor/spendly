@@ -192,6 +192,11 @@ class TransactionEditorScreensTest : ScreenTest() {
         tap(text(R.string.choose_from_files))
         tap(plural(R.plurals.receipt_count, 1, 1))
         tap(text(R.string.button_remove_receipts))
+        sees(plural(R.plurals.title_remove_chosen_receipts, 1, 1), plural(R.plurals.msg_remove_chosen_receipts, 1))
+        tap(text(R.string.button_cancel))
+        sees(text(R.string.cd_open_receipt, 1, 1))
+        tap(text(R.string.button_remove_receipts))
+        tap(text(R.string.button_remove))
         tap(text(R.string.label_receipt))
         tap(text(R.string.choose_from_files))
         sees(plural(R.plurals.receipt_count, 1, 1))
@@ -296,10 +301,16 @@ class TransactionEditorScreensTest : ScreenTest() {
         tap(text(R.string.choose_from_files))
         sees(text(R.string.label_pdf))
         receipts.table.isBroken = true
-        tap(text(R.string.cd_delete_receipt))
+        tap(text(R.string.cd_delete_receipt, 1, 1))
+        tap(text(R.string.button_delete))
         sees(text(R.string.error_delete_receipt))
         receipts.table.isBroken = false
-        tap(text(R.string.cd_delete_receipt))
+        tap(text(R.string.cd_delete_receipt, 1, 1))
+        sees(text(R.string.title_delete_receipt), text(R.string.msg_delete_receipt, 1, 1))
+        tap(text(R.string.button_cancel))
+        sees(text(R.string.label_pdf))
+        tap(text(R.string.cd_delete_receipt, 1, 1))
+        tap(text(R.string.button_delete))
         doesNotSee(text(R.string.label_pdf))
 
         phone.pickedFile = Uri.fromFile(File(folder.root, "gone.pdf"))
@@ -326,6 +337,20 @@ class TransactionEditorScreensTest : ScreenTest() {
         val receipt = receipts.table.all.last()
         assertEquals("WEBP", receipt.fileType)
         assertNotNull(BitmapFactory.decodeFile(File(phone.filesDir, receipt.filePath).path))
+    }
+
+    @Test
+    fun aRemovedCameraPhoto_isDeletedFromThePhone() {
+        val photo = picture(File(phone.cacheDir, "receipt_removed_test.jpg"))
+        phone.pickedFile = Uri.fromFile(photo)
+        openNew()
+        tap(text(R.string.label_receipt))
+        tap(text(R.string.choose_from_files))
+        tap(plural(R.plurals.receipt_count, 1, 1))
+        tap(text(R.string.button_remove_receipts))
+        tap(text(R.string.button_remove))
+
+        compose.waitUntil(5_000) { !photo.exists() }
     }
 
     private fun picture(file: File) = file.apply {

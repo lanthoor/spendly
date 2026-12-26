@@ -201,7 +201,18 @@
     <string name="cd_next_page">Next page</string>
     <string name="cd_add_recurring_transaction">Add recurring transaction</string>
     <string name="cd_delete_account">Delete account</string>
-    <string name="cd_delete_receipt">Delete receipt</string>
+    <string name="cd_delete_receipt">Delete receipt %1$d of %2$d</string>
+    <string name="title_delete_receipt">Delete this receipt?</string>
+    <string name="msg_delete_receipt">Receipt %1$d of %2$d will be deleted. You can’t undo this.</string>
+    <plurals name="title_remove_chosen_receipts">
+        <item quantity="one">Remove the chosen receipt?</item>
+        <item quantity="other">Remove the %1$d chosen receipts?</item>
+    </plurals>
+    <plurals name="msg_remove_chosen_receipts">
+        <item quantity="one">It won’t be saved with this expense. A photo taken here is deleted.</item>
+        <item quantity="other">They won’t be saved with this expense. Photos taken here are deleted.</item>
+    </plurals>
+    <string name="button_remove">Remove</string>
     <string name="label_pdf">PDF</string>
 
     <!-- About screen strings -->

@@ -225,8 +225,10 @@ class TransactionEditorViewModel @Inject constructor(
     }
 
     fun clearPendingReceipts() {
+        val removed = _pendingReceipts.value
         _pendingReceipts.value = emptyList()
         keepForm()
+        appScope.launch { receiptStore.discardPhotos(removed) }
     }
 
     fun deleteReceipt(receipt: Receipt) {

@@ -327,6 +327,15 @@ class TransactionEditorViewModelTest {
     }
 
     @Test
+    fun `removing the chosen receipts leaves what was typed`() {
+        val editor = editor()
+        editor.update { it.copy(amount = "10") }
+        editor.clearPendingReceipts()
+        assertTrue(editor.pendingReceipts.value.isEmpty())
+        assertEquals("10", editor.form.value.amount)
+    }
+
+    @Test
     fun `a deleted transaction keeps nothing`() {
         val route = TransactionEditorViewModel.ARG_EXPENSE_ID to 1L
         val saved = SavedStateHandle(mapOf(route))

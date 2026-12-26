@@ -14,6 +14,17 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 
+/** The file behind an address, if it is a photo this app's camera saved in [cacheDir]. */
+internal fun cameraPhoto(scheme: String?, path: String?, cacheDir: File): File? {
+    if (scheme != "file" || path == null) return null
+    val file = File(path).canonicalFile
+    val isOurs = file.parentFile == cacheDir.canonicalFile &&
+        file.name.startsWith(CAMERA_PHOTO_PREFIX) && file.extension == "jpg"
+    return file.takeIf { isOurs }
+}
+
+internal const val CAMERA_PHOTO_PREFIX = "receipt_"
+
 /** Copies, checks and shrinks a receipt file, then attaches it to a saved expense. */
 class ReceiptStore @Inject constructor(
     @param:ApplicationContext private val context: Context,
@@ -94,6 +105,11 @@ class ReceiptStore @Inject constructor(
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    /** Deletes the photos the camera took for receipts that were not kept. Picked files are left alone. */
+    suspend fun discardPhotos(uris: List<Uri>) = withContext(Dispatchers.IO) {
+        uris.forEach { cameraPhoto(it.scheme, it.path, context.cacheDir)?.remove() }
     }
 
     private fun File.remove() {
