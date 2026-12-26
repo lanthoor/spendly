@@ -41,7 +41,7 @@
     <string name="error_initialization_failed">Spendly couldn’t start</string>
     <string name="label_category">Category</string>
     <string name="label_export_data">Back up your data</string>
-    <string name="desc_export_data">Saves your expenses, income, receipts, budgets and recurring transactions to one JSON file.</string>
+    <string name="desc_export_data">Saves your expenses, income, receipts, budgets and recurring transactions to one JSON file. The file also has the text of the bank SMS that transactions came from, so keep it somewhere private.</string>
     <string name="label_import_data">Restore from a backup</string>
     <string name="desc_import_data">Loads a JSON file you exported earlier.</string>
     <string name="title_confirm_restore">Replace your data?</string>
