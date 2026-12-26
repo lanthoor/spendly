@@ -133,6 +133,7 @@ class DataManagementScreenTest : ScreenTest() {
     fun aBackup_isSavedAndRestored() {
         open()
         sees(text(R.string.title_import_warning), text(R.string.desc_import_warning))
+        sees(text(R.string.desc_export_data))
         tap(text(R.string.button_export_json))
         sees(text(R.string.title_export_success))
         sees(plural(R.plurals.msg_export_finished, 3, 3, Formatter.formatShortFileSize(app, 6)))
