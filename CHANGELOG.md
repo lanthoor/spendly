@@ -4,6 +4,15 @@ All notable changes to Spendly will be documented in this file.
 
 ---
 
+## [1.1.0] - 2026-12-26
+
+### Changed
+- fix(ui): say that the backup file has the text of bank SMS (#142)
+- ci: tighten release workflow permissions (#143)
+- ci: run the release build in the release environment (#144)
+
+---
+
 ## [1.0.0] - 2026-12-26
 
 ### Changed

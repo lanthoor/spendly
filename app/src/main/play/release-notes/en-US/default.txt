@@ -1,9 +1,3 @@
 What's new
 
-- Bank SMS from 40 banks and card issuers, read only from listed senders
-- Scans no longer add copies. A transaction you deleted earlier may return once
-- Recurring transactions are added once, on schedule
-- Safer backup and restore, including large ones
-- Open receipts full screen
-- Better with large text, landscape and TalkBack
-- Privacy and security fixes
+- The export screen now says that the backup file includes the text of bank SMS
