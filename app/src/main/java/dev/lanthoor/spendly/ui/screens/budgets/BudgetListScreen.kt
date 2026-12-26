@@ -226,7 +226,9 @@ private fun BudgetHeading(modifier: Modifier, content: @Composable () -> Unit) {
         val longestWord = words.minIntrinsicWidth(Constraints.Infinity)
         val indent = icon.width + gap
         val isBesideTile = longestWord <= width - indent
-        val block = wordsAndAmount(words, amount, if (isBesideTile) width - indent else width, longestWord)
+        val room = if (isBesideTile) width - indent else width
+        val sum = amount.measure(Constraints(maxWidth = room))
+        val block = wordsAndAmount(words, sum, room, longestWord)
         val height = if (isBesideTile) maxOf(icon.height, block.height) else icon.height + gap + block.height
         layout(width, height) {
             if (isBesideTile) {

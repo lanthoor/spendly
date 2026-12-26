@@ -12,10 +12,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.lanthoor.spendly.R
@@ -81,8 +85,6 @@ fun BudgetMeterRow(name: String, category: Category?, left: Long, percentUsed: F
     }
 }
 
-private const val LARGEST_ONE_LINE_SCALE = 1.3f
-
 /** A category with what was spent and how that differs from the period before. */
 @Composable
 fun CategoryChangeRow(
@@ -111,8 +113,6 @@ fun CategoryChangeRow(
             }
         )
     }
-    // With large text the change gets a line of its own, so the name still fits
-    val isRoomy = LocalDensity.current.fontScale <= LARGEST_ONE_LINE_SCALE
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -122,35 +122,59 @@ fun CategoryChangeRow(
     ) {
         CategoryTile(change.category, size = 36.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            WordsAndAmount(Modifier.fillMaxWidth()) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = change.category.name,
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = MaterialTheme.typography.bodyMedium.fontSize
-                        ),
-                        color = scheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (showsChange && isRoomy) changeText()
-                }
+            CategoryHeading(Modifier.fillMaxWidth()) {
+                Text(
+                    text = change.category.name,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = MaterialTheme.typography.bodyMedium.fontSize
+                    ),
+                    color = scheme.onSurface
+                )
                 FittedText(
                     text = formatRupees(change.amount),
                     style = MaterialTheme.typography.titleSmall,
                     color = scheme.onSurface
                 )
+                if (showsChange) changeText()
             }
-            if (showsChange && !isRoomy) changeText()
             MeterBar(
                 fraction = if (largestAmount > 0) change.amount.toFloat() / largestAmount else 0f,
                 color = categoryColor(change.category),
                 height = barHeight
             )
         }
+    }
+}
+
+/**
+ * The name, the amount and, third, what changed: on one line where all fit. If they don't, the name
+ * is kept whole and the change goes below, as does the amount where it would push the name out.
+ */
+@Composable
+private fun CategoryHeading(modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { measurables, constraints -> categoryHeading(measurables, constraints.maxWidth) }
+}
+
+private fun MeasureScope.categoryHeading(measurables: List<Measurable>, width: Int): MeasureResult {
+    val (name, amount) = measurables
+    val gap = 10.dp.roundToPx()
+    val loose = Constraints(maxWidth = width)
+    val sum = amount.measure(loose)
+    val change = measurables.getOrNull(2)?.measure(loose)
+    val nameWidth = name.maxIntrinsicWidth(Constraints.Infinity)
+    if (change != null && nameWidth + change.width + sum.width + 2 * gap <= width) {
+        val text = name.measure(loose)
+        val height = maxOf(text.height, change.height, sum.height)
+        return layout(width, height) {
+            text.placeRelative(0, (height - text.height) / 2)
+            change.placeRelative(width - sum.width - gap - change.width, (height - change.height) / 2)
+            sum.placeRelative(width - sum.width, (height - sum.height) / 2)
+        }
+    }
+    val block = wordsAndAmount(name, sum, width, name.minIntrinsicWidth(Constraints.Infinity))
+    val changeTop = block.height + 6.dp.roundToPx()
+    return layout(width, change?.let { changeTop + it.height } ?: block.height) {
+        block.place(this, 0, 0)
+        change?.placeRelative(0, changeTop)
     }
 }
