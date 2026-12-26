@@ -112,26 +112,21 @@ fun CustomPieChart(
     val backgroundColor = MaterialTheme.colorScheme.surfaceContainerLow
 
     val pieIntro = stringResource(R.string.analytics_pie_intro)
-    val tapSlice = stringResource(R.string.msg_tap_slice_for_details)
+    val amountsInList = stringResource(R.string.msg_amounts_in_list)
     val currentlySelectedLabel = stringResource(R.string.msg_currently_selected)
 
     // Build accessibility description
     val accessibilityDescription =
-        remember(data, selectedSliceId, pieIntro, tapSlice, currentlySelectedLabel) {
+        remember(data, selectedSliceId, pieIntro, amountsInList, currentlySelectedLabel) {
             buildString {
                 append(pieIntro)
-                data.forEach { entry ->
-                    append(" ${entry.categoryName}: ${String.format("%.1f", entry.percentage)}%, ")
-                    append("${CurrencyUtils.formatPaise(entry.amount)}. ")
-                }
+                append(" $amountsInList")
                 if (selectedSliceId != null) {
                     val selected = data.find { it.categoryId == selectedSliceId }
                     if (selected != null) {
                         append(" $currentlySelectedLabel ${selected.categoryName}, ")
                         append("${selected.transactionCount} transactions")
                     }
-                } else {
-                    append(tapSlice)
                 }
             }
         }
