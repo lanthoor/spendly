@@ -2,6 +2,7 @@ package dev.lanthoor.spendly.ui.screens.dashboard.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,9 +20,9 @@ import dev.lanthoor.spendly.core.model.finance.BudgetWithProgress
 import dev.lanthoor.spendly.core.model.finance.RecentTransaction
 import dev.lanthoor.spendly.core.ui.format.formatMonthName
 import dev.lanthoor.spendly.core.ui.format.formatRupees
-import dev.lanthoor.spendly.core.ui.format.wholeRupees
 import dev.lanthoor.spendly.core.ui.format.formatShortMonth
 import dev.lanthoor.spendly.core.ui.format.toLocalDate
+import dev.lanthoor.spendly.core.ui.format.wholeRupees
 import dev.lanthoor.spendly.domain.model.Account
 import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.domain.usecase.dashboard.BudgetPace
@@ -29,6 +30,7 @@ import dev.lanthoor.spendly.domain.usecase.spending.CategoryChange
 import dev.lanthoor.spendly.ui.components.BudgetMeterRow
 import dev.lanthoor.spendly.ui.components.CardHeader
 import dev.lanthoor.spendly.ui.components.CategoryChangeRow
+import dev.lanthoor.spendly.ui.components.FittedText
 import dev.lanthoor.spendly.ui.components.MeterBar
 import dev.lanthoor.spendly.ui.components.SecondaryButton
 import dev.lanthoor.spendly.ui.components.SpendlyCard
@@ -79,18 +81,20 @@ private fun OverallBudget(overall: BudgetWithProgress, pace: BudgetPace?) {
     val left = overall.budget.amount - overall.currentSpent
     val color = if (left >= 0) scheme.primary else scheme.error
     Column(Modifier.semantics(mergeDescendants = true) { }) {
-        Row(
-            modifier = Modifier.padding(bottom = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
                 text = stringResource(R.string.label_all_spending),
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontSize = MaterialTheme.typography.bodyMedium.fontSize
                 ),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.padding(end = 8.dp)
             )
-            Text(leftOrOver(left), style = MaterialTheme.typography.titleSmall, color = color, maxLines = 1)
+            FittedText(text = leftOrOver(left), style = MaterialTheme.typography.titleSmall, color = color)
         }
         MeterBar(overall.progress / PERCENT, color)
         val perDay = pace?.perDay

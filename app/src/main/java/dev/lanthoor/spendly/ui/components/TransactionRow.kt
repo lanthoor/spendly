@@ -14,9 +14,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.lanthoor.spendly.R
@@ -54,45 +56,63 @@ fun TransactionRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         CategoryTile(category)
-        Column(Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = scheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                if (isFromSms) {
-                    Icon(
-                        imageVector = SpendlyIcons.Sms,
-                        contentDescription = stringResource(R.string.cd_from_sms),
-                        tint = scheme.onSurfaceVariant,
-                        modifier = Modifier.size(15.dp)
+        WordsAndAmount(Modifier.weight(1f)) {
+            Column {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = scheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
+                    if (isFromSms) {
+                        Icon(
+                            imageVector = SpendlyIcons.Sms,
+                            contentDescription = stringResource(R.string.cd_from_sms),
+                            tint = scheme.onSurfaceVariant,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
                 }
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
             }
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp)
+            FittedText(
+                text = if (isIncome) {
+                    stringResource(R.string.amount_received, formatRupees(amount))
+                } else {
+                    formatRupees(amount)
+                },
+                style = MaterialTheme.typography.labelLarge,
+                color = if (isIncome) MaterialTheme.spendlyColors.positive else scheme.onSurface
             )
         }
-        Text(
-            text = if (isIncome) {
-                stringResource(R.string.amount_received, formatRupees(amount))
-            } else {
-                formatRupees(amount)
-            },
-            style = MaterialTheme.typography.labelLarge,
-            color = if (isIncome) MaterialTheme.spendlyColors.positive else scheme.onSurface,
-            maxLines = 1,
-            softWrap = false
-        )
+    }
+}
+
+/** Puts the amount beside the words, or on a line of its own where a long one would push them out. */
+@Composable
+internal fun WordsAndAmount(modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { (words, amount), constraints ->
+        val width = constraints.maxWidth
+        val gap = 12.dp.roundToPx()
+        val loose = Constraints(maxWidth = width)
+        val sum = amount.measure(loose)
+        val isBeside = fitsBeside(sum.width, width, gap)
+        val text = words.measure(if (isBeside) Constraints(maxWidth = width - sum.width - gap) else loose)
+        val height = if (isBeside) maxOf(text.height, sum.height) else text.height + sum.height
+        layout(width, height) {
+            text.placeRelative(0, if (isBeside) (height - text.height) / 2 else 0)
+            sum.placeRelative(width - sum.width, if (isBeside) (height - sum.height) / 2 else text.height)
+        }
     }
 }

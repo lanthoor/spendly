@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -167,7 +168,14 @@ private fun MonthBar(month: YearMonth, onChange: (YearMonth) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(SpendlyIcons.Calendar, null, tint = scheme.primary, modifier = Modifier.size(20.dp))
-                Text(name, style = MaterialTheme.typography.titleMedium, color = scheme.onSurface, maxLines = 1)
+                // With large text the year goes on a second line
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = scheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
             }
         }
         SpendlyIconButton(

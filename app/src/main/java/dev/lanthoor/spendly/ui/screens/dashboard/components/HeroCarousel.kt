@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,8 +39,8 @@ import dev.lanthoor.spendly.domain.usecase.dashboard.PeriodTotals
 import dev.lanthoor.spendly.ui.components.FittedText
 import dev.lanthoor.spendly.ui.screens.dashboard.race.RaceScene
 import dev.lanthoor.spendly.ui.theme.spendlyColors
-import kotlinx.coroutines.launch
 import java.time.YearMonth
+import kotlinx.coroutines.launch
 
 private const val YEARS_IN_CENTURY = 100
 
@@ -124,32 +125,37 @@ private fun HeroCardView(card: HeroCard, isActive: Boolean) {
             .background(colors.hero, RoundedCornerShape(24.dp))
             .padding(horizontal = 18.dp, vertical = 14.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
                 text = card.title,
                 style = MaterialTheme.typography.titleMedium,
                 color = colors.onHero,
                 modifier = Modifier
-                    .weight(1f)
+                    .align(Alignment.CenterVertically)
+                    .padding(end = 8.dp)
                     .semantics { heading() }
             )
             Text(
                 text = card.subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = colors.heroSecondary
+                color = colors.heroSecondary,
+                modifier = Modifier.align(Alignment.CenterVertically)
             )
         }
         Column(Modifier.semantics(mergeDescendants = true) { }) {
-            Row(
-                modifier = Modifier.padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
                     text = stringResource(R.string.label_balance),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.heroSecondary,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .align(Alignment.CenterVertically)
+                        .padding(end = 8.dp)
                 )
                 val note = if (card.totals.isEmpty) {
                     stringResource(R.string.empty_no_transactions_title)
@@ -160,7 +166,8 @@ private fun HeroCardView(card: HeroCard, isActive: Boolean) {
                     Text(
                         text = note,
                         style = MaterialTheme.typography.bodySmall,
-                        color = colors.heroTertiary
+                        color = colors.heroTertiary,
+                        modifier = Modifier.align(Alignment.CenterVertically)
                     )
                 }
             }

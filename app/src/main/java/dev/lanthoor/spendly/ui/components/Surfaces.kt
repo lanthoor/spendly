@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -39,7 +40,7 @@ import androidx.compose.ui.unit.sp
 import dev.lanthoor.spendly.ui.theme.spendlyColors
 
 val CardShape = RoundedCornerShape(20.dp)
-private val SMALLEST_AMOUNT = 12.sp
+private val SMALLEST_AMOUNT = 8.sp
 
 /** For short labels that must fit a fixed width. Only reached with the largest font settings. */
 internal val SMALLEST_LABEL = 6.sp
@@ -212,20 +213,23 @@ fun CardHeader(
     onAction: (() -> Unit)? = null,
     trailingText: String? = null
 ) {
-    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    // With large text the action drops below, so the title isn't broken apart
+    FlowRow(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier
-                .weight(1f)
+                .align(Alignment.CenterVertically)
+                .padding(end = 8.dp)
                 .semantics { heading() }
         )
         if (trailingText != null) {
             Text(
                 text = trailingText,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.CenterVertically)
             )
         }
         if (actionLabel != null && onAction != null) {
