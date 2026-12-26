@@ -32,6 +32,7 @@ import dev.lanthoor.spendly.core.model.finance.TransactionType
 import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
 import dev.lanthoor.spendly.domain.usecase.transactions.SmsImportFilter
 import dev.lanthoor.spendly.domain.usecase.transactions.nextWhileReadingSms
+import dev.lanthoor.spendly.utils.NotificationChannels
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -61,7 +62,6 @@ class HistoricalSmsScanWorker @AssistedInject constructor(
     companion object {
         private const val TAG = "HistoricalSmsScanWorker"
         const val WORK_TAG = "HISTORICAL_SMS_SCAN"
-        private const val NOTIFICATION_CHANNEL = "budget_alerts"
         private const val NOTIFICATION_ID = 3000
         const val ACTION_CANCEL = "dev.lanthoor.spendly.ACTION_CANCEL_SMS_SCAN"
         const val ACTION_PAUSE = "dev.lanthoor.spendly.ACTION_PAUSE_SMS_SCAN"
@@ -260,7 +260,7 @@ class HistoricalSmsScanWorker @AssistedInject constructor(
         )
 
         val notification: Notification =
-            NotificationCompat.Builder(applicationContext, NOTIFICATION_CHANNEL)
+            NotificationCompat.Builder(applicationContext, NotificationChannels.SMS_SCAN)
                 .setSmallIcon(android.R.drawable.stat_notify_sync)
                 .setContentTitle(text(R.string.notification_scan_title))
                 .setContentText(applicationContext.getString(R.string.notification_scan_progress, percent))

@@ -300,8 +300,12 @@
     <string name="notification_received_from">%1$s received from %2$s</string>
 
     <!-- Budget notifications -->
-    <string name="notification_channel_name">Budget Alerts</string>
+    <string name="notification_channel_name">Budget alerts</string>
     <string name="notification_channel_description">Alerts when budget spending reaches 75% or 100%</string>
+    <string name="notification_channel_sms_name">Transactions from bank SMS</string>
+    <string name="notification_channel_sms_description">Tells you when a bank message has added an expense or income</string>
+    <string name="notification_channel_scan_name">Scanning older messages</string>
+    <string name="notification_channel_scan_description">Progress while older bank messages are being read</string>
     <string name="notification_budget_alert_title">%1$s budget: %2$d%% used</string>
     <string name="notification_overall_budget_title">Budget for all spending: %1$d%% used</string>
     <string name="notification_budget_left">You have %1$s left of %2$s this month.</string>

@@ -21,7 +21,6 @@ class SmsNotificationService @Inject constructor(
     @param:ApplicationContext private val context: Context
 ) {
     companion object {
-        private const val NOTIFICATION_CHANNEL_ID = "budget_alerts"  // Reuse existing channel
         private const val SMS_NOTIFICATION_ID_BASE = 2000
         private const val DEBOUNCE_MILLIS = 1000L
     }
@@ -68,7 +67,7 @@ class SmsNotificationService @Inject constructor(
         )
 
         // Build notification
-        val notification = NotificationCompat.Builder(this.context, NOTIFICATION_CHANNEL_ID)
+        val notification = NotificationCompat.Builder(this.context, NotificationChannels.BANK_SMS)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
             .setContentText(text)

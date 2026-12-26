@@ -13,6 +13,7 @@ import dev.lanthoor.spendly.workers.BudgetNotificationWorker
 import dev.lanthoor.spendly.workers.RecurringTransactionWorker
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
+import dev.lanthoor.spendly.utils.NotificationChannels
 import javax.inject.Inject
 
 /**
@@ -37,6 +38,9 @@ class SpendlyApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+
+        // Before anything can send a notification
+        NotificationChannels.create(this)
 
         // Schedule background workers
         // Note: Initialization is now handled by InitializationViewModel
