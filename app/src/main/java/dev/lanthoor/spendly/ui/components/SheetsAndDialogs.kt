@@ -300,6 +300,7 @@ fun DeleteDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     isConfirmEnabled: Boolean = true,
+    confirmLabel: String = stringResource(R.string.button_delete),
     content: @Composable ColumnScope.() -> Unit = {}
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -314,7 +315,7 @@ fun DeleteDialog(
         buttons = {
             QuietButton(text = stringResource(R.string.button_cancel), onClick = onDismiss)
             PrimaryButton(
-                text = stringResource(R.string.button_delete),
+                text = confirmLabel,
                 onClick = onConfirm,
                 enabled = isConfirmEnabled,
                 color = scheme.error,

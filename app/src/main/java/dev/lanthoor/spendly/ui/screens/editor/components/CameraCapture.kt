@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.ui.components.SpendlyIconButton
 import dev.lanthoor.spendly.ui.components.SpendlyIcons
+import dev.lanthoor.spendly.utils.CAMERA_PHOTO_PREFIX
 import java.io.File
 
 private const val TAG = "CameraCapture"
@@ -82,7 +83,7 @@ fun CameraCapture(onPhotoCaptured: (Uri) -> Unit, onDismiss: () -> Unit) {
     fun takePhoto() {
         isCapturing = true
         error = null
-        val photo = File.createTempFile("receipt_", ".jpg", context.cacheDir)
+        val photo = File.createTempFile(CAMERA_PHOTO_PREFIX, ".jpg", context.cacheDir)
         controller.takePicture(
             ImageCapture.OutputFileOptions.Builder(photo).build(),
             ContextCompat.getMainExecutor(context),

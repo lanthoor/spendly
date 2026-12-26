@@ -55,6 +55,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -71,6 +72,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.domain.model.Receipt
+import dev.lanthoor.spendly.ui.components.DeleteDialog
 import dev.lanthoor.spendly.ui.components.IconTile
 import dev.lanthoor.spendly.ui.components.ListRow
 import dev.lanthoor.spendly.ui.components.LocalIsHidden
@@ -95,6 +97,7 @@ private const val PICTURE_SIDE = 2048
 fun ReceiptTiles(receipts: List<Receipt>, onDelete: (Receipt) -> Unit, onAdd: () -> Unit) {
     val context = LocalContext.current
     var openId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var deletingId by rememberSaveable { mutableStateOf<Long?>(null) }
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -105,10 +108,25 @@ fun ReceiptTiles(receipts: List<Receipt>, onDelete: (Receipt) -> Unit, onAdd: ()
                 isImage = receipt.isImage(),
                 label = stringResource(R.string.cd_open_receipt, index + 1, receipts.size),
                 onOpen = { openId = receipt.id },
-                onDelete = { onDelete(receipt) }
+                delete = DeleteButton(
+                    label = stringResource(R.string.cd_delete_receipt, index + 1, receipts.size),
+                    onClick = { deletingId = receipt.id }
+                )
             )
         }
         AddTile(onAdd)
+    }
+    val deleting = receipts.indexOfFirst { it.id == deletingId }
+    if (deleting >= 0) {
+        DeleteDialog(
+            title = stringResource(R.string.title_delete_receipt),
+            message = stringResource(R.string.msg_delete_receipt, deleting + 1, receipts.size),
+            onConfirm = {
+                deletingId = null
+                onDelete(receipts[deleting])
+            },
+            onDismiss = { deletingId = null }
+        )
     }
     val open = receipts.indexOfFirst { it.id == openId }
     if (open >= 0 && !LocalIsHidden.current) {
@@ -146,6 +164,8 @@ private fun PendingTiles(receipts: List<Uri>, onOpen: (Int) -> Unit) {
 private fun isImage(context: Context, uri: Uri): Boolean =
     runCatching { FileUtils.getFileExtension(uri, context) != "pdf" }.getOrDefault(true)
 
+private class DeleteButton(val label: String, val onClick: () -> Unit)
+
 /** [source] is the file of a saved receipt, or the address of one that was just chosen. */
 @Composable
 private fun ReceiptTile(
@@ -153,7 +173,7 @@ private fun ReceiptTile(
     isImage: Boolean,
     label: String,
     onOpen: () -> Unit,
-    onDelete: (() -> Unit)? = null,
+    delete: DeleteButton? = null,
     background: Color = MaterialTheme.colorScheme.surface
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -195,7 +215,7 @@ private fun ReceiptTile(
                 }
             }
         }
-        if (onDelete != null) {
+        if (delete != null) {
             Box(Modifier.align(Alignment.TopEnd), contentAlignment = Alignment.Center) {
                 // Keeps the button readable on top of a photo
                 Box(
@@ -205,8 +225,8 @@ private fun ReceiptTile(
                 )
                 SpendlyIconButton(
                     icon = SpendlyIcons.Delete,
-                    contentDescription = stringResource(R.string.cd_delete_receipt),
-                    onClick = onDelete,
+                    contentDescription = delete.label,
+                    onClick = delete.onClick,
                     tint = scheme.onSurfaceVariant
                 )
             }
@@ -248,6 +268,7 @@ fun ReceiptAdder(
 ) {
     var isCameraOpen by rememberSaveable { mutableStateOf(false) }
     var openPending by rememberSaveable { mutableStateOf<Int?>(null) }
+    var isAskingToRemove by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val toaster = LocalToaster.current
     val cameraNeeded = stringResource(R.string.error_camera_permission)
@@ -276,10 +297,21 @@ fun ReceiptAdder(
                 pickFile.launch("*/*")
             }
             if (pending.isNotEmpty()) {
-                SourceRow(R.string.button_remove_receipts, null, SpendlyIcons.Delete) {
-                    onRemovePending()
-                    onClose()
-                }
+                SourceRow(R.string.button_remove_receipts, null, SpendlyIcons.Delete) { isAskingToRemove = true }
+            }
+            // Inside the sheet, so the question is in front of it
+            if (isAskingToRemove && pending.isNotEmpty()) {
+                DeleteDialog(
+                    title = pluralStringResource(R.plurals.title_remove_chosen_receipts, pending.size, pending.size),
+                    message = pluralStringResource(R.plurals.msg_remove_chosen_receipts, pending.size),
+                    confirmLabel = stringResource(R.string.button_remove),
+                    onConfirm = {
+                        isAskingToRemove = false
+                        onRemovePending()
+                        onClose()
+                    },
+                    onDismiss = { isAskingToRemove = false }
+                )
             }
         }
     }
