@@ -1,6 +1,10 @@
 package dev.lanthoor.spendly.ui.screens.analytics
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
@@ -25,15 +29,17 @@ import dev.lanthoor.spendly.testing.ScreenTest
 import dev.lanthoor.spendly.testing.expense
 import dev.lanthoor.spendly.testing.income
 import dev.lanthoor.spendly.ui.screens.analytics.components.CategoryChangesCard
+import dev.lanthoor.spendly.ui.screens.analytics.components.CategoryShareCard
+import dev.lanthoor.spendly.ui.screens.analytics.components.MoneyTrendCard
 import dev.lanthoor.spendly.ui.screens.analytics.components.RunningTotalCard
 import dev.lanthoor.spendly.ui.screens.analytics.components.canvas.CustomLineChart
+import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.time.LocalDate
-import java.time.YearMonth
 
 class AnalyticsScreenTest : ScreenTest() {
     private val month = YearMonth.now()
@@ -169,6 +175,57 @@ class AnalyticsScreenTest : ScreenTest() {
         val year = result(AnalyticsPeriod.CALENDAR_YEAR, LocalDate.of(2026, 12, 23), LocalDate.of(2025, 5, 2))
         show { CategoryChangesCard(year) }
         sees(text(R.string.compared_with, text(R.string.date_span, "1 Jan", "23 Dec 2025")))
+    }
+
+    private fun showScrolling(content: @Composable () -> Unit) =
+        show { Column(Modifier.verticalScroll(rememberScrollState())) { content() } }
+
+    @Test
+    fun theRunningTotal_canBeReadAsAList() {
+        val december = result(
+            AnalyticsPeriod.MONTH, LocalDate.of(2026, 12, 23), LocalDate.of(2026, 11, 2),
+            listOf(Budget(1, null, 100_000, 12, 2026))
+        )
+        showScrolling { RunningTotalCard(december) }
+        doesNotSee(text(R.string.chart_day, 2))
+
+        tap(text(R.string.button_show_as_list))
+        sees(text(R.string.budget_amount, "₹1,000"), text(R.string.chart_day, 2), "₹300")
+        sees(text(R.string.chart_day, 23), "₹400")
+
+        tap(text(R.string.button_hide_list))
+        doesNotSee(text(R.string.chart_day, 2))
+    }
+
+    @Test
+    fun aYearsRunningTotal_isListedByMonth() {
+        val year = result(AnalyticsPeriod.CALENDAR_YEAR, LocalDate.of(2026, 3, 9), LocalDate.of(2025, 5, 2))
+        showScrolling { RunningTotalCard(year) }
+        tap(text(R.string.button_show_as_list))
+        sees("January", "March", "December")
+    }
+
+    @Test
+    fun theShareOfSpending_canBeReadAsAList() {
+        showScrolling { CategoryShareCard(listOf(expense(1, 400)), Category.PREDEFINED) }
+        tap(text(R.string.button_show_as_list))
+        sees("₹400", text(R.string.chart_share, 100f))
+    }
+
+    @Test
+    fun theMonths_canBeReadAsAList() {
+        val year = BuildAnalyticsStateUseCase().execute(
+            AnalyticsStateInput(
+                expenses = listOf(expense(1, 400, date = LocalDate.of(2026, 2, 5).startMillis())),
+                incomes = listOf(income(2, 900, date = LocalDate.of(2026, 1, 5).startMillis())),
+                categories = Category.PREDEFINED, budgets = emptyList(),
+                period = AnalyticsPeriod.CALENDAR_YEAR, today = LocalDate.of(2026, 3, 9)
+            )
+        )
+        showScrolling { MoneyTrendCard(year) }
+        tap(text(R.string.button_show_as_list))
+        sees(text(R.string.chart_month, "January", 2026), "₹900")
+        sees(text(R.string.chart_month, "February", 2026), "₹400", "₹500")
     }
 
     @Test

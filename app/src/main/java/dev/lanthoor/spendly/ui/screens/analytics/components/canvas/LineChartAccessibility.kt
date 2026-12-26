@@ -19,7 +19,7 @@ internal fun rememberLineChartAccessibilityDescription(
         income = stringResource(R.string.label_income),
         expense = stringResource(R.string.label_expense),
         netWorth = stringResource(R.string.label_net_worth),
-        tapForDetails = stringResource(R.string.msg_tap_point_for_details),
+        tapForDetails = stringResource(R.string.msg_amounts_in_list),
         selected = stringResource(R.string.msg_currently_selected)
     )
     return remember(words, incomeData, expenseData, netWorthData, selectedPointIndex, selectedDataType) {

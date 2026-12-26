@@ -276,7 +276,12 @@
 
     <!-- Additional localized strings -->
     <string name="analytics_chart_intro">Line chart showing spending trends.</string>
-    <string name="msg_tap_point_for_details">Tap a data point to see details.</string>
+    <string name="msg_amounts_in_list">Show as a list for every amount.</string>
+    <string name="button_show_as_list">Show as a list</string>
+    <string name="button_hide_list">Hide the list</string>
+    <string name="chart_day">Day %1$d</string>
+    <string name="chart_month">%1$s %2$d</string>
+    <string name="chart_share">%1$.1f%% of spending</string>
     <string name="msg_currently_selected">Currently selected:</string>
 
     <string name="analytics_pie_intro">Pie chart showing spending by category.</string>

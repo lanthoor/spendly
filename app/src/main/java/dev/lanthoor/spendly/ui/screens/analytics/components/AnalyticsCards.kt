@@ -1,6 +1,10 @@
 package dev.lanthoor.spendly.ui.screens.analytics.components
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,10 +17,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -26,12 +35,15 @@ import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.ui.format.formatDate
 import dev.lanthoor.spendly.core.ui.format.formatDayMonth
 import dev.lanthoor.spendly.core.ui.format.formatMonthName
+import dev.lanthoor.spendly.core.ui.format.formatRupees
 import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.domain.model.Expense
+import dev.lanthoor.spendly.domain.model.PieChartEntry
 import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsPeriod
 import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsStateResult
 import dev.lanthoor.spendly.domain.usecase.spending.DayRange
 import dev.lanthoor.spendly.ui.components.CategoryChangeRow
+import dev.lanthoor.spendly.ui.components.QuietButton
 import dev.lanthoor.spendly.ui.components.SpendlyCard
 import dev.lanthoor.spendly.ui.components.categoryColor
 import dev.lanthoor.spendly.ui.screens.analytics.components.canvas.CustomLineChart
@@ -62,8 +74,78 @@ fun RunningTotalCard(result: AnalyticsStateResult) {
             if (result.hasPrevious) LegendItem(previous, MaterialTheme.spendlyColors.previousLine, 2.dp)
         }
         RunningTotalChart(result, current, previous)
+        ChartList(
+            note = result.budget?.let { stringResource(R.string.budget_amount, formatRupees(it)) }
+        ) { runningEntries(result, current, previous) }
     }
 }
+
+/** One line of a chart's list: a day, a month or a category, with what the chart shows for it. */
+private data class ChartEntry(val title: String, val amounts: List<Pair<String?, String>>)
+
+/** The chart's numbers as text, shown on request. Each entry is read in one go. */
+@Composable
+private fun ChartList(note: String? = null, entries: @Composable () -> List<ChartEntry>) {
+    var isShown by rememberSaveable { mutableStateOf(false) }
+    QuietButton(
+        text = stringResource(if (isShown) R.string.button_hide_list else R.string.button_show_as_list),
+        onClick = { isShown = !isShown }
+    )
+    if (!isShown) return
+    if (note != null) {
+        Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+    }
+    entries().forEach { ChartListRow(it) }
+}
+
+@Composable
+private fun ChartListRow(entry: ChartEntry) {
+    val interaction = remember { MutableInteractionSource() }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            // A keyboard can step through the rows, which also scrolls them into view
+            .focusable(interactionSource = interaction)
+            .indication(interaction, LocalIndication.current)
+            .semantics(mergeDescendants = true) {}
+    ) {
+        Text(
+            entry.title,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        entry.amounts.forEach { (name, amount) ->
+            // The amount goes to its own line when large text leaves no room beside the name
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                if (name != null) {
+                    Text(
+                        name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(end = 12.dp)
+                    )
+                }
+                Text(amount, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+            }
+        }
+    }
+}
+
+@Composable
+private fun runningEntries(result: AnalyticsStateResult, current: String, previous: String): List<ChartEntry> =
+    runningRows(result).map { row ->
+        ChartEntry(
+            title = if (result.period == AnalyticsPeriod.MONTH) {
+                stringResource(R.string.chart_day, row.step)
+            } else {
+                formatMonthName(YearMonth.from(result.days.start.plusMonths(row.step - 1L)))
+            },
+            amounts = listOfNotNull(
+                row.current?.let { current to formatRupees(it) },
+                row.previous?.let { previous to formatRupees(it) }
+            )
+        )
+    }
 
 @Composable
 private fun LegendItem(text: String, color: Color, lineHeight: Dp) {
@@ -127,16 +209,33 @@ private fun daySpan(days: DayRange): String {
 @Composable
 fun CategoryShareCard(expenses: List<Expense>, categories: List<Category>) {
     val isDark = MaterialTheme.colorScheme.isDark
-    val slices = remember(expenses, categories, isDark) {
-        ChartDataTransformer.expensesToPieChartData(expenses, categories, isDark).take(MAX_SLICES)
+    // The list has every category, the donut only the largest
+    val all = remember(expenses, categories, isDark) {
+        ChartDataTransformer.expensesToPieChartData(expenses, categories, isDark)
     }
+    val slices = remember(all) { all.take(MAX_SLICES) }
     val byId = remember(categories) { categories.associateBy { it.id } }
     val colored = slices.map { it.copy(color = categoryColor(byId[it.categoryId])) }
     if (colored.isEmpty()) return
     SpendlyCard(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Title(stringResource(R.string.title_spending_by_category))
         CustomPieChart(data = remember(slices, isDark) { colored })
+        ChartList { shareEntries(all) }
     }
+}
+
+@Composable
+private fun shareEntries(slices: List<PieChartEntry>): List<ChartEntry> = slices.map { slice ->
+    ChartEntry(
+        title = slice.categoryName,
+        amounts = listOf(
+            null to formatRupees(slice.amount),
+            null to stringResource(R.string.chart_share, slice.percentage),
+            null to pluralStringResource(
+                R.plurals.plurals_transactions, slice.transactionCount, slice.transactionCount
+            )
+        )
+    )
 }
 
 /** Income, expenses and what they add up to, month by month. */
@@ -154,6 +253,25 @@ fun MoneyTrendCard(result: AnalyticsStateResult) {
             incomeData = result.incomeTrend,
             expenseData = result.expenseTrend,
             netWorthData = result.balanceTrend
+        )
+        ChartList { trendEntries(result) }
+    }
+}
+
+@Composable
+private fun trendEntries(result: AnalyticsStateResult): List<ChartEntry> {
+    val income = stringResource(R.string.label_income)
+    val expenses = stringResource(R.string.label_expenses)
+    val balance = stringResource(R.string.label_balance)
+    return trendRows(result.incomeTrend, result.expenseTrend, result.balanceTrend).map { row ->
+        val month = YearMonth.parse(row.month)
+        ChartEntry(
+            title = stringResource(R.string.chart_month, formatMonthName(month), month.year),
+            amounts = listOf(
+                income to formatRupees(row.income),
+                expenses to formatRupees(row.expenses),
+                balance to formatRupees(row.balance)
+            )
         )
     }
 }
