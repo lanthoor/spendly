@@ -62,21 +62,29 @@ internal fun CategoryLayout(
     }
 }
 
-/** Every category for [type], as tiles in an area that scrolls and fades where there is more to see. */
+/**
+ * Every category for [type], as tiles in an area that scrolls and fades where there is more to see.
+ * Without [scrollsItself] it takes the height of all of them, to scroll with what is around it.
+ */
 @Composable
 internal fun CategoryTiles(
     type: TransactionType,
     categories: List<Category>,
     selectedId: Long?,
-    onPick: (Category) -> Unit
+    onPick: (Category) -> Unit,
+    scrollsItself: Boolean = true
 ) {
     // Each type starts at its first row
     key(type) {
         val scroll = rememberScrollState()
         Column(
-            Modifier
-                .fadeWhereMore(scroll, MaterialTheme.colorScheme.background)
-                .verticalScroll(scroll)
+            if (scrollsItself) {
+                Modifier
+                    .fadeWhereMore(scroll, MaterialTheme.colorScheme.background)
+                    .verticalScroll(scroll)
+            } else {
+                Modifier
+            }
         ) {
             TileGrid(categories) { category, modifier ->
                 GridTile(

@@ -3,6 +3,7 @@ package dev.lanthoor.spendly.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -31,18 +33,31 @@ import dev.lanthoor.spendly.domain.model.Category
 private const val GRID_COLUMNS = 4
 private val GridTileShape = RoundedCornerShape(18.dp)
 
-/** Lays tiles out in rows of four. */
+/** Lays tiles out in rows of four, or of fewer where their names wouldn't fit, as with large text. */
 @Composable
 fun <T> TileGrid(items: List<T>, modifier: Modifier = Modifier, tile: @Composable (T, Modifier) -> Unit) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.chunked(GRID_COLUMNS).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { tile(it, Modifier.weight(1f)) }
-                repeat(GRID_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
+    BoxWithConstraints(modifier) {
+        val columns = tileColumns(maxWidth.value, LocalDensity.current.fontScale)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items.chunked(columns).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { tile(it, Modifier.weight(1f)) }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
         }
     }
 }
+
+/** The narrowest tile that holds a category's name at normal text size. */
+private const val NARROWEST_TILE_DP = 66f
+private const val TILE_GAP_DP = 8f
+private const val FEWEST_COLUMNS = 2
+
+/** How many tiles go in a row [width] dp wide. */
+internal fun tileColumns(width: Float, fontScale: Float): Int =
+    ((width + TILE_GAP_DP) / (NARROWEST_TILE_DP * fontScale + TILE_GAP_DP)).toInt()
+        .coerceIn(FEWEST_COLUMNS, GRID_COLUMNS)
 
 @Composable
 fun GridTile(

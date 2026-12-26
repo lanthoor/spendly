@@ -5,12 +5,18 @@ import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.then
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.espresso.Espresso
 import dev.lanthoor.spendly.R
@@ -142,6 +148,44 @@ class TransactionEditorScreensTest : ScreenTest() {
 
         compose.mainClock.advanceTimeBy(1_100)
         compose.onNodeWithContentDescription("₹250").assertExists()
+    }
+
+    /** Add as it would be in this much room with text this large, whatever the test device is. */
+    private fun openNewIn(width: Int, height: Int, fontScale: Float) {
+        val viewModel = editor()
+        show {
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(DpSize(width.dp, height.dp)) then
+                    DeviceConfigurationOverride.FontScale(fontScale)
+            ) { AddTransactionScreen({ closed++ }, viewModel) }
+        }
+    }
+
+    private fun addAnExpense() {
+        tap("7")
+        sees("₹7")
+        tap("Travel")
+        tap("My Account")
+        tap("Travel card")
+        type(text(R.string.label_note), "Metro")
+        tap(text(R.string.button_save_amount, "₹7"))
+
+        sees(text(R.string.notification_expense_added))
+        val saved = expenses.table.all.last()
+        assertEquals(listOf(700L, 2L, 2L), listOf(saved.amount, saved.categoryId, saved.accountId))
+        assertEquals("Metro", saved.description)
+    }
+
+    @Test
+    fun onItsSide_anExpenseCanBeAdded() {
+        openNewIn(width = 640, height = 320, fontScale = 1f)
+        addAnExpense()
+    }
+
+    @Test
+    fun withVeryLargeTextOnASmallScreen_anExpenseCanBeAdded() {
+        openNewIn(width = 320, height = 520, fontScale = 2f)
+        addAnExpense()
     }
 
     @Test

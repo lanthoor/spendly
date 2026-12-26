@@ -4,23 +4,32 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,6 +52,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +68,7 @@ import dev.lanthoor.spendly.core.model.finance.TransactionType
 import dev.lanthoor.spendly.core.ui.format.formatRupees
 import dev.lanthoor.spendly.core.ui.format.toLocalDate
 import dev.lanthoor.spendly.core.ui.format.withDate
+import dev.lanthoor.spendly.domain.model.Account
 import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.ui.components.AccountSheet
 import dev.lanthoor.spendly.ui.components.AskBeforeDiscarding
@@ -96,81 +107,41 @@ fun AddTransactionScreen(onClose: () -> Unit, viewModel: TransactionEditorViewMo
     val guard = rememberDiscardGuard(!isSaving && viewModel.hasChanges(form, pendingReceipts.size), onClose)
     AskBeforeDiscarding(guard)
 
-    Column(
+    BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .imePadding()
+            .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
     ) {
-        AddHeader(form.type, { type -> viewModel.update { it.withType(type) } }, guard::leave)
-        CategoryLayout(
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 16.dp),
-            top = {
-                Column {
-                    TypedAmount(typedAmount(form.amount))
-                    Text(
-                        text = hint(category, budgetLeft),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 2.dp, bottom = 16.dp)
-                    )
-                }
-            },
-            categories = {
-                CategoryTiles(
-                    type = form.type,
-                    categories = Category.usualFor(form.type, choices.categories, form.categoryId),
-                    selectedId = form.categoryId,
-                    onPick = { picked -> viewModel.update { it.copy(categoryId = picked.id) } }
-                )
-            },
-            bottom = {
-                Column {
-                    Row(
-                        modifier = Modifier.padding(top = 14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val account = choices.accounts.find { it.id == form.accountId }
-                        DetailButton(shortDay(form.date.toLocalDate()), SpendlyIcons.Calendar, Modifier.weight(1f)) {
-                            picker = AddPicker.DATE
-                        }
-                        DetailButton(
-                            account?.name ?: stringResource(R.string.label_account),
-                            account?.type?.icon() ?: SpendlyIcons.Bank,
-                            Modifier.weight(1f)
-                        ) { picker = AddPicker.ACCOUNT }
-                        if (form.type == TransactionType.EXPENSE) {
-                            val count = pendingReceipts.size
-                            DetailButton(
-                                if (count == 0) {
-                                    stringResource(R.string.label_receipt)
-                                } else {
-                                    pluralStringResource(R.plurals.receipt_count, count, count)
-                                },
-                                SpendlyIcons.Receipt,
-                                Modifier.weight(1f)
-                            ) { picker = AddPicker.RECEIPT }
-                        }
-                    }
-                    NoteField(form.note) { note -> viewModel.update { it.copy(note = note.take(MAX_NOTE_LENGTH)) } }
-                }
+        // Chosen without the phone's keyboard, so that typing a note doesn't rearrange the screen
+        val layout = addLayout(maxWidth.value, maxHeight.value, LocalDensity.current.fontScale)
+        val isBeside = layout == AddLayout.SIDE_BY_SIDE
+        val header = @Composable {
+            AddHeader(form.type, { type -> viewModel.update { it.withType(type) } }, guard::leave, isBeside)
+        }
+        val amount = @Composable { AmountAndHint(form.amount, hint(category, budgetLeft)) }
+        val categories = @Composable { scrollsItself: Boolean ->
+            CategoryTiles(
+                type = form.type,
+                categories = Category.usualFor(form.type, choices.categories, form.categoryId),
+                selectedId = form.categoryId,
+                onPick = { picked -> viewModel.update { it.copy(categoryId = picked.id) } },
+                scrollsItself = scrollsItself
+            )
+        }
+        val details = @Composable {
+            Details(form, choices.accounts, pendingReceipts.size, { picker = it }) { note ->
+                viewModel.update { it.copy(note = note.take(MAX_NOTE_LENGTH)) }
             }
-        )
-        Column(
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            // The phone's keyboard needs the room while a note is being typed
-            if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
-                Keypad { key -> viewModel.update { it.copy(amount = pressKey(it.amount, key)) } }
+        }
+        // The phone's keyboard needs the room while a note is being typed
+        val isTypingNote = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        val keypad = @Composable {
+            if (!isTypingNote) {
+                Keypad(isTight = isBeside) { key -> viewModel.update { it.copy(amount = pressKey(it.amount, key)) } }
             }
+        }
+        val save = @Composable {
             PrimaryButton(
                 text = form.amountInPaise?.let { stringResource(R.string.button_save_amount, formatRupees(it)) }
                     ?: stringResource(R.string.button_save),
@@ -182,6 +153,72 @@ fun AddTransactionScreen(onClose: () -> Unit, viewModel: TransactionEditorViewMo
                     .fillMaxWidth()
                     .heightIn(min = 54.dp)
             )
+        }
+
+        Box(Modifier.fillMaxSize().imePadding()) {
+            when (layout) {
+                AddLayout.KEYPAD_AT_BOTTOM -> Column {
+                    header()
+                    CategoryLayout(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 16.dp),
+                        top = amount,
+                        categories = { categories(true) },
+                        bottom = details
+                    )
+                    Column(
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        keypad()
+                        save()
+                    }
+                }
+
+                AddLayout.KEYPAD_SCROLLS -> Column {
+                    header()
+                    Scrolling(Modifier.weight(1f)) {
+                        amount()
+                        keypad()
+                        Spacer(Modifier.height(14.dp))
+                        categories(false)
+                        details()
+                    }
+                    Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp)) { save() }
+                }
+
+                AddLayout.SIDE_BY_SIDE -> Row {
+                    // Read one side and then the other, not line by line across both
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .semantics { isTraversalGroup = true }
+                    ) {
+                        // Above a keyboard there is room for little more than the note being typed
+                        if (!isTypingNote) header()
+                        Scrolling(Modifier.weight(1f)) {
+                            amount()
+                            categories(false)
+                            details()
+                        }
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 16.dp, top = 2.dp, bottom = 2.dp)
+                            .semantics { isTraversalGroup = true },
+                        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Bottom)
+                    ) {
+                        Column(
+                            Modifier
+                                .weight(1f, fill = false)
+                                .verticalScroll(rememberScrollState())
+                        ) { keypad() }
+                        save()
+                    }
+                }
+            }
         }
     }
 
@@ -248,8 +285,86 @@ private fun hint(category: Category?, budgetLeft: Long?): String = when {
     else -> stringResource(R.string.hint_budget_over, category.name, formatRupees(-budgetLeft))
 }
 
+/** What has no room to stay on screen at once, with space below it for the last field. */
 @Composable
-private fun AddHeader(type: TransactionType, onTypeChange: (TransactionType) -> Unit, onClose: () -> Unit) {
+private fun Scrolling(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+        content = content
+    )
+}
+
+@Composable
+private fun AmountAndHint(amount: String, hint: String) {
+    Column {
+        TypedAmount(typedAmount(amount))
+        Text(
+            text = hint,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 2.dp, bottom = 16.dp)
+        )
+    }
+}
+
+/** The date, account, receipt and note. */
+@Composable
+private fun Details(
+    form: TransactionForm,
+    accounts: List<Account>,
+    receiptCount: Int,
+    onPick: (AddPicker) -> Unit,
+    onNoteChange: (String) -> Unit
+) {
+    Column {
+        // Buttons whose words don't fit side by side, as with large text, take another line
+        FlowRow(
+            modifier = Modifier.padding(top = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            val account = accounts.find { it.id == form.accountId }
+            // Each asks for the width of its words on one line, and shares what is left over
+            val share = Modifier
+                .weight(1f)
+                .width(IntrinsicSize.Max)
+            DetailButton(shortDay(form.date.toLocalDate()), SpendlyIcons.Calendar, share) {
+                onPick(AddPicker.DATE)
+            }
+            DetailButton(
+                account?.name ?: stringResource(R.string.label_account),
+                account?.type?.icon() ?: SpendlyIcons.Bank,
+                share
+            ) { onPick(AddPicker.ACCOUNT) }
+            if (form.type == TransactionType.EXPENSE) {
+                DetailButton(
+                    if (receiptCount == 0) {
+                        stringResource(R.string.label_receipt)
+                    } else {
+                        pluralStringResource(R.plurals.receipt_count, receiptCount, receiptCount)
+                    },
+                    SpendlyIcons.Receipt,
+                    share
+                ) { onPick(AddPicker.RECEIPT) }
+            }
+        }
+        NoteField(form.note, onNoteChange)
+    }
+}
+
+@Composable
+private fun AddHeader(
+    type: TransactionType,
+    onTypeChange: (TransactionType) -> Unit,
+    onClose: () -> Unit,
+    /** In half the screen there is no room to keep the choice centred. */
+    isNarrow: Boolean
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -264,9 +379,9 @@ private fun AddHeader(type: TransactionType, onTypeChange: (TransactionType) -> 
             label = { it.label() },
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = if (isNarrow) 8.dp else 24.dp)
         )
-        Spacer(Modifier.size(48.dp))
+        if (!isNarrow) Spacer(Modifier.size(48.dp))
     }
 }
 
@@ -287,9 +402,7 @@ private fun DetailButton(text: String, icon: ImageVector, modifier: Modifier = M
             text = text,
             style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.5.sp),
             color = MaterialTheme.colorScheme.onSurface,
-            // Large text shrinks before a long account name is cut short
-            autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 13.5.sp),
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false)
         )
@@ -341,11 +454,13 @@ private fun NoteField(note: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-private fun Keypad(onKey: (Char) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun Keypad(isTight: Boolean = false, onKey: (Char) -> Unit) {
+    val gap = if (isTight) 4.dp else 6.dp
+    val keyHeight = if (isTight) 48.dp else 50.dp
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
         KEYPAD.chunked(KEYS_PER_ROW).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                row.forEach { key -> KeypadKey(key, { onKey(key) }, Modifier.weight(1f)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                row.forEach { key -> KeypadKey(key, { onKey(key) }, Modifier.weight(1f).heightIn(min = keyHeight)) }
             }
         }
     }
@@ -366,8 +481,7 @@ private fun KeypadKey(key: Char, onClick: () -> Unit, modifier: Modifier = Modif
             .clip(DetailShape)
             .background(scheme.surface)
             .clickable(role = Role.Button, onClick = onClick)
-            .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
-            .heightIn(min = 50.dp),
+            .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),
         contentAlignment = Alignment.Center
     ) {
         if (key == KEY_DELETE) {
