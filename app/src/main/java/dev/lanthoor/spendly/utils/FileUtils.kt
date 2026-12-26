@@ -156,7 +156,8 @@ object FileUtils {
                 return false
             }
 
-            file.delete()
+            // A backup being made may still have to read it
+            receiptFilesKept || file.delete()
         } catch (e: Exception) {
             Log.e("FileUtils", "Failed to delete receipt: $filePath", e)
             false

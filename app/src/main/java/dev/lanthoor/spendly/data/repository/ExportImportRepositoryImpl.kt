@@ -31,6 +31,7 @@ import dev.lanthoor.spendly.domain.repository.ImportResult
 import dev.lanthoor.spendly.domain.repository.ImportValidation
 import dev.lanthoor.spendly.utils.FileUtils
 import dev.lanthoor.spendly.utils.LeftoverReceiptCleaner
+import dev.lanthoor.spendly.utils.keepingReceiptFiles
 import dev.lanthoor.spendly.utils.receiptFilesLock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -97,6 +98,16 @@ class ExportImportRepositoryImpl @Inject constructor(
     override suspend fun exportAllData(
         outputStream: OutputStream?,
         onProgress: (ExportProgress) -> Unit
+    ): ExportResult = try {
+        keepingReceiptFiles { writeAllData(outputStream, onProgress) }
+    } finally {
+        // Those deleted while the backup was being made were left for now
+        removeReceiptFilesLeftByTheBackup()
+    }
+
+    private suspend fun writeAllData(
+        outputStream: OutputStream?,
+        onProgress: (ExportProgress) -> Unit
     ): ExportResult = withContext(Dispatchers.IO) {
         try {
             if (outputStream == null) {
@@ -107,58 +118,8 @@ class ExportImportRepositoryImpl @Inject constructor(
             ensureActive()
             onProgress(ExportProgress.QueryingData())
 
-            val categories = categoryDao.getAllSnapshot()
-            val accounts = accountDao.getAllSnapshot()
-            val expenses = expenseDao.getAllSnapshot()
-            val income = incomeDao.getAllSnapshot()
-            val receipts = receiptDao.getAllSnapshot()
-            val budgets = budgetDao.getAllSnapshot()
-            val recurring = recurringTransactionDao.getAllSnapshot()
-            val aiEnrichments = transactionAiEnrichmentDao.getAllSnapshot()
-            val importedSms = importedSmsDao.getAllSnapshot()
-
-            // Each file is read only when the backup gets to it, so one is in memory at a time (10-95%)
-            val receiptExports = object : AbstractList<ReceiptExport>() {
-                override val size = receipts.size
-
-                override fun get(index: Int): ReceiptExport {
-                    ensureActive()
-                    onProgress(ExportProgress.ProcessingReceipts(index + 1, size))
-                    val receipt = receipts[index]
-                    return receipt.toExport(readReceipt(receipt.filePath))
-                }
-            }
-
-            val recordCounts = mapOf(
-                "categories" to categories.size,
-                "accounts" to accounts.size,
-                "expenses" to expenses.size,
-                "income" to income.size,
-                "aiEnrichments" to aiEnrichments.size,
-                "receipts" to receipts.size,
-                "budgets" to budgets.size,
-                "recurringTransactions" to recurring.size
-            )
-
-            val export = SpendlyExport(
-                metadata = ExportMetadata(
-                    exportVersion = 2,
-                    appVersion = BuildConfig.VERSION_NAME,
-                    databaseVersion = database.openHelper.readableDatabase.version,
-                    exportDate = System.currentTimeMillis(),
-                    currency = "INR",
-                    recordCounts = recordCounts
-                ),
-                categories = categories.map { it.toExport() },
-                accounts = accounts.map { it.toExport() },
-                expenses = expenses.map { it.toExport() },
-                income = income.map { it.toExport() },
-                aiEnrichments = aiEnrichments.map { it.toExport() },
-                receipts = receiptExports,
-                budgets = budgets.map { it.toExport() },
-                recurringTransactions = recurring.map { it.toExport() },
-                importedSms = importedSms.map { it.toExport() }
-            )
+            val export = readEverything(stillWanted = { ensureActive() }, onProgress)
+            val recordCounts = export.metadata.recordCounts
 
             val bytesWritten = writeBackup(export, outputStream, onProgress)
                 ?: return@withContext ExportResult.Failure(
@@ -182,6 +143,76 @@ class ExportImportRepositoryImpl @Inject constructor(
         } catch (e: OutOfMemoryError) {
             Log.e(TAG, "Export failed", e)
             ExportResult.Failure("Not enough memory to export", BackupProblem.NOT_ENOUGH_MEMORY)
+        }
+    }
+
+    /**
+     * Everything saved, as it was at one moment: the tables are read in one transaction, so a change
+     * made meanwhile is either all in the backup or not in it at all.
+     */
+    private suspend fun readEverything(
+        stillWanted: () -> Unit,
+        onProgress: (ExportProgress) -> Unit
+    ): SpendlyExport = database.withTransaction {
+        val categories = categoryDao.getAllSnapshot()
+        val accounts = accountDao.getAllSnapshot()
+        val expenses = expenseDao.getAllSnapshot()
+        val income = incomeDao.getAllSnapshot()
+        val receipts = receiptDao.getAllSnapshot()
+        val budgets = budgetDao.getAllSnapshot()
+        val recurring = recurringTransactionDao.getAllSnapshot()
+        val aiEnrichments = transactionAiEnrichmentDao.getAllSnapshot()
+        val importedSms = importedSmsDao.getAllSnapshot()
+
+        // Each file is read only when the backup gets to it, so one is in memory at a time (10-95%)
+        val receiptExports = object : AbstractList<ReceiptExport>() {
+            override val size = receipts.size
+
+            override fun get(index: Int): ReceiptExport {
+                stillWanted()
+                onProgress(ExportProgress.ProcessingReceipts(index + 1, size))
+                val receipt = receipts[index]
+                return receipt.toExport(readReceipt(receipt.filePath))
+            }
+        }
+
+        val recordCounts = mapOf(
+            "categories" to categories.size,
+            "accounts" to accounts.size,
+            "expenses" to expenses.size,
+            "income" to income.size,
+            "aiEnrichments" to aiEnrichments.size,
+            "receipts" to receipts.size,
+            "budgets" to budgets.size,
+            "recurringTransactions" to recurring.size
+        )
+
+        SpendlyExport(
+            metadata = ExportMetadata(
+                exportVersion = 2,
+                appVersion = BuildConfig.VERSION_NAME,
+                databaseVersion = database.openHelper.readableDatabase.version,
+                exportDate = System.currentTimeMillis(),
+                currency = "INR",
+                recordCounts = recordCounts
+            ),
+            categories = categories.map { it.toExport() },
+            accounts = accounts.map { it.toExport() },
+            expenses = expenses.map { it.toExport() },
+            income = income.map { it.toExport() },
+            aiEnrichments = aiEnrichments.map { it.toExport() },
+            receipts = receiptExports,
+            budgets = budgets.map { it.toExport() },
+            recurringTransactions = recurring.map { it.toExport() },
+            importedSms = importedSms.map { it.toExport() }
+        )
+    }
+
+    private suspend fun removeReceiptFilesLeftByTheBackup() = withContext(NonCancellable + Dispatchers.IO) {
+        try {
+            leftoverReceipts.clean()
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to remove unused receipt files", e)
         }
     }
 
