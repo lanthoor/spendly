@@ -5,17 +5,26 @@ import android.view.ViewTreeObserver
 import android.view.WindowManager.LayoutParams.FLAG_SECURE
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.core.graphics.Insets
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
@@ -26,6 +35,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+
+private const val CUTOUT = 100
+private const val BUTTONS = 120
 
 @RunWith(AndroidJUnit4::class)
 class SpendlyWindowTest {
@@ -66,6 +78,24 @@ class SpendlyWindowTest {
         compose.waitUntil { frames > 0 }
         assertEquals(listOf(AppTheme.DARK), themes)
         assertEquals("no other look before it", listOf(Color(0xFF0B1A18)), backgrounds.distinct())
+    }
+
+    @Test
+    fun theApp_staysClearOfWhatIsBesideTheScreen() {
+        // As on a phone on its side, with the camera cut out of one side and the system's buttons on the other
+        val beside = WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.of(CUTOUT, 0, 0, 0))
+            .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, BUTTONS, 0))
+            .build()
+        look = AppLook()
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(beside)) {
+                SpendlyWindow(look, onTheme = {}) { Box(Modifier.fillMaxSize().testTag("screen")) }
+            }
+        }
+        val screen = compose.onNodeWithTag("screen").fetchSemanticsNode()
+        assertEquals(CUTOUT.toFloat(), screen.boundsInRoot.left)
+        assertEquals((compose.activity.window.decorView.width - BUTTONS).toFloat(), screen.boundsInRoot.right)
     }
 
     @Test
