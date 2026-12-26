@@ -1,7 +1,6 @@
 package dev.lanthoor.spendly.workers
 
 import android.content.Context
-import android.util.Log
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -21,12 +20,9 @@ class RecurringTransactionWorker @AssistedInject constructor(
     }
 
     override suspend fun doWork(): Result {
-        return try {
+        return retryingAFewTimes(runAttemptCount, TAG, "Failed to process recurring transactions") {
             recurringTransactionProcessor.processRecurringTransactions()
             Result.success()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to process recurring transactions", e)
-            Result.retry()
         }
     }
 }
