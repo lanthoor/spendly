@@ -41,7 +41,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -50,6 +53,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.ui.format.formatRupees
 import dev.lanthoor.spendly.ui.components.FittedText
+import dev.lanthoor.spendly.ui.components.fitSideBySide
 import dev.lanthoor.spendly.ui.theme.spendlyColors
 import kotlin.math.roundToInt
 
@@ -59,6 +63,10 @@ private const val TORTOISE_HEAD = 34f
 private const val HARE_HEAD = 28f
 private const val HARE_HEAD_TURNED = 18f
 private const val MILLIS = 1000f
+
+/** A callout's room at each side, and what its arrow takes of the amount's line. */
+private val CALLOUT_SIDES = 11.dp
+private val ARROW_AND_GAP = 15.dp
 private val CalloutIncome = Color(0xFF1F6B3A)
 private val CalloutExpense = Color(0xFFB3261E)
 private val CalloutLabel = Color(0xFF4B5070)
@@ -207,6 +215,10 @@ private fun Callouts(
 ) {
     var tortoisePointer by remember { mutableFloatStateOf(0f) }
     var harePointer by remember { mutableFloatStateOf(0f) }
+    val measurer = rememberTextMeasurer()
+    val amountStyle = calloutAmountStyle()
+    val labelStyle = calloutLabelStyle()
+    val labels = listOf(stringResource(R.string.label_income), stringResource(R.string.label_expenses))
     Layout(
         content = {
             Callout(stringResource(R.string.label_income), income, isIncome = true) { tortoisePointer }
@@ -216,6 +228,22 @@ private fun Callouts(
     ) { measurables, constraints ->
         val width = constraints.maxWidth
         val gap = 6.dp.roundToPx()
+        fun wide(text: String, style: TextStyle) = measurer.measure(text, style, maxLines = 1).size.width
+        val widest = maxOf(
+            listOf(income, expenses).maxOf { wide(formatRupees(it), amountStyle) + ARROW_AND_GAP.roundToPx() },
+            labels.maxOf { wide(it, labelStyle) }
+        ) + CALLOUT_SIDES.roundToPx() * 2
+        if (!fitSideBySide(widest, width, gap)) {
+            // Long amounts or large text: one over the other, each across the whole card
+            val full = Constraints.fixedWidth(width)
+            val (first, second) = measurables.map { it.measure(full) }
+            tortoisePointer = Float.NaN
+            harePointer = Float.NaN
+            return@Layout layout(width, first.height + second.height) {
+                first.placeRelative(0, 0)
+                second.placeRelative(0, first.height)
+            }
+        }
         val child = constraints.copy(minWidth = 0, minHeight = 0, maxWidth = (width - gap) / 2)
         val (tortoise, hare) = measurables.map { it.measure(child) }
         val unit = width / LANE_WIDTH
@@ -246,6 +274,7 @@ private fun Callout(label: String, amount: Long, isIncome: Boolean, pointer: () 
                 val half = 6.dp.toPx()
                 val edge = 16.dp.toPx()
                 val target = pointer()
+                if (target.isNaN()) return@drawBehind
                 val base = target.coerceIn(edge, (size.width - edge).coerceAtLeast(edge))
                 val tip = target.coerceIn(base - edge, base + edge)
                 val arrow = Path().apply {
@@ -257,11 +286,11 @@ private fun Callout(label: String, amount: Long, isIncome: Boolean, pointer: () 
                 drawPath(arrow, Color.White)
             }
             .background(Color.White, RoundedCornerShape(11.dp))
-            .padding(horizontal = 11.dp, vertical = 4.dp)
+            .padding(horizontal = CALLOUT_SIDES, vertical = 4.dp)
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp, lineHeight = 14.sp),
+            style = calloutLabelStyle(),
             color = CalloutLabel,
             maxLines = 1
         )
@@ -270,18 +299,17 @@ private fun Callout(label: String, amount: Long, isIncome: Boolean, pointer: () 
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             DirectionArrow(isUp = isIncome, color = color)
-            FittedText(
-                text = formatRupees(amount),
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 15.5.sp,
-                    lineHeight = 19.sp,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = color
-            )
+            FittedText(text = formatRupees(amount), style = calloutAmountStyle(), color = color)
         }
     }
 }
+
+@Composable
+private fun calloutLabelStyle() = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp, lineHeight = 14.sp)
+
+@Composable
+private fun calloutAmountStyle() =
+    MaterialTheme.typography.labelLarge.copy(fontSize = 15.5.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold)
 
 @Composable
 private fun DirectionArrow(isUp: Boolean, color: Color) {

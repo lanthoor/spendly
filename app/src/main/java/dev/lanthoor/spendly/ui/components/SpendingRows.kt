@@ -2,8 +2,10 @@ package dev.lanthoor.spendly.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,7 +59,11 @@ fun BudgetMeterRow(name: String, category: Category?, left: Long, percentUsed: F
     ) {
         CategoryTile(category, size = 36.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The amount drops to its own line where it doesn't fit beside the name
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
                 Text(
                     text = name,
                     style = MaterialTheme.typography.bodyLarge.copy(
@@ -66,14 +72,9 @@ fun BudgetMeterRow(name: String, category: Category?, left: Long, percentUsed: F
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.padding(end = 8.dp)
                 )
-                Text(
-                    text = leftOrOver(left),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = color,
-                    maxLines = 1
-                )
+                FittedText(text = leftOrOver(left), style = MaterialTheme.typography.titleSmall, color = color)
             }
             MeterBar(percentUsed / FULL, color)
         }
@@ -96,7 +97,7 @@ fun CategoryChangeRow(
     val scheme = MaterialTheme.colorScheme
     val difference = change.difference
     val changeText = @Composable {
-        Text(
+        FittedText(
             text = when {
                 difference == 0L -> sameText
                 difference > 0 -> stringResource(R.string.spent_more, formatRupees(difference))
@@ -107,8 +108,7 @@ fun CategoryChangeRow(
                 difference == 0L -> scheme.onSurfaceVariant
                 difference > 0 -> colors.over
                 else -> colors.positive
-            },
-            maxLines = 1
+            }
         )
     }
     // With large text the change gets a line of its own, so the name still fits
@@ -122,26 +122,27 @@ fun CategoryChangeRow(
     ) {
         CategoryTile(change.category, size = 36.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = change.category.name,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = MaterialTheme.typography.bodyMedium.fontSize
-                    ),
-                    color = scheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                if (showsChange && isRoomy) changeText()
-                Text(
+            WordsAndAmount(Modifier.fillMaxWidth()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = change.category.name,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontSize = MaterialTheme.typography.bodyMedium.fontSize
+                        ),
+                        color = scheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (showsChange && isRoomy) changeText()
+                }
+                FittedText(
                     text = formatRupees(change.amount),
                     style = MaterialTheme.typography.titleSmall,
-                    color = scheme.onSurface,
-                    maxLines = 1
+                    color = scheme.onSurface
                 )
             }
             if (showsChange && !isRoomy) changeText()
