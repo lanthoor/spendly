@@ -14,9 +14,10 @@ class AccountRepositoryImplTest {
         id = 7, name = "Travel card", type = "CARD", icon = "creditcard", color = 0,
         isCustom = true, sortOrder = 0, createdAt = 1, modifiedAt = 1
     )
+    private var found: AccountEntity? = card
     private val calls = mutableListOf<String>()
     private val repository = AccountRepositoryImpl(object : AccountDao by unused() {
-        override fun getAccountById(accountId: Long) = flowOf(card)
+        override fun getAccountById(accountId: Long) = flowOf(found)
         override suspend fun reassignExpensesToAccount(oldAccountId: Long, newAccountId: Long, timestamp: Long) {
             calls += "expenses $oldAccountId to $newAccountId"
         }
@@ -29,12 +30,22 @@ class AccountRepositoryImplTest {
         override suspend fun delete(account: AccountEntity) {
             calls += "delete ${account.id}"
         }
+        // The delegate would otherwise answer for it too
+        override suspend fun moveEverythingAndDelete(accountId: Long, replacementAccountId: Long, timestamp: Long) =
+            super.moveEverythingAndDelete(accountId, replacementAccountId, timestamp)
     })
 
     @Test
     fun `everything moves to the other account before the account is deleted`() = runTest {
         repository.deleteAccount(7, 2)
         assertEquals(listOf("expenses 7 to 2", "income 7 to 2", "recurring 7 to 2", "delete 7"), calls)
+    }
+
+    @Test
+    fun `an account that is already gone is not deleted again`() = runTest {
+        found = null
+        repository.deleteAccount(7, 2)
+        assertEquals(listOf("expenses 7 to 2", "income 7 to 2", "recurring 7 to 2"), calls)
     }
 
     @Test

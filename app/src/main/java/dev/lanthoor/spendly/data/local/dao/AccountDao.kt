@@ -9,6 +9,7 @@ import androidx.room.Transaction
 import androidx.room.Update
 import dev.lanthoor.spendly.data.local.entities.AccountEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 /**
  * Data Access Object for Account operations.
@@ -195,6 +196,18 @@ interface AccountDao {
     """
     )
     suspend fun reassignRecurringToAccount(oldAccountId: Long, newAccountId: Long, timestamp: Long)
+
+    /**
+     * Moves everything recorded in an account to another and deletes it. It is all one transaction,
+     * so a failure leaves the account and what is recorded in it as they were.
+     */
+    @Transaction
+    suspend fun moveEverythingAndDelete(accountId: Long, replacementAccountId: Long, timestamp: Long) {
+        reassignExpensesToAccount(accountId, replacementAccountId, timestamp)
+        reassignIncomesToAccount(accountId, replacementAccountId, timestamp)
+        reassignRecurringToAccount(accountId, replacementAccountId, timestamp)
+        getAccountById(accountId).first()?.let { delete(it) }
+    }
 
     /**
      * Get all accounts as a snapshot (one-shot query for export).

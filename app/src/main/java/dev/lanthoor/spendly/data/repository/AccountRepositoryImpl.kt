@@ -6,7 +6,6 @@ import dev.lanthoor.spendly.domain.model.Account
 import dev.lanthoor.spendly.domain.repository.AccountRepository
 import dev.lanthoor.spendly.core.model.finance.AccountType
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -39,16 +38,7 @@ class AccountRepositoryImpl @Inject constructor(
         }
 
         // Move all transactions, recurring ones included, to the replacement account
-        val timestamp = System.currentTimeMillis()
-        accountDao.reassignExpensesToAccount(accountId, replacementAccountId, timestamp)
-        accountDao.reassignIncomesToAccount(accountId, replacementAccountId, timestamp)
-        accountDao.reassignRecurringToAccount(accountId, replacementAccountId, timestamp)
-
-        // Delete the account
-        val account = accountDao.getAccountById(accountId).firstOrNull()
-        if (account != null) {
-            accountDao.delete(account)
-        }
+        accountDao.moveEverythingAndDelete(accountId, replacementAccountId, System.currentTimeMillis())
     }
 
     override fun getAccountById(id: Long): Flow<Account?> {
