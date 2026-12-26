@@ -4,6 +4,49 @@ All notable changes to Spendly will be documented in this file.
 
 ---
 
+## [1.0.0] - 2026-12-26
+
+### Changed
+- fix: keep only bank transaction messages, and only while reading bank SMS is on (#104)
+- fix: delete a receipt's picture along with the receipt (#105)
+- fix: back up to Google only when the backup is encrypted with the screen lock (#106)
+- feat: recognise messages from 40 banks and card issuers (#107)
+- feat: read the current SMS layouts of seven banks (#108)
+- feat: read the SMS layouts of seven more banks (#109)
+- feat: name the payee in Paytm and PhonePe messages (#110)
+- docs: credit the open-source projects that some bank SMS patterns came from (#111)
+- fix: record only payments where money moved (#112)
+- fix: record alerts that only mention OTP (#113)
+- fix: match three-digit account endings to your accounts (#114)
+- fix: read messages only from senders on the bank list (#115)
+- fix: add each recurring transaction only once (#116)
+- test: cover adding recurring transactions in one step (#117)
+- fix: keep recurring transactions on their scheduled dates (#118)
+- fix: keep receipt pictures when a restore fails (#119)
+- fix: say when a restore leaves some receipts out (#120)
+- fix: back up and restore large amounts of data without running out of memory (#121)
+- fix: let a backup or restore finish after leaving the app (#122)
+- fix: stop a scan of older messages adding transactions twice (#123)
+- fix: turn off the scan of older messages while bank SMS is not read (#124)
+- fix: run one scan of older messages at a time (#125)
+- fix: ask before a restore replaces your data (#126)
+- fix: ask before discarding a half-filled form (#127)
+- fix: keep a half-filled form if Android closes the app (#128)
+- feat: open receipts full screen (#129)
+- fix: keep the form before reporting a failed save (#130)
+- fix: ask before removing a receipt (#131)
+- fix: speak each text field's name along with what was typed (#132)
+- fix(analytics): let every chart be read as a list (#133)
+- fix(editor): speak the typed amount after a pause (#134)
+- fix(ui): say what is missing when Save is off (#135)
+- fix(ui): make Add usable in landscape and with very large text (#136)
+- fix(ui): keep content clear of system buttons and the camera in landscape (#137)
+- fix(ui): show Dashboard amounts in full with large text (#138)
+- fix(ui): stop words and amounts on Budgets breaking with large text (#139)
+- fix(ui): keep category names whole in spending rows (#140)
+
+---
+
 ## [0.11.0] - 2026-12-24
 
 ### Changed

@@ -1,7 +1,9 @@
 What's new
 
-- A fresh look, four colour schemes and a new piggy bank icon
-- A new Dashboard and a quicker way to add transactions
-- WebP receipts show as pictures, and restored backups keep their receipt pictures
-- App lock no longer shuts you out if your phone's screen lock is removed
-- With App lock on, recent apps no longer show your amounts. On Android 12 and older this also blocks screenshots
+- Bank SMS from 40 banks and card issuers, read only from listed senders
+- Scans no longer add copies. A transaction you deleted earlier may return once
+- Recurring transactions are added once, on schedule
+- Safer backup and restore, including large ones
+- Open receipts full screen
+- Better with large text, landscape and TalkBack
+- Privacy and security fixes
