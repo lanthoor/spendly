@@ -64,6 +64,7 @@ import dev.lanthoor.spendly.ui.components.PrimaryButton
 import dev.lanthoor.spendly.ui.components.SegmentedControl
 import dev.lanthoor.spendly.ui.components.SpendlyIconButton
 import dev.lanthoor.spendly.ui.components.SpendlyIcons
+import dev.lanthoor.spendly.ui.components.fieldName
 import dev.lanthoor.spendly.ui.components.icon
 import dev.lanthoor.spendly.ui.components.label
 import dev.lanthoor.spendly.ui.components.rememberDiscardGuard
@@ -287,7 +288,6 @@ private fun NoteField(note: String, onChange: (String) -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 8.dp)
-            .semantics { contentDescription = label }
     ) { field ->
         Row(
             modifier = Modifier
@@ -298,7 +298,12 @@ private fun NoteField(note: String, onChange: (String) -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(SpendlyIcons.Note, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(17.dp))
+            Icon(
+                SpendlyIcons.Note,
+                null,
+                tint = scheme.onSurfaceVariant,
+                modifier = Modifier.size(17.dp).fieldName(label)
+            )
             Box(Modifier.weight(1f)) {
                 if (note.isEmpty()) {
                     Text(

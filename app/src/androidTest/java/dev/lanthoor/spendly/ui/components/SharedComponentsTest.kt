@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.semantics.SemanticsProperties
 import dev.lanthoor.spendly.R
@@ -130,6 +131,18 @@ class SharedComponentsTest : ScreenTest() {
     }
 
     @Test
+    fun textFields_speakTheirNameAlongWithWhatWasTyped() {
+        show {
+            Column {
+                AmountField("Amount", "1250", {})
+                InputField("Name", "Savings", {}, placeholder = "Type here")
+            }
+        }
+        assertFieldSpeaks("Amount", "₹1,250")
+        assertFieldSpeaks("Name", "Savings")
+    }
+
+    @Test
     fun fieldsWithAMistake_sayWhatIsWrong() {
         var error by mutableStateOf<String?>("Choose one")
         show {
@@ -141,7 +154,7 @@ class SharedComponentsTest : ScreenTest() {
         sees("Choose one", "Type here")
         val hasError = SemanticsMatcher.keyIsDefined(SemanticsProperties.Error)
         button("Picker").assert(hasError)
-        compose.onNode(hasContentDescription("Name")).assert(hasError)
+        compose.onNode(hasSetTextAction() and hasText("Name")).assert(hasError)
         error = null
         doesNotSee("Choose one")
         button("Picker").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))

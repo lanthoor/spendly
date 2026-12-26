@@ -115,6 +115,7 @@ class TransactionEditorScreensTest : ScreenTest() {
         tap("My Account")
         tap("Travel card")
         type(text(R.string.label_note), "Metro")
+        assertFieldSpeaks(text(R.string.label_note), "Metro")
         tap(text(R.string.button_save_amount, "₹120.50"))
 
         sees(text(R.string.notification_expense_added))
@@ -245,6 +246,7 @@ class TransactionEditorScreensTest : ScreenTest() {
 
         type(text(R.string.label_amount_spent), "450")
         type(text(R.string.label_note), "Swiggy dinner")
+        assertFieldSpeaks(text(R.string.label_note), "Swiggy dinner")
         tap(text(R.string.label_category))
         tap("Groceries")
         tap(text(R.string.label_account))
