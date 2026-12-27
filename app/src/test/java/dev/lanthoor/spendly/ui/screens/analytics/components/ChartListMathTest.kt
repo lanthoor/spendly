@@ -23,6 +23,7 @@ class ChartListMathTest {
         spent = totals.last(),
         previousSpent = previousTotals.last(),
         total = 0,
+        isFinished = false,
         runningTotals = totals,
         previousRunningTotals = previousTotals,
         budget = null,

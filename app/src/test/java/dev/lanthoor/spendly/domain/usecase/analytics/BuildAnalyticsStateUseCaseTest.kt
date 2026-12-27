@@ -1,9 +1,15 @@
 package dev.lanthoor.spendly.domain.usecase.analytics
 
 import dev.lanthoor.spendly.core.ui.format.startMillis
+import dev.lanthoor.spendly.domain.model.Budget
+import dev.lanthoor.spendly.domain.model.Category
+import dev.lanthoor.spendly.domain.model.Expense
 import dev.lanthoor.spendly.testing.expense
 import java.time.LocalDate
+import java.time.YearMonth
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BuildAnalyticsStateUseCaseTest {
@@ -27,6 +33,41 @@ class BuildAnalyticsStateUseCaseTest {
 
         assertEquals(50_000L, result.total)
         assertEquals(40_000L, result.spent)
+        assertEquals(30_000L, result.previousSpent)
+        assertFalse(result.isFinished)
+    }
+
+    private fun show(month: YearMonth, expenses: List<Expense>, budgets: List<Budget> = emptyList()) =
+        BuildAnalyticsStateUseCase().execute(
+            AnalyticsStateInput(
+                expenses, emptyList(), Category.PREDEFINED, budgets, AnalyticsPeriod.MONTH, today, month
+            )
+        )
+
+    @Test
+    fun `a month that is over is compared with the whole month before, over a new year too`() {
+        val expenses = listOf(
+            expense(1, 400, date = LocalDate.of(2026, 1, 31).startMillis()),
+            expense(2, 300, date = LocalDate.of(2025, 12, 31).startMillis()),
+            expense(3, 900, date = LocalDate.of(2026, 2, 1).startMillis())
+        )
+
+        val result = show(YearMonth.of(2026, 1), expenses, listOf(Budget(1, null, 100_000, 1, 2026)))
+
+        assertTrue(result.isFinished)
+        assertEquals(40_000L, result.total)
+        assertEquals(40_000L, result.spent)
+        assertEquals(30_000L, result.previousSpent)
+        assertEquals(31, result.runningTotals.size)
+        assertEquals(LocalDate.of(2025, 12, 31), result.comparedDays.end)
+        assertEquals(100_000L, result.budget)
+    }
+
+    @Test
+    fun `a short month is compared with all of a longer one`() {
+        val result = show(YearMonth.of(2026, 2), listOf(on(1, 31, 300, 1)))
+
+        assertEquals(28, result.runningTotals.size)
         assertEquals(30_000L, result.previousSpent)
     }
 }

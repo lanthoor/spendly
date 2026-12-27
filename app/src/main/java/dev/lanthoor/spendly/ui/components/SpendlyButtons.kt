@@ -105,6 +105,8 @@ fun QuietButton(
     }
 }
 
+private const val DISABLED_ICON_ALPHA = 0.38f
+
 /** Icon button with the required spoken label and a 48dp touch area. */
 @Composable
 fun SpendlyIconButton(
@@ -119,7 +121,8 @@ fun SpendlyIconButton(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = tint,
+            // A button that can't be used has to look like it
+            tint = if (enabled) tint else tint.copy(alpha = DISABLED_ICON_ALPHA),
             modifier = Modifier.size(22.dp)
         )
     }

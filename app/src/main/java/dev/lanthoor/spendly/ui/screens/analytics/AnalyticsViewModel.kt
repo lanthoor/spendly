@@ -13,6 +13,7 @@ import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsPeriod
 import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsStateInput
 import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsStateResult
 import dev.lanthoor.spendly.domain.usecase.analytics.BuildAnalyticsStateUseCase
+import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,6 +48,9 @@ class AnalyticsViewModel @Inject constructor(
     val period: StateFlow<AnalyticsPeriod> = _period.asStateFlow()
     private val attempt = MutableStateFlow(0)
 
+    /** Null is the current month, also after it changes. */
+    private val month = MutableStateFlow<YearMonth?>(null)
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<AnalyticsUiState> = attempt
         .flatMapLatest {
@@ -55,9 +59,12 @@ class AnalyticsViewModel @Inject constructor(
                 incomeRepository.getAllIncome(),
                 categoryRepository.getAllCategories(),
                 budgetRepository.getAllBudgets(),
-                _period
-            ) { expenses, incomes, categories, budgets, period ->
-                val input = AnalyticsStateInput(expenses, incomes, categories, budgets, period, LocalDate.now())
+                combine(_period, month, ::Pair)
+            ) { expenses, incomes, categories, budgets, (period, chosen) ->
+                val today = LocalDate.now()
+                val input = AnalyticsStateInput(
+                    expenses, incomes, categories, budgets, period, today, chosen ?: YearMonth.from(today)
+                )
                 AnalyticsUiState.Success(buildAnalyticsState.execute(input), categories) as AnalyticsUiState
             }.catch { error ->
                 Log.e("Analytics", "Couldn't work out the numbers", error)
@@ -69,6 +76,11 @@ class AnalyticsViewModel @Inject constructor(
 
     fun selectPeriod(period: AnalyticsPeriod) {
         _period.value = period
+    }
+
+    /** Months still to come can't be shown. */
+    fun selectMonth(selected: YearMonth) {
+        month.value = selected.takeIf { it < YearMonth.now() }
     }
 
     fun retry() = attempt.update { it + 1 }

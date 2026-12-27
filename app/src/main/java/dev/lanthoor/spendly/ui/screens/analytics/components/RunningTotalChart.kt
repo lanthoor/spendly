@@ -38,7 +38,7 @@ internal fun RunningTotalChart(result: AnalyticsStateResult, currentName: String
     val marks = dayMarks(result.period, result.days)
     val budgetText = result.budget?.let { stringResource(R.string.budget_amount, formatRupees(it)) }
     val description = stringResource(
-        R.string.cd_running_total,
+        if (result.isFinished) R.string.cd_running_total_finished else R.string.cd_running_total,
         currentName, formatRupees(result.spent), previousName, formatRupees(result.previousSpent)
     ) + budgetText?.let { " $it." }.orEmpty()
     val labelHeight = with(LocalDensity.current) { labelStyle.lineHeight.toDp() }

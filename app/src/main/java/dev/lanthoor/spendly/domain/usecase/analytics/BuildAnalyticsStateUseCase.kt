@@ -11,6 +11,7 @@ import dev.lanthoor.spendly.domain.usecase.spending.DayRange
 import dev.lanthoor.spendly.domain.usecase.spending.SpendingComparison
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
@@ -22,7 +23,9 @@ data class AnalyticsStateInput(
     val categories: List<Category>,
     val budgets: List<Budget>,
     val period: AnalyticsPeriod,
-    val today: LocalDate
+    val today: LocalDate,
+    /** The month to show. Years are always the current ones. */
+    val month: YearMonth = YearMonth.from(today)
 )
 
 /** Spending so far in a period, next to the same days of the period before it. */
@@ -48,7 +51,9 @@ data class AnalyticsStateResult(
     val expenses: List<Expense>,
     val incomeTrend: List<LineChartEntry>,
     val expenseTrend: List<LineChartEntry>,
-    val balanceTrend: List<LineChartEntry>
+    val balanceTrend: List<LineChartEntry>,
+    /** The period is over, so it is compared with the whole of the one before. */
+    val isFinished: Boolean
 ) {
     /** Whether there is spending to compare with. */
     val hasPrevious: Boolean get() = previousRunningTotals.last() > 0
@@ -59,7 +64,9 @@ data class AnalyticsStateResult(
 
 class BuildAnalyticsStateUseCase {
     fun execute(input: AnalyticsStateInput): AnalyticsStateResult {
-        val today = input.today
+        // A month that is over is shown as it stood on its last day
+        val isPastMonth = input.period == AnalyticsPeriod.MONTH && input.month < YearMonth.from(input.today)
+        val today = if (isPastMonth) input.month.atEndOfMonth() else input.today
         val days = wholePeriod(input.period, today)
         val soFar = DayRange(days.start, today)
         val previousDays = previousPeriod(input.period, days)
@@ -80,12 +87,13 @@ class BuildAnalyticsStateUseCase {
             total = SpendingComparison.total(input.expenses, days),
             runningTotals = runningTotals,
             previousRunningTotals = runningTotals(input.expenses, previousDays),
-            budget = if (input.period == AnalyticsPeriod.MONTH) overallBudget(input) else null,
+            budget = if (input.period == AnalyticsPeriod.MONTH) overallBudget(input, today) else null,
             categoryChanges = SpendingComparison.byCategory(input.expenses, input.categories, soFar, comparedDays),
             expenses = expenses,
             incomeTrend = incomeTrend,
             expenseTrend = expenseTrend,
-            balanceTrend = AnalyticsTrendCalculator.calculateNetWorthData(incomeTrend, expenseTrend)
+            balanceTrend = AnalyticsTrendCalculator.calculateNetWorthData(incomeTrend, expenseTrend),
+            isFinished = days.end < input.today
         )
     }
 
@@ -124,11 +132,11 @@ class BuildAnalyticsStateUseCase {
             .drop(1)
     }
 
-    private fun overallBudget(input: AnalyticsStateInput): Long? =
+    private fun overallBudget(input: AnalyticsStateInput, day: LocalDate): Long? =
         DashboardCalculators.toBudgetsWithProgress(
             allBudgets = input.budgets,
-            selectedMonth = input.today.monthValue,
-            selectedYear = input.today.year,
+            selectedMonth = day.monthValue,
+            selectedYear = day.year,
             categories = input.categories,
             monthExpenses = emptyList()
         ).find { it.budget.isOverallBudget() }?.budget?.amount
