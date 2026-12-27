@@ -98,6 +98,12 @@ class DashboardScreenTest : ScreenTest() {
     }
 
     @Test
+    fun theOverallBudget_warnsInWordsWhenNearlyUsed() {
+        open(FakeExpenses(expense(1, 95)), budgets = FakeBudgets(budget(1, null, 100)))
+        sees(text(R.string.budget_nearly_used))
+    }
+
+    @Test
     fun anOverspentBudget_hasNoAmountPerDay() {
         open(FakeExpenses(expense(1, 400)), budgets = FakeBudgets(budget(1, null, 100)))
 

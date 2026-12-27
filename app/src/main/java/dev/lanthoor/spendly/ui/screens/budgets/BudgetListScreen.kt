@@ -52,6 +52,8 @@ import dev.lanthoor.spendly.ui.components.SpendlyIcons
 import dev.lanthoor.spendly.ui.components.SpendlyTopAppBar
 import dev.lanthoor.spendly.ui.components.SpokenRecovery
 import dev.lanthoor.spendly.ui.components.budgetColor
+import dev.lanthoor.spendly.ui.components.budgetWarning
+import dev.lanthoor.spendly.ui.components.heroBudgetColor
 import dev.lanthoor.spendly.ui.components.leftOrOver
 import dev.lanthoor.spendly.ui.components.wordsAndAmount
 import dev.lanthoor.spendly.ui.theme.spendlyColors
@@ -168,10 +170,19 @@ private fun OverallCard(overall: BudgetWithProgress, pace: BudgetPace?, month: Y
         )
         MeterBar(
             fraction = overall.progress / PERCENT,
-            color = MaterialTheme.colorScheme.tertiary,
+            color = heroBudgetColor(overall.progress),
             height = 10.dp,
             track = Color.White.copy(alpha = TRACK_ON_HERO)
         )
+        budgetWarning(overall.progress)?.let {
+            // White, as not every warning colour is readable as text on every scheme's card
+            Text(
+                text = it,
+                style = MaterialTheme.typography.titleSmall,
+                color = Color.White,
+                modifier = Modifier.padding(top = 10.dp)
+            )
+        }
         FlowRow(
             modifier = Modifier
                 .fillMaxWidth()

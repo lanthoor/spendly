@@ -35,6 +35,8 @@ import dev.lanthoor.spendly.ui.components.MeterBar
 import dev.lanthoor.spendly.ui.components.SecondaryButton
 import dev.lanthoor.spendly.ui.components.SpendlyCard
 import dev.lanthoor.spendly.ui.components.TransactionRow
+import dev.lanthoor.spendly.ui.components.budgetColor
+import dev.lanthoor.spendly.ui.components.budgetWarning
 import dev.lanthoor.spendly.ui.components.leftOrOver
 import dev.lanthoor.spendly.ui.components.shortDay
 import java.time.YearMonth
@@ -79,7 +81,7 @@ fun BudgetsCard(
 private fun OverallBudget(overall: BudgetWithProgress, pace: BudgetPace?) {
     val scheme = MaterialTheme.colorScheme
     val left = overall.budget.amount - overall.currentSpent
-    val color = if (left >= 0) scheme.primary else scheme.error
+    val color = budgetColor(overall.progress)
     Column(Modifier.semantics(mergeDescendants = true) { }) {
         FlowRow(
             modifier = Modifier
@@ -97,6 +99,14 @@ private fun OverallBudget(overall: BudgetWithProgress, pace: BudgetPace?) {
             FittedText(text = leftOrOver(left), style = MaterialTheme.typography.titleSmall, color = color)
         }
         MeterBar(overall.progress / PERCENT, color)
+        budgetWarning(overall.progress)?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.titleSmall,
+                color = color,
+                modifier = Modifier.padding(top = 5.dp)
+            )
+        }
         val perDay = pace?.perDay
         if (pace != null && perDay != null) {
             Text(
