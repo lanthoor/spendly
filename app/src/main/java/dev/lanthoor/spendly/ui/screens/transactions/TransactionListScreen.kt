@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -36,6 +37,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -349,8 +351,16 @@ private fun FilterChips(
             .padding(top = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        TransactionType.entries.forEach { type ->
-            ChoiceChip(type.label(), isSelected = filters.type == type, onClick = { onTypeSelected(type) })
+        // One choice out of three, unlike the category chip beside them
+        Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TransactionType.entries.forEach { type ->
+                ChoiceChip(
+                    text = type.label(),
+                    isSelected = filters.type == type,
+                    onClick = { onTypeSelected(type) },
+                    role = Role.RadioButton
+                )
+            }
         }
         ChoiceChip(
             text = if (filters.categories.isEmpty()) {

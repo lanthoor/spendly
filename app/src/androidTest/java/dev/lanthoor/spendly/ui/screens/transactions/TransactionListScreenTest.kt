@@ -3,7 +3,13 @@ package dev.lanthoor.spendly.ui.screens.transactions
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
 import dev.lanthoor.spendly.core.ui.format.formatDate
@@ -145,6 +151,17 @@ class TransactionListScreenTest : ScreenTest() {
         tap(text(R.string.label_categories_count, 1))
         tap(text(R.string.button_clear))
         sees("Dinner")
+    }
+
+    @Test
+    fun theTypeChips_areOneChoiceOutOfThree() {
+        openUsual()
+        val radio = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+        listOf(R.string.label_all, R.string.label_spent, R.string.label_received).forEach {
+            button(text(it)).assert(radio)
+        }
+        val group = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
+        compose.onAllNodes(radio and hasAnyAncestor(group)).assertCountEquals(3)
     }
 
     @Test
