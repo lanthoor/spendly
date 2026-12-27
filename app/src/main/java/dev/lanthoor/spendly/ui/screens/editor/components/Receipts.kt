@@ -273,7 +273,11 @@ fun ReceiptAdder(
     val toaster = LocalToaster.current
     val cameraNeeded = stringResource(R.string.error_camera_permission)
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) onPicked(uri)
+        // The camera stays behind the file picker, for someone who comes back without a file
+        if (uri != null) {
+            isCameraOpen = false
+            onPicked(uri)
+        }
     }
     val askForCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
         if (isGranted) isCameraOpen = true else toaster.failure(cameraNeeded)
@@ -335,7 +339,8 @@ fun ReceiptAdder(
                     isCameraOpen = false
                     onPicked(it)
                 },
-                onDismiss = { isCameraOpen = false }
+                onDismiss = { isCameraOpen = false },
+                onChooseFile = { pickFile.launch("*/*") }
             )
         }
     }

@@ -14,12 +14,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,12 +38,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -57,9 +63,11 @@ private val CameraBackground = Color(0xFF15161C)
 private val CameraForeground = Color(0xFFFEFEFE)
 private val CameraScrim = Color(0x9915161C)
 
-/** Full-screen camera for a receipt photo. */
+private const val LARGEST_SCALE_BESIDE = 1.3f
+
+/** Full-screen camera for a receipt photo, with a file as the other way for someone who can't frame one. */
 @Composable
-fun CameraCapture(onPhotoCaptured: (Uri) -> Unit, onDismiss: () -> Unit) {
+fun CameraCapture(onPhotoCaptured: (Uri) -> Unit, onDismiss: () -> Unit, onChooseFile: () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var isCapturing by remember { mutableStateOf(false) }
@@ -135,12 +143,39 @@ fun CameraCapture(onPhotoCaptured: (Uri) -> Unit, onDismiss: () -> Unit) {
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
                     .padding(bottom = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 CameraMessage(error)
-                Shutter(isEnabled = isReady && !isCapturing, isBusy = isCapturing || (!isReady && error == null), ::takePhoto)
+                // Large text would break the words apart beside the shutter, so it goes underneath
+                val isUnderneath = LocalDensity.current.fontScale > LARGEST_SCALE_BESIDE
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Shutter(
+                        isEnabled = isReady && !isCapturing,
+                        isBusy = isCapturing || (!isReady && error == null),
+                        onClick = ::takePhoto
+                    )
+                    if (!isUnderneath) {
+                        ChooseFile(
+                            isEnabled = !isCapturing,
+                            onClick = onChooseFile,
+                            // Narrow enough to stay clear of the shutter on a small phone
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .padding(end = 8.dp)
+                                .widthIn(max = 108.dp)
+                        )
+                    }
+                }
+                if (isUnderneath) {
+                    ChooseFile(
+                        isEnabled = !isCapturing,
+                        onClick = onChooseFile,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
             }
         }
     }
@@ -159,6 +194,29 @@ internal fun CameraMessage(error: Int?) {
                 .background(CameraScrim, RoundedCornerShape(12.dp))
                 .semantics { if (error != null) liveRegion = LiveRegionMode.Polite }
                 .padding(horizontal = 12.dp, vertical = 6.dp)
+        )
+    }
+}
+
+/** The other way to add a receipt, for someone who can't see to frame one. */
+@Composable
+private fun ChooseFile(isEnabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .background(CameraScrim, RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(enabled = isEnabled, role = Role.Button, onClick = onClick)
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+    ) {
+        Icon(SpendlyIcons.File, null, tint = CameraForeground, modifier = Modifier.size(24.dp))
+        Text(
+            text = stringResource(R.string.choose_from_files),
+            color = CameraForeground,
+            style = MaterialTheme.typography.labelLarge,
+            textAlign = TextAlign.Center
         )
     }
 }
