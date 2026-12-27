@@ -12,6 +12,12 @@ private const val CHANNEL_MASK = 0xFF
 private const val RED_SHIFT = 16
 private const val GREEN_SHIFT = 8
 
+// The pale tints that show on dark surfaces: the dark theme, and the hero card of either theme
+private val LightPositive = Color(0xFF84D29F)
+private val LightWarning = Color(0xFFE6BE58)
+private val LightOver = Color(0xFFF3A07A)
+private val LightError = Color(0xFFFFB0A3)
+
 /** The colours one theme (light or dark) of a scheme is built from. */
 internal data class Tones(
     val background: Color,
@@ -179,6 +185,10 @@ private fun Palette.lightColors(): ThemeColors {
         positive = Color(0xFF1F6B3A),
         warning = Color(0xFF8A6208),
         over = Color(0xFFA8471F),
+        heroPositive = LightPositive,
+        heroWarning = LightWarning,
+        heroOver = LightOver,
+        heroError = LightError,
         toast = tones.text,
         onToast = Color.White,
         toastAction = dark.primary,
@@ -202,7 +212,7 @@ private fun Palette.darkColors(): ThemeColors {
     val tones = dark
     val container = tones.primary.mix(tones.surface, 0.8)
     val track = tones.text.mix(tones.surface, 0.86)
-    val error = Color(0xFFFFB0A3)
+    val error = LightError
     val dangerTile = Color(0xFFF3A08C).mix(tones.surface, 0.8)
     val material = darkColorScheme(
         primary = tones.primary,
@@ -250,9 +260,13 @@ private fun Palette.darkColors(): ThemeColors {
         segmentTrack = tones.surface,
         segmentTrackInSheet = tones.background,
         segmentSelected = tones.text.mix(tones.surface, 0.72),
-        positive = Color(0xFF84D29F),
-        warning = Color(0xFFE6BE58),
-        over = Color(0xFFF3A07A),
+        positive = LightPositive,
+        warning = LightWarning,
+        over = LightOver,
+        heroPositive = LightPositive,
+        heroWarning = LightWarning,
+        heroOver = LightOver,
+        heroError = LightError,
         toast = tones.text,
         onToast = tones.background,
         toastAction = light.primary,

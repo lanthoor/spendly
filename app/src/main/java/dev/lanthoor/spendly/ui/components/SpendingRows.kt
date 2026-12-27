@@ -42,6 +42,26 @@ fun budgetColor(percentUsed: Float): Color {
     }
 }
 
+/** [budgetColor] on the hero card, which is dark in both themes. */
+@Composable
+fun heroBudgetColor(percentUsed: Float): Color {
+    val colors = MaterialTheme.spendlyColors
+    return when (budgetLevel(percentUsed)) {
+        BudgetLevel.OVERSPENT -> colors.heroError
+        BudgetLevel.NEARLY_USED -> colors.heroOver
+        BudgetLevel.GETTING_LOW -> colors.heroWarning
+        BudgetLevel.PLENTY -> colors.heroPositive
+    }
+}
+
+/** What the colour of a budget says, in words. An overspent one already says so with its amount. */
+@Composable
+fun budgetWarning(percentUsed: Float): String? = when (budgetLevel(percentUsed)) {
+    BudgetLevel.GETTING_LOW -> stringResource(R.string.budget_getting_low)
+    BudgetLevel.NEARLY_USED -> stringResource(R.string.budget_nearly_used)
+    BudgetLevel.PLENTY, BudgetLevel.OVERSPENT -> null
+}
+
 /** "₹140 left" or "₹360 over". */
 @Composable
 fun leftOrOver(left: Long): String = if (left >= 0) {

@@ -89,6 +89,13 @@ class BudgetListScreenTest : ScreenTest() {
     }
 
     @Test
+    fun theOverallBudget_warnsInWords() {
+        open(FakeBudgets(budget(1, null, 800)))
+        sees(text(R.string.budget_getting_low))
+        doesNotSee(text(R.string.budget_nearly_used))
+    }
+
+    @Test
     fun aBudgetCanBeAddedForAnotherCategory() {
         open()
         tap(text(R.string.title_add_budget))

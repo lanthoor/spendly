@@ -348,6 +348,8 @@
     <string name="title_choose_time">Choose a time</string>
     <string name="budget_left">%1$s left</string>
     <string name="budget_over">%1$s over</string>
+    <string name="budget_getting_low">Getting low</string>
+    <string name="budget_nearly_used">Nearly used up</string>
     <string name="spent_more">%1$s more</string>
     <string name="spent_less">%1$s less</string>
 
