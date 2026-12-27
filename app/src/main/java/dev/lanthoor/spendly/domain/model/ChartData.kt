@@ -1,28 +1,5 @@
 package dev.lanthoor.spendly.domain.model
 
-import androidx.compose.ui.graphics.Color
-
-/**
- * Data class for pie chart entries representing category spending breakdown.
- *
- * @property categoryId Unique identifier for the category
- * @property categoryName Display name of the category
- * @property categoryIcon Material Icon name (e.g., "restaurant")
- * @property amount Total amount spent in paise (Long to avoid precision loss)
- * @property percentage Percentage of total spending (0.0 to 100.0)
- * @property color Category color (from database, adjusted for theme)
- * @property transactionCount Number of transactions in this category
- */
-data class PieChartEntry(
-    val categoryId: Long,
-    val categoryName: String,
-    val categoryIcon: String,
-    val amount: Long,
-    val percentage: Float,
-    val color: Color,
-    val transactionCount: Int
-)
-
 /**
  * Data class for line chart entries representing spending trends over time.
  *

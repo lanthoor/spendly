@@ -149,10 +149,8 @@ Located in `utils/parsers/`:
 ### Analytics
 
 Custom Canvas-based charts (no external chart library for analytics):
-- `CustomPieChart.kt`: Interactive donut chart with tap-to-show-details
 - `CustomLineChart.kt`: Income/expense/net worth trend lines with tap interactions
-- `ChartMath.kt`: Mathematical utilities for chart calculations
-- 60 FPS rendering with smooth animations (600ms pie, 800ms line)
+- 60 FPS rendering with smooth animations (800ms line)
 - Full TalkBack accessibility support
 
 ### Recurring Transactions
@@ -244,7 +242,7 @@ ImageCompressor.compressImage(context, uri, maxSize = 1920): Uri
 
 - Located in `app/src/androidTest/`
 - DAO tests for all entities
-- Chart component tests (`CustomPieChartTest.kt`, `CustomLineChartTest.kt`)
+- Chart component tests (`CustomLineChartTest.kt`)
 - Run: `./gradlew connectedAndroidTest`
 
 ## Dependency Injection (Hilt)

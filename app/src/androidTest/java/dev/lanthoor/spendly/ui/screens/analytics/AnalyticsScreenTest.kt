@@ -9,11 +9,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.ui.format.formatMonthYear
 import dev.lanthoor.spendly.core.ui.format.startMillis
@@ -33,7 +35,6 @@ import dev.lanthoor.spendly.testing.ScreenTest
 import dev.lanthoor.spendly.testing.expense
 import dev.lanthoor.spendly.testing.income
 import dev.lanthoor.spendly.ui.screens.analytics.components.CategoryChangesCard
-import dev.lanthoor.spendly.ui.screens.analytics.components.CategoryShareCard
 import dev.lanthoor.spendly.ui.screens.analytics.components.MoneyTrendCard
 import dev.lanthoor.spendly.ui.screens.analytics.components.RunningTotalCard
 import dev.lanthoor.spendly.ui.screens.analytics.components.TrendRow
@@ -97,7 +98,7 @@ class AnalyticsScreenTest : ScreenTest() {
     @Test
     fun aYear_alsoShowsShareAndMonths() {
         open(FakeExpenses(expense(1, 400)), FakeIncomes(income(2, 900)))
-        scrollTo(text(R.string.title_spending_by_category))
+        scrollTo(text(R.string.title_where_it_went))
         doesNotSee(text(R.string.title_month_by_month))
         tap(text(R.string.label_calendar_year))
         scrollTo(text(R.string.title_month_by_month))
@@ -246,11 +247,30 @@ class AnalyticsScreenTest : ScreenTest() {
     }
 
     @Test
-    fun theShareOfSpending_canBeReadAsAList() {
-        showScrolling { CategoryShareCard(listOf(expense(1, 400)), Category.PREDEFINED) }
-        tap(text(R.string.button_show_as_list))
-        sees("₹400", text(R.string.chart_share, 100f))
+    fun eachCategory_isReadWithItsAmountAndShare() {
+        val month = result(AnalyticsPeriod.MONTH, LocalDate.of(2026, 12, 23), LocalDate.of(2026, 11, 2))
+        show { CategoryChangesCard(month) }
+        val share = text(
+            R.string.category_share,
+            text(R.string.percent, 100),
+            plural(1)
+        )
+
+        val row = hasText("Food") and hasText("₹400") and hasText(share)
+        compose.onNode(row).assertExists()
     }
+
+    @Test
+    fun aTinyShare_isNotCalledNothing() {
+        open(FakeExpenses(expense(1, 1), expense(2, 999, categoryId = 2)))
+        val tiny = text(R.string.category_share, text(R.string.percent_under, 1), plural(1))
+        val rest = text(R.string.category_share, text(R.string.percent, 99), plural(1))
+        scrollTo(tiny)
+        sees(tiny, rest)
+    }
+
+    private fun plural(count: Int): String = InstrumentationRegistry.getInstrumentation().targetContext
+        .resources.getQuantityString(R.plurals.plurals_transactions, count, count)
 
     @Test
     fun theMonths_canBeReadAsAList() {

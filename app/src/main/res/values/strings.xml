@@ -160,14 +160,12 @@
     <string name="title_device_security_required">Set up a screen lock first</string>
     <string name="msg_device_security_required_desc">App lock uses your phone’s PIN, pattern or fingerprint. Add one in your phone’s settings.</string>
 
-
     <!-- Additional strings added during replacement sweep -->
     <string name="label_unlock_to_continue">Use your fingerprint or PIN to continue.</string>
     <string name="msg_auth_not_available">Your phone’s screen lock isn’t available right now.</string>
     <string name="button_authenticate">Unlock</string>
 
     <string name="title_select_expense_for_refund">Refund for which expense?</string>
-
 
 
 
@@ -227,13 +225,11 @@
     <string name="cd_cancel">Cancel</string>
     <string name="cd_capture">Take photo</string>
 
-
     <string name="cd_navigate_back">Navigate back</string>
 
     <string name="title_add_budget">Add budget</string>
     <string name="label_no_budgets_configured">No budgets yet</string>
     <string name="label_spent">Spent</string>
-
 
 
     <string name="label_no_accounts_yet">No accounts yet</string>
@@ -255,7 +251,6 @@
 
     <!-- Plurals and other small strings added during replacements -->
 
-
     <!-- Analytics & additional UI strings (only unique keys added) -->
     <string name="msg_no_data_available">Nothing to compare yet</string>
     <string name="msg_add_transactions_for_analytics">Add a few transactions to see where your money goes.</string>
@@ -265,7 +260,6 @@
         <item quantity="one">%d transaction</item>
         <item quantity="other">%d transactions</item>
     </plurals>
-
 
 
     <!-- Empty state preview aliases -->
@@ -281,12 +275,6 @@
     <string name="button_hide_list">Hide the list</string>
     <string name="chart_day">Day %1$d</string>
     <string name="chart_month">%1$s %2$d</string>
-    <string name="chart_share">%1$.1f%% of spending</string>
-    <string name="msg_currently_selected">Currently selected:</string>
-
-    <string name="analytics_pie_intro">Pie chart showing spending by category.</string>
-    <string name="pie_selection_animation">pie_selection_animation</string>
-    <string name="msg_tap_slice_for_details">Tap a slice to see details.</string>
 
 
     <!-- SMS notification strings -->
@@ -323,8 +311,6 @@
     <!-- Expense screen messages -->
     <string name="msg_expense_deleted">Expense deleted</string>
     <string name="header_receipts">Receipts</string>
-
-    <string name="title_spending_by_category">Share of spending</string>
 
     <string name="integrity_block_title">Spendly can’t run here</string>
     <string name="integrity_block_message">This phone didn’t pass a security check. It may be rooted, use a custom ROM, or have a copy of Spendly from outside the Play Store.</string>
@@ -476,6 +462,8 @@
     <string name="compare_same_as_in">The same as in %1$s</string>
     <string name="msg_no_data_in_month">No transactions in %1$s</string>
     <string name="title_where_it_went">Where it went</string>
+    <string name="category_share">%1$s of spending, %2$s</string>
+    <string name="percent_under">&lt;%1$d%%</string>
     <string name="compared_with">vs. %1$s</string>
     <string name="spent_same">same</string>
     <string name="title_month_by_month">Month by month</string>
