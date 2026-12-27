@@ -11,6 +11,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import dev.lanthoor.spendly.R
@@ -114,6 +115,7 @@ class AnalyticsScreenTest : ScreenTest() {
     fun aPastMonth_canBeOpened_andMonthsToComeCannot() {
         open(FakeExpenses(expense(1, 400), expense(2, 300, date = lastMonth)))
         val before = month.minusMonths(1)
+        sees(text(R.string.total_spent_month, "₹400"))
         compose.onNodeWithContentDescription(text(R.string.cd_next_month)).assertIsNotEnabled()
 
         compose.onNodeWithContentDescription(text(R.string.cd_previous_month)).performClick()
@@ -289,7 +291,7 @@ class AnalyticsScreenTest : ScreenTest() {
 
         // A tap on the amounts puts them away too
         chart.performTouchInput { click(Offset(width * 0.75f, top + 50.dp.toPx())) }
-        tap(text(R.string.chart_month, "February", 2026))
+        compose.onNodeWithText(text(R.string.chart_month, "February", 2026)).performTouchInput { click() }
         doesNotSee(text(R.string.chart_month, "February", 2026))
     }
 }
