@@ -46,7 +46,7 @@ class CameraCaptureTest {
     @Test
     fun aPhotoIsTakenAndHandedOver() {
         var photo: Uri? = null
-        compose.setContent { SpendlyTheme { CameraCapture({ photo = it }, {}) } }
+        compose.setContent { SpendlyTheme { CameraCapture({ photo = it }, {}, {}) } }
         compose.onNodeWithText(app.getString(R.string.hint_fit_receipt)).assertIsDisplayed()
 
         // The camera needs a moment after the screen opens. Until then a photo fails and can be tried again.
@@ -74,9 +74,17 @@ class CameraCaptureTest {
     }
 
     @Test
+    fun aFileCanBeChosenInstead() {
+        var chosen = 0
+        compose.setContent { SpendlyTheme { CameraCapture({}, {}, { chosen++ }) } }
+        compose.onNodeWithText(app.getString(R.string.choose_from_files)).assertIsDisplayed().performClick()
+        assertEquals(1, chosen)
+    }
+
+    @Test
     fun itCanBeClosedWithoutAPhoto() {
         var closed = 0
-        compose.setContent { SpendlyTheme { CameraCapture({}, { closed++ }) } }
+        compose.setContent { SpendlyTheme { CameraCapture({}, { closed++ }, {}) } }
         compose.onNodeWithContentDescription(app.getString(R.string.cd_cancel)).performClick()
         assertEquals(1, closed)
     }
