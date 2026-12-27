@@ -212,6 +212,7 @@ private fun TransactionList(
                 val cardModifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp)
                 when (val review = state.review) {
                     is SmsReviewState.Waiting -> SmsReviewCard(
+                        id = review.transaction.key,
                         title = state.titles[review.transaction.key] ?: review.transaction.note,
                         amount = review.transaction.amount,
                         isIncome = review.transaction.isIncome,

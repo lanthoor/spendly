@@ -15,8 +15,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -32,10 +38,12 @@ import dev.lanthoor.spendly.ui.components.PrimaryButton
 import dev.lanthoor.spendly.ui.components.QuietButton
 import dev.lanthoor.spendly.ui.components.SpendlyIcons
 import dev.lanthoor.spendly.ui.theme.spendlyColors
+import kotlinx.coroutines.delay
 
 /** Asks someone to check a transaction that was read from a bank SMS. */
 @Composable
 fun SmsReviewCard(
+    id: String,
     title: String,
     amount: Long,
     isIncome: Boolean,
@@ -47,6 +55,15 @@ fun SmsReviewCard(
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.spendlyColors
+    // The next transaction takes this one's place at once, so a second quick tap must not reach it
+    var settled by remember { mutableStateOf(id) }
+    val doubleTapMillis = LocalViewConfiguration.current.doubleTapTimeoutMillis
+    LaunchedEffect(id) {
+        if (settled != id) {
+            delay(doubleTapMillis)
+            settled = id
+        }
+    }
     NoticeCard(modifier) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -98,11 +115,11 @@ fun SmsReviewCard(
         ) {
             PrimaryButton(
                 stringResource(R.string.button_looks_right),
-                onConfirm,
+                { if (settled == id) onConfirm() },
                 Modifier.weight(1f)
             )
             OutlinedButton(
-                onClick = onChange,
+                onClick = { if (settled == id) onChange() },
                 shape = RoundedCornerShape(16.dp),
                 border = BorderStroke(1.dp, colors.noticeOutline),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.noticeButton),

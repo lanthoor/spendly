@@ -10,6 +10,7 @@ import dev.lanthoor.spendly.core.model.finance.TransactionType as MoneyDirection
 import dev.lanthoor.spendly.core.model.preferences.AiEnrichmentSettings
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
 import dev.lanthoor.spendly.domain.model.TransactionAiEnrichment
+import dev.lanthoor.spendly.domain.repository.ExpenseRepository
 import dev.lanthoor.spendly.domain.usecase.transactions.AiEnrichmentEngine
 import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsResult
 import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
@@ -27,6 +28,7 @@ import dev.lanthoor.spendly.testing.income
 import dev.lanthoor.spendly.testing.smsExpense
 import dev.lanthoor.spendly.testing.today
 import dev.lanthoor.spendly.testing.unused
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -46,14 +48,14 @@ class TransactionListViewModelTest {
     private val preferences = FakePreferences()
     private val enrichments = FakeAiDetails()
     private val ai = FakeAi()
-    private val viewModel by lazy {
-        TransactionListViewModel(
-            expenses, incomes, FakeCategories(), FakeAccounts(), preferences, enrichments,
-            EnrichSmsTransactionsUseCase(
-                unused(), expenses, incomes, preferences, enrichments, ai, AiEnrichmentEngine()
-            )
+    private val viewModel by lazy { viewModel(expenses) }
+
+    private fun viewModel(expenseRepository: ExpenseRepository) = TransactionListViewModel(
+        expenseRepository, incomes, FakeCategories(), FakeAccounts(), preferences, enrichments,
+        EnrichSmsTransactionsUseCase(
+            unused(), expenses, incomes, preferences, enrichments, ai, AiEnrichmentEngine()
         )
-    }
+    )
 
     private fun success(matches: (TransactionListUiState.Success) -> Boolean = { true }) =
         viewModel.transactionListState.await { it is TransactionListUiState.Success && matches(it) }
@@ -76,6 +78,43 @@ class TransactionListViewModelTest {
         viewModel.undoLastReview()
         success { (it.review as? SmsReviewState.Waiting)?.transaction?.id == 3L }
         assertFalse(expenses.table.all.first { it.id == 3L }.smsReviewed)
+    }
+
+    @Test
+    fun `the queue moves on and counts once while the check is still being saved`() {
+        val gate = CompletableDeferred<Unit>()
+        val slow = object : ExpenseRepository by expenses {
+            override suspend fun setSmsReviewed(id: Long, reviewed: Boolean) {
+                gate.await()
+                expenses.setSmsReviewed(id, reviewed)
+            }
+        }
+        val viewModel = viewModel(slow)
+        fun review(matches: (SmsReviewState.Waiting) -> Boolean) = viewModel.transactionListState.await {
+            val review = (it as? TransactionListUiState.Success)?.review
+            review is SmsReviewState.Waiting && matches(review)
+        }.let { (it as TransactionListUiState.Success).review as SmsReviewState.Waiting }
+        val seen = mutableListOf<Triple<Long, Int, Int>>()
+        val listener = CoroutineScope(Dispatchers.Unconfined)
+        val first = review { true }
+        listener.launch {
+            viewModel.transactionListState.collect {
+                val shown = (it as? TransactionListUiState.Success)?.review as? SmsReviewState.Waiting
+                if (shown != null) seen += Triple(shown.transaction.id, shown.position, shown.total)
+            }
+        }
+
+        viewModel.confirmReview(first.transaction)
+        viewModel.confirmReview(first.transaction)
+        val second = review { it.transaction.id == 3L }
+        assertEquals(2, second.position)
+        assertEquals(2, second.total)
+
+        gate.complete(Unit)
+        viewModel.setQuery("after")
+        viewModel.transactionListState.await { it is TransactionListUiState.Success && it.transactions.isEmpty() }
+        listener.cancel()
+        assertEquals(listOf(Triple(2L, 1, 2), Triple(3L, 2, 2)), seen.distinct())
     }
 
     @Test

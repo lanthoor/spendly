@@ -58,8 +58,7 @@ class TransactionListViewModel @Inject constructor(
     private val _filters = MutableStateFlow(TransactionFilters())
     val filters: StateFlow<TransactionFilters> = _filters.asStateFlow()
 
-    /** Transactions confirmed since the screen was opened, so the last one can be undone. */
-    private val confirmed = MutableStateFlow<List<RecentTransaction>>(emptyList())
+    private val reviews = MutableStateFlow(Reviews())
 
     private val _isEnrichmentRunning = MutableStateFlow(false)
     val isEnrichmentRunning: StateFlow<Boolean> = _isEnrichmentRunning.asStateFlow()
@@ -105,6 +104,22 @@ class TransactionListViewModel @Inject constructor(
         val enrichments: Map<String, TransactionAiEnrichment>
     )
 
+    /**
+     * What has been checked since the screen was opened, so the last one can be undone.
+     * The queue follows this at once, ahead of the database.
+     */
+    private data class Reviews(
+        val confirmed: List<RecentTransaction> = emptyList(),
+        /** Keys that are back in the queue as soon as the database says so. */
+        val undone: Set<String> = emptySet()
+    ) {
+        /** Those in [confirmed] that still count as checked, given what is saved now. */
+        fun checked(transactions: List<RecentTransaction>): List<RecentTransaction> {
+            val restored = transactions.filter { it.key in undone && it.needsReview }.map { it.key }.toSet()
+            return confirmed.filterNot { it.key in restored }
+        }
+    }
+
     private fun buildState(): Flow<TransactionListUiState> {
         val data = combine(
             expenseRepository.getAllExpenses(),
@@ -124,7 +139,7 @@ class TransactionListViewModel @Inject constructor(
             )
         }.distinctUntilChanged()
 
-        return combine(data, _filters, confirmed) { current, filters, done ->
+        return combine(data, _filters, reviews) { current, filters, reviewed ->
             val titles = titlesByKey(current)
             val shown = TransactionFiltering.filter(
                 transactions = current.transactions,
@@ -138,7 +153,7 @@ class TransactionListViewModel @Inject constructor(
                 allCategories = current.categories,
                 allAccounts = current.accounts,
                 titles = titles,
-                review = reviewState(current.transactions, done)
+                review = reviewState(current.transactions, reviewed.checked(current.transactions))
             ) as TransactionListUiState
         }.catch { error ->
             Log.e(TAG, "Couldn't load the transactions", error)
@@ -155,7 +170,8 @@ class TransactionListViewModel @Inject constructor(
         transactions: List<RecentTransaction>,
         done: List<RecentTransaction>
     ): SmsReviewState {
-        val waiting = transactions.filter { it.needsReview }
+        val doneKeys = done.map { it.key }.toSet()
+        val waiting = transactions.filter { it.needsReview && it.key !in doneKeys }
         return when {
             waiting.isNotEmpty() -> SmsReviewState.Waiting(
                 transaction = waiting.first(),
@@ -189,18 +205,22 @@ class TransactionListViewModel @Inject constructor(
 
     /** Someone looked at an SMS transaction and it was right. */
     fun confirmReview(transaction: RecentTransaction) {
-        viewModelScope.launch {
-            setReviewed(transaction, reviewed = true)
-            confirmed.update { it + transaction }
+        // Before saving, so the card never shows this one again while the database catches up
+        reviews.update { current ->
+            Reviews(
+                confirmed = current.confirmed.filterNot { it.key == transaction.key } + transaction,
+                undone = current.undone - transaction.key
+            )
         }
+        viewModelScope.launch { setReviewed(transaction, reviewed = true) }
     }
 
     /** Puts the transaction that was confirmed last back in the queue. */
     fun undoLastReview() {
-        val last = confirmed.value.lastOrNull() ?: return
+        val last = reviews.value.confirmed.lastOrNull { it.key !in reviews.value.undone } ?: return
         viewModelScope.launch {
             setReviewed(last, reviewed = false)
-            confirmed.update { it - last }
+            reviews.update { it.copy(undone = it.undone + last.key) }
         }
     }
 
