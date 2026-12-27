@@ -10,6 +10,7 @@ import dev.lanthoor.spendly.testing.FakeIncomes
 import dev.lanthoor.spendly.testing.MainThreadRule
 import dev.lanthoor.spendly.testing.await
 import dev.lanthoor.spendly.testing.expense
+import java.time.YearMonth
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -39,6 +40,22 @@ class AnalyticsViewModelTest {
         val year = result(AnalyticsPeriod.CALENDAR_YEAR)
         assertEquals(10_000L, year.spent)
         assertEquals(90_000L, year.previousSpent)
+    }
+
+    @Test
+    fun `past months can be chosen, and months still to come can't`() {
+        val now = YearMonth.now()
+        fun shown(month: YearMonth) = (
+            viewModel.state.await {
+                it is AnalyticsUiState.Success && YearMonth.from(it.result.days.start) == month
+            } as AnalyticsUiState.Success
+            ).result
+
+        viewModel.selectMonth(now.minusYears(1))
+        assertEquals(90_000L, shown(now.minusYears(1)).total)
+
+        viewModel.selectMonth(now.plusMonths(1))
+        assertEquals(10_000L, shown(now).total)
     }
 
     @Test

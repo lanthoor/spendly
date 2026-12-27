@@ -6,11 +6,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.core.ui.format.formatMonthYear
 import dev.lanthoor.spendly.core.ui.format.startMillis
 import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.domain.model.Category
@@ -104,6 +108,32 @@ class AnalyticsScreenTest : ScreenTest() {
         open(FakeExpenses(), FakeIncomes(income(1, 900)))
         sees(text(R.string.total_spent_month, "₹0"))
         doesNotSee(text(R.string.msg_no_data_available))
+    }
+
+    @Test
+    fun aPastMonth_canBeOpened_andMonthsToComeCannot() {
+        open(FakeExpenses(expense(1, 400), expense(2, 300, date = lastMonth)))
+        val before = month.minusMonths(1)
+        compose.onNodeWithContentDescription(text(R.string.cd_next_month)).assertIsNotEnabled()
+
+        compose.onNodeWithContentDescription(text(R.string.cd_previous_month)).performClick()
+        sees(text(R.string.total_spent_in, "₹300", formatMonthYear(before)))
+        doesNotSee(text(R.string.total_spent_month, "₹300"))
+
+        compose.onNodeWithContentDescription(text(R.string.cd_previous_month)).performClick()
+        sees(text(R.string.msg_no_data_in_month, formatMonthYear(before.minusMonths(1))))
+
+        compose.onNodeWithContentDescription(text(R.string.cd_next_month)).performClick()
+        compose.onNodeWithContentDescription(text(R.string.cd_next_month)).performClick()
+        sees(text(R.string.total_spent_month, "₹400"), text(R.string.compare_more_month, "₹100"))
+    }
+
+    @Test
+    fun aYear_hasNoMonthControl() {
+        open(FakeExpenses(expense(1, 400)))
+        tap(text(R.string.label_calendar_year))
+        sees(text(R.string.total_spent_year, "₹400"))
+        compose.onNodeWithContentDescription(text(R.string.cd_previous_month)).assertDoesNotExist()
     }
 
     @Test

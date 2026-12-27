@@ -472,12 +472,18 @@
     <string name="compare_less_year">%1$s less than you’d spent by this time last year</string>
     <string name="compare_more_year">%1$s more than you’d spent by this time last year</string>
     <string name="compare_same_year">The same as you’d spent by this time last year</string>
+    <string name="total_spent_in">%1$s spent in %2$s</string>
+    <string name="compare_less_than_in">%1$s less than in %2$s</string>
+    <string name="compare_more_than_in">%1$s more than in %2$s</string>
+    <string name="compare_same_as_in">The same as in %1$s</string>
+    <string name="msg_no_data_in_month">No transactions in %1$s</string>
     <string name="title_where_it_went">Where it went</string>
     <string name="compared_with">vs. %1$s</string>
     <string name="spent_same">same</string>
     <string name="title_month_by_month">Month by month</string>
     <string name="budget_amount">%1$s budget</string>
     <string name="cd_running_total">Running total. %1$s: %2$s so far. %3$s: %4$s by the same day.</string>
+    <string name="cd_running_total_finished">Running total. %1$s: %2$s. %3$s: %4$s.</string>
 
     <!-- Settings, accounts, budgets and recurring transactions -->
     <string name="title_settings">Settings</string>
