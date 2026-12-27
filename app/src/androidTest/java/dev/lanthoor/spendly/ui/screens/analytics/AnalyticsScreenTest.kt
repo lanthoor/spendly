@@ -58,7 +58,8 @@ class AnalyticsScreenTest : ScreenTest() {
     fun theHeadline_comparesWithLastMonth() {
         val expenses = FakeExpenses(expense(1, 400), expense(2, 300, date = lastMonth))
         open(expenses)
-        sees(text(R.string.compare_more_month, "₹100"), text(R.string.title_where_it_went), "Food")
+        sees(text(R.string.total_spent_month, "₹400"), text(R.string.compare_more_month, "₹100"))
+        sees(text(R.string.title_where_it_went), "Food")
         sees(text(R.string.spent_more, "₹100"))
 
         expenses.table.replace(expense(1, 250))
@@ -68,8 +69,8 @@ class AnalyticsScreenTest : ScreenTest() {
         sees(text(R.string.compare_same_month), text(R.string.spent_same))
 
         expenses.table.remove(2)
-        sees(text(R.string.spent_so_far_month, "₹300"))
-        doesNotSee(text(R.string.spent_same))
+        sees(text(R.string.total_spent_month, "₹300"))
+        doesNotSee(text(R.string.spent_same), text(R.string.compare_same_month))
     }
 
     @Test
@@ -77,15 +78,15 @@ class AnalyticsScreenTest : ScreenTest() {
         val expenses = FakeExpenses(expense(1, 400), expense(2, 1_000, date = lastYear))
         open(expenses)
         tap(text(R.string.label_calendar_year))
-        sees(text(R.string.compare_less_year, "₹600"))
+        sees(text(R.string.total_spent_year, "₹400"), text(R.string.compare_less_year, "₹600"))
         expenses.table.replace(expense(1, 1_500))
         sees(text(R.string.compare_more_year, "₹500"))
         expenses.table.replace(expense(1, 1_000))
         sees(text(R.string.compare_same_year))
         expenses.table.remove(2)
-        sees(text(R.string.spent_so_far_year, "₹1,000"))
+        sees(text(R.string.total_spent_year, "₹1,000"))
         tap(text(R.string.label_financial_year))
-        sees(text(R.string.spent_so_far_financial_year, "₹1,000"))
+        sees(text(R.string.total_spent_financial_year, "₹1,000"))
     }
 
     @Test
@@ -99,9 +100,16 @@ class AnalyticsScreenTest : ScreenTest() {
     }
 
     @Test
+    fun withOnlyIncome_nothingIsShownAsSpent() {
+        open(FakeExpenses(), FakeIncomes(income(1, 900)))
+        sees(text(R.string.total_spent_month, "₹0"))
+        doesNotSee(text(R.string.msg_no_data_available))
+    }
+
+    @Test
     fun withoutTransactions_oneCanBeAdded() {
         open(FakeExpenses())
-        sees(text(R.string.msg_no_data_available))
+        sees(text(R.string.total_spent_month, "₹0"), text(R.string.msg_no_data_available))
         tap(text(R.string.button_add_a_transaction))
         assertEquals(1, added)
     }

@@ -22,6 +22,7 @@ class ChartListMathTest {
         comparedDays = DayRange(previousStart, previousStart),
         spent = totals.last(),
         previousSpent = previousTotals.last(),
+        total = 0,
         runningTotals = totals,
         previousRunningTotals = previousTotals,
         budget = null,

@@ -63,7 +63,8 @@ fun AnalyticsScreen(onAddTransaction: () -> Unit, viewModel: AnalyticsViewModel 
                     icon = SpendlyIcons.Analytics,
                     title = stringResource(R.string.msg_no_data_available),
                     description = stringResource(R.string.msg_add_transactions_for_analytics),
-                    modifier = Modifier.padding(floatingBarPadding())
+                    modifier = Modifier.padding(floatingBarPadding()),
+                    header = { Headline(current.result, Modifier.padding(horizontal = 16.dp)) }
                 ) {
                     PrimaryButton(stringResource(R.string.button_add_a_transaction), onAddTransaction)
                 }
@@ -82,16 +83,7 @@ private fun Comparison(state: AnalyticsUiState.Success) {
         contentPadding = floatingBarPadding(),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item(key = "headline") {
-            Text(
-                text = headline(result),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier
-                    .padding(top = 8.dp)
-                    .semantics { heading() }
-            )
-        }
+        item(key = "headline") { Headline(result) }
         item(key = "running") { RunningTotalCard(result) }
         if (result.categoryChanges.isNotEmpty()) {
             item(key = "categories") { CategoryChangesCard(result) }
@@ -113,20 +105,38 @@ private fun AnalyticsPeriod.label(): String = stringResource(
     }
 )
 
+/** What was spent in the period, then how that compares with the one before. */
 @Composable
-private fun headline(result: AnalyticsStateResult): String {
+private fun Headline(result: AnalyticsStateResult, modifier: Modifier = Modifier) {
+    Column(modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = stringResource(
+                when (result.period) {
+                    AnalyticsPeriod.MONTH -> R.string.total_spent_month
+                    AnalyticsPeriod.CALENDAR_YEAR -> R.string.total_spent_year
+                    AnalyticsPeriod.FINANCIAL_YEAR -> R.string.total_spent_financial_year
+                },
+                formatRupees(result.total)
+            ),
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.semantics { heading() }
+        )
+        if (result.previousSpent > 0) {
+            Text(
+                text = comparison(result),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun comparison(result: AnalyticsStateResult): String {
     val isMonth = result.period == AnalyticsPeriod.MONTH
     val difference = result.spent - result.previousSpent
     return when {
-        result.previousSpent == 0L -> stringResource(
-            when (result.period) {
-                AnalyticsPeriod.MONTH -> R.string.spent_so_far_month
-                AnalyticsPeriod.CALENDAR_YEAR -> R.string.spent_so_far_year
-                AnalyticsPeriod.FINANCIAL_YEAR -> R.string.spent_so_far_financial_year
-            },
-            formatRupees(result.spent)
-        )
-
         difference == 0L ->
             stringResource(if (isMonth) R.string.compare_same_month else R.string.compare_same_year)
 

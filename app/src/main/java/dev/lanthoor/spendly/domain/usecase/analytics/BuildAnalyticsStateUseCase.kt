@@ -33,8 +33,11 @@ data class AnalyticsStateResult(
     val previousDays: DayRange,
     /** The days of the previous period that [previousSpent] covers. */
     val comparedDays: DayRange,
+    /** Spent up to today, which is what the previous period is compared with. */
     val spent: Long,
     val previousSpent: Long,
+    /** Everything spent in the period, counting entries dated later than today, as the Dashboard does. */
+    val total: Long,
     /** Total spent by the end of each day so far. */
     val runningTotals: List<Long>,
     /** The same for every day of the previous period. */
@@ -74,6 +77,7 @@ class BuildAnalyticsStateUseCase {
             comparedDays = comparedDays,
             spent = runningTotals.last(),
             previousSpent = SpendingComparison.total(input.expenses, comparedDays),
+            total = SpendingComparison.total(input.expenses, days),
             runningTotals = runningTotals,
             previousRunningTotals = runningTotals(input.expenses, previousDays),
             budget = if (input.period == AnalyticsPeriod.MONTH) overallBudget(input) else null,
