@@ -1,3 +1,8 @@
 What's new
 
-- The export screen now says that the backup file includes the text of bank SMS
+- Tap a budget alert to open Budgets
+- Separate notification settings for budgets, bank SMS and scans
+- Smoother screens when you have many transactions
+- Backups stay consistent if something changes while they are made
+- Deleting an account either completes or leaves it as it was
+- Opens even if its settings file is damaged, with App lock on

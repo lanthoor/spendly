@@ -4,6 +4,21 @@ All notable changes to Spendly will be documented in this file.
 
 ---
 
+## [1.2.0] - 2026-12-27
+
+### Changed
+- fix: delete an account in one step (#146)
+- fix: make a backup of one moment (#147)
+- perf: load and sort transactions off the main thread (#148)
+- fix: start normally when the settings file is damaged (#149)
+- fix: give up background jobs that keep failing (#150)
+- feat: give budgets, bank SMS and scans their own notification channels (#151)
+- fix: open Budgets when a budget alert is tapped (#152)
+- test: run the database and migration tests before each release (#153)
+- fix: upgrade a version 1 database without crashing (#158)
+
+---
+
 ## [1.1.0] - 2026-12-26
 
 ### Changed
