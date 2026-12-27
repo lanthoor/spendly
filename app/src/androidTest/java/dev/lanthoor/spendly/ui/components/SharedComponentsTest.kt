@@ -162,7 +162,12 @@ class SharedComponentsTest : ScreenTest() {
         tap(formatLongDay(first))
         tap(formatLongDay(last))
         sees(formatDate(first), formatDate(last))
-        listOf(first, first.plusDays(1), last).forEach { button(formatLongDay(it)).assertIsSelected() }
+        val spoken = listOf(
+            text(R.string.cd_day_start, formatLongDay(first)),
+            formatLongDay(first.plusDays(1)),
+            text(R.string.cd_day_end, formatLongDay(last))
+        )
+        spoken.forEach { button(it).assertIsSelected() }
         button(formatLongDay(last.plusDays(1))).assertIsNotSelected()
         assertNull(applied)
         tap(text(R.string.button_apply))
