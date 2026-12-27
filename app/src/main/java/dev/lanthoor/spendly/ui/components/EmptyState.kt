@@ -3,6 +3,7 @@ package dev.lanthoor.spendly.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -30,43 +31,51 @@ fun EmptyState(
     description: String,
     modifier: Modifier = Modifier,
     isError: Boolean = false,
+    /** Sits at the top and scrolls with the rest, which then follows it instead of being centred. */
+    header: (@Composable () -> Unit)? = null,
     action: (@Composable () -> Unit)? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 36.dp)
-            .padding(bottom = 90.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = if (header == null) Arrangement.Center else Arrangement.spacedBy(48.dp)
     ) {
-        IconTile(
-            icon = icon,
-            size = 76.dp,
-            tint = if (isError) scheme.error else scheme.primary,
-            background = if (isError) scheme.errorContainer else scheme.primaryContainer
-        )
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            color = scheme.onBackground,
-            textAlign = TextAlign.Center,
+        header?.invoke()
+        Column(
             modifier = Modifier
-                .padding(top = 20.dp)
-                .semantics { heading() }
-        )
-        Text(
-            text = description,
-            style = MaterialTheme.typography.bodyMedium,
-            color = scheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .padding(top = 8.dp, bottom = 22.dp)
-                .widthIn(max = 420.dp)
-        )
-        action?.invoke()
+                .fillMaxWidth()
+                .padding(horizontal = 36.dp)
+                .padding(bottom = 90.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            IconTile(
+                icon = icon,
+                size = 76.dp,
+                tint = if (isError) scheme.error else scheme.primary,
+                background = if (isError) scheme.errorContainer else scheme.primaryContainer
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                color = scheme.onBackground,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .padding(top = 20.dp)
+                    .semantics { heading() }
+            )
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .padding(top = 8.dp, bottom = 22.dp)
+                    .widthIn(max = 420.dp)
+            )
+            action?.invoke()
+        }
     }
 }
 

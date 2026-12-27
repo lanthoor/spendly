@@ -463,9 +463,9 @@
     <string name="msg_ai_enrichment_result">%1$d improved, %2$d failed, %3$d skipped</string>
     <!-- Analytics -->
     <string name="label_month">Month</string>
-    <string name="spent_so_far_month">%1$s spent so far this month</string>
-    <string name="spent_so_far_year">%1$s spent so far this year</string>
-    <string name="spent_so_far_financial_year">%1$s spent so far this financial year</string>
+    <string name="total_spent_month">%1$s spent this month</string>
+    <string name="total_spent_year">%1$s spent this year</string>
+    <string name="total_spent_financial_year">%1$s spent this financial year</string>
     <string name="compare_less_month">%1$s less than you’d spent by this time last month</string>
     <string name="compare_more_month">%1$s more than you’d spent by this time last month</string>
     <string name="compare_same_month">The same as you’d spent by this time last month</string>
