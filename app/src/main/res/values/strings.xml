@@ -340,8 +340,11 @@
     <string name="label_unknown_category">No category</string>
     <string name="label_all_spending">All spending</string>
     <string name="label_not_set">Not set</string>
-    <string name="label_from">From</string>
-    <string name="label_to">To</string>
+    <string name="label_start">Start</string>
+    <string name="label_end">End</string>
+    <string name="cd_day_start">%1$s, start</string>
+    <string name="cd_day_end">%1$s, end</string>
+    <string name="cd_day_start_and_end">%1$s, start and end</string>
     <string name="title_choose_time">Choose a time</string>
     <string name="budget_left">%1$s left</string>
     <string name="budget_over">%1$s over</string>
@@ -434,6 +437,8 @@
     <string name="label_any_date">Any date</string>
     <string name="label_type">Type</string>
     <string name="date_span">%1$s to %2$s</string>
+    <string name="action_open_list">open the list</string>
+    <string name="state_all_categories">All categories</string>
     <string name="button_clear_filters">Clear filters</string>
     <plurals name="show_transactions">
         <item quantity="one">Show %d transaction</item>

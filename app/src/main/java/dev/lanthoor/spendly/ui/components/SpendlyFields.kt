@@ -2,9 +2,9 @@ package dev.lanthoor.spendly.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,9 +32,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -354,6 +354,7 @@ fun <T> SegmentedControl(
 /**
  * Pill-shaped filter that is either on or off. Looks 36dp tall but is easy to tap at 48dp.
  * Where only one of several can be on, give them [Role.RadioButton] inside a selectableGroup.
+ * One that opens a list instead of switching takes [Role.Button], and says what it does with [onClickLabel].
  */
 @Composable
 fun ChoiceChip(
@@ -364,14 +365,21 @@ fun ChoiceChip(
     icon: ImageVector? = null,
     showArrow: Boolean = false,
     visibleHeight: Dp = 36.dp,
-    role: Role = Role.Checkbox
+    role: Role = Role.Checkbox,
+    onClickLabel: String? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(24.dp)
     Box(
         modifier = modifier
             .clip(shape)
-            .selectable(selected = isSelected, role = role, onClick = onClick)
+            .then(
+                if (role == Role.Button) {
+                    Modifier.clickable(onClickLabel = onClickLabel, role = role, onClick = onClick)
+                } else {
+                    Modifier.selectable(selected = isSelected, role = role, onClick = onClick)
+                }
+            )
             .heightIn(min = 48.dp),
         contentAlignment = Alignment.Center
     ) {

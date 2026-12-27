@@ -184,6 +184,9 @@ fun DateRangeSheet(
     var range by remember { mutableStateOf(PickedRange(start, end)) }
     val (from, to) = range
     val notSet = stringResource(R.string.label_not_set)
+    val startDay = stringResource(R.string.cd_day_start)
+    val endDay = stringResource(R.string.cd_day_end)
+    val onlyDay = stringResource(R.string.cd_day_start_and_end)
     SpendlySheet(
         title = stringResource(R.string.title_select_date_range),
         onDismiss = onDismiss,
@@ -201,13 +204,21 @@ fun DateRangeSheet(
             modifier = Modifier.padding(bottom = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            RangeEnd(stringResource(R.string.label_from), from?.let(::formatDate) ?: notSet, Modifier.weight(1f))
-            RangeEnd(stringResource(R.string.label_to), to?.let(::formatDate) ?: notSet, Modifier.weight(1f))
+            RangeEnd(stringResource(R.string.label_start), from?.let(::formatDate) ?: notSet, Modifier.weight(1f))
+            RangeEnd(stringResource(R.string.label_end), to?.let(::formatDate) ?: notSet, Modifier.weight(1f))
         }
         MonthCalendar(
             start = from,
             end = to ?: from,
-            onDayClick = { range = range.tap(it) }
+            onDayClick = { range = range.tap(it) },
+            describe = { day, date ->
+                when {
+                    day == from && day == to -> onlyDay.format(date)
+                    day == from -> startDay.format(date)
+                    day == to -> endDay.format(date)
+                    else -> date
+                }
+            }
         )
     }
 }
@@ -215,7 +226,9 @@ fun DateRangeSheet(
 @Composable
 private fun RangeEnd(label: String, value: String, modifier: Modifier = Modifier) {
     Column(
+        // Spoken in one go, so the date isn't heard without its end of the range
         modifier = modifier
+            .semantics(mergeDescendants = true) {}
             .background(MaterialTheme.colorScheme.background, RoundedCornerShape(16.dp))
             .padding(horizontal = 14.dp, vertical = 9.dp)
     ) {
@@ -228,13 +241,17 @@ private fun RangeEnd(label: String, value: String, modifier: Modifier = Modifier
     }
 }
 
-/** One month of days. Days from [start] to [end] are highlighted. */
+/**
+ * One month of days. Days from [start] to [end] are highlighted.
+ * [describe] words what is spoken for a day, given its date written out.
+ */
 @Composable
 fun MonthCalendar(
     start: LocalDate?,
     end: LocalDate?,
     onDayClick: (LocalDate) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    describe: (LocalDate, String) -> String = { _, date -> date }
 ) {
     var month by remember { mutableStateOf(YearMonth.from(end ?: start ?: LocalDate.now())) }
     val locale = LocalConfiguration.current.locales[0]
@@ -266,7 +283,14 @@ fun MonthCalendar(
             Row {
                 week.forEach { day ->
                     if (day != null) {
-                        DayCell(day, start, end, { onDayClick(day) }, Modifier.weight(1f))
+                        DayCell(
+                            day = day,
+                            start = start,
+                            end = end,
+                            spoken = describe(day, formatLongDay(day)),
+                            onClick = { onDayClick(day) },
+                            modifier = Modifier.weight(1f)
+                        )
                     } else {
                         Spacer(Modifier.weight(1f))
                     }
@@ -298,13 +322,13 @@ private fun DayCell(
     day: LocalDate,
     start: LocalDate?,
     end: LocalDate?,
+    spoken: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
     val isEnd = day == start || day == end
     val isBetween = start != null && end != null && day > start && day < end
-    val spoken = formatLongDay(day)
     Box(
         modifier = modifier
             .height(48.dp)
@@ -326,7 +350,9 @@ private fun DayCell(
             text = day.dayOfMonth.toString(),
             style = if (isEnd) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
             color = if (isEnd) scheme.onPrimary else scheme.onSurface,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            // The number is already in what is spoken for the day
+            modifier = Modifier.clearAndSetSemantics { }
         )
     }
 }

@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -51,6 +52,7 @@ import dev.lanthoor.spendly.core.model.finance.RecentTransaction
 import dev.lanthoor.spendly.core.model.preferences.AiEnrichmentSettings
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
 import dev.lanthoor.spendly.core.ui.format.formatRupees
+import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.ui.components.ChoiceChip
 import dev.lanthoor.spendly.ui.components.EmptyState
 import dev.lanthoor.spendly.ui.components.LoadFailedState
@@ -139,6 +141,7 @@ fun TransactionListScreen(
                 SearchField(filters.query, viewModel::setQuery)
                 FilterChips(
                     filters = filters,
+                    categories = current.allCategories,
                     onTypeSelected = viewModel::setTransactionType,
                     onCategoryClick = { openSheet = OpenSheet.CATEGORIES }
                 )
@@ -340,6 +343,7 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
 @Composable
 private fun FilterChips(
     filters: TransactionFilters,
+    categories: List<Category>,
     onTypeSelected: (TransactionType) -> Unit,
     onCategoryClick: () -> Unit
 ) {
@@ -362,6 +366,8 @@ private fun FilterChips(
                 )
             }
         }
+        val chosen = categories.filter { it.id in filters.categories }.joinToString { it.name }
+            .ifEmpty { stringResource(R.string.state_all_categories) }
         ChoiceChip(
             text = if (filters.categories.isEmpty()) {
                 stringResource(R.string.label_category)
@@ -370,7 +376,10 @@ private fun FilterChips(
             },
             isSelected = filters.categories.isNotEmpty(),
             onClick = onCategoryClick,
-            showArrow = true
+            modifier = Modifier.semantics { stateDescription = chosen },
+            showArrow = true,
+            role = Role.Button,
+            onClickLabel = stringResource(R.string.action_open_list)
         )
     }
 }

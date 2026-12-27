@@ -165,6 +165,30 @@ class TransactionListScreenTest : ScreenTest() {
     }
 
     @Test
+    fun theCategoryChip_isAButtonThatSaysWhatIsChosen() {
+        openUsual()
+        val asButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        fun says(state: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, state)
+        button(text(R.string.label_category)).assert(asButton and says(text(R.string.state_all_categories)))
+        tap(text(R.string.label_category))
+        tap("Travel")
+        tap(text(R.string.button_apply))
+        button(text(R.string.label_categories_count, 1)).assert(asButton and says("Travel"))
+    }
+
+    @Test
+    fun theDateRange_saysWhichDaysStartAndEndIt() {
+        openUsual()
+        tap(text(R.string.label_filter))
+        tap(text(R.string.label_any_date))
+        val today = formatLongDay(LocalDate.now())
+        tap(today)
+        sees(text(R.string.cd_day_start, today))
+        tap(text(R.string.cd_day_start, today))
+        sees(text(R.string.cd_day_start_and_end, today))
+    }
+
+    @Test
     fun theFilterSheet_countsMatchesBeforeItIsApplied() {
         openUsual()
         tap(text(R.string.label_filter))
