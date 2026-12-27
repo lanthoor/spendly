@@ -16,10 +16,21 @@ data class DayRange(val start: LocalDate, val end: LocalDate) {
 data class CategoryChange(
     val category: Category,
     val amount: Long,
-    val previousAmount: Long
+    val previousAmount: Long,
+    val transactions: Int = 0
 ) {
     /** More than zero when more was spent than before. */
     val difference: Long get() = amount - previousAmount
+}
+
+/**
+ * [amount] as a whole percentage of [total], rounded to the nearest. A share below one per cent is
+ * 0, and only the whole total is 100.
+ */
+fun wholePercent(amount: Long, total: Long): Int = when {
+    amount >= total -> 100
+    amount * 100 < total -> 0
+    else -> ((amount * 200 + total) / (total * 2)).toInt().coerceAtMost(99)
 }
 
 /** Compares a period with the same stretch of the period before it, so part months are fair. */
@@ -57,17 +68,19 @@ object SpendingComparison {
         zone: ZoneId = ZoneId.systemDefault()
     ): List<CategoryChange> {
         val known = categories.associateBy { it.id }
-        fun totals(days: DayRange): Map<Long, Long> = expenses
+        fun grouped(days: DayRange): Map<Long, List<Expense>> = expenses
             .filter { it.day(zone) in days }
             .groupBy { expense ->
                 expense.categoryId?.takeIf { it in known } ?: Category.OTHERS_CATEGORY_ID
             }
-            .mapValues { (_, group) -> group.sumOf { it.amount } }
 
-        val before = totals(previous)
-        return totals(current)
-            .mapNotNull { (id, amount) ->
-                known[id]?.let { CategoryChange(it, amount, before[id] ?: 0L) }
+        val before = grouped(previous)
+        return grouped(current)
+            .mapNotNull { (id, group) ->
+                known[id]?.let { category ->
+                    val previousAmount = before[id].orEmpty().sumOf { it.amount }
+                    CategoryChange(category, group.sumOf { it.amount }, previousAmount, group.size)
+                }
             }
             .sortedByDescending { it.amount }
     }

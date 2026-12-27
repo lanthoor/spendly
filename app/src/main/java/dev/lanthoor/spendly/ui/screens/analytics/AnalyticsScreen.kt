@@ -33,7 +33,6 @@ import dev.lanthoor.spendly.ui.components.SegmentedControl
 import dev.lanthoor.spendly.ui.components.SpendlyIcons
 import dev.lanthoor.spendly.ui.components.floatingBarPadding
 import dev.lanthoor.spendly.ui.screens.analytics.components.CategoryChangesCard
-import dev.lanthoor.spendly.ui.screens.analytics.components.CategoryShareCard
 import dev.lanthoor.spendly.ui.screens.analytics.components.MoneyTrendCard
 import dev.lanthoor.spendly.ui.screens.analytics.components.RunningTotalCard
 import java.time.YearMonth
@@ -107,7 +106,6 @@ private fun Comparison(state: AnalyticsUiState.Success, onMonthChange: (YearMont
         item(key = "running") { Inset { RunningTotalCard(result) } }
         if (result.categoryChanges.isNotEmpty()) {
             item(key = "categories") { Inset { CategoryChangesCard(result) } }
-            item(key = "share") { Inset { CategoryShareCard(result.expenses, state.categories) } }
         }
         // One month would be a single point
         if (result.period != AnalyticsPeriod.MONTH) {

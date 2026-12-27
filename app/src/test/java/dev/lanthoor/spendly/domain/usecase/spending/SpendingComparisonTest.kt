@@ -83,4 +83,33 @@ class SpendingComparisonTest {
         assertEquals(listOf(0L, 250L), changes.map { it.previousAmount })
         assertEquals(-150L, changes[1].difference)
     }
+
+    @Test
+    fun `each category counts its transactions in the period`() {
+        val day = LocalDate.of(2026, 12, 2)
+        val expenses = listOf(expense(day, 100), expense(day, 200), expense(LocalDate.of(2026, 11, 2), 50))
+        val changes = SpendingComparison.byCategory(
+            expenses, listOf(food),
+            DayRange(december.atDay(1), day),
+            DayRange(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30)),
+            zone
+        )
+
+        assertEquals(listOf(CategoryChange(food, 300, 50, transactions = 2)), changes)
+    }
+
+    @Test
+    fun `a share is a whole percentage, rounded to the nearest`() {
+        assertEquals(100, wholePercent(5, 5))
+        assertEquals(33, wholePercent(1, 3))
+        assertEquals(67, wholePercent(2, 3))
+        assertEquals(13, wholePercent(1, 8))
+    }
+
+    @Test
+    fun `a tiny share is below one and a near whole one below a hundred`() {
+        assertEquals(1, wholePercent(1, 100))
+        assertEquals(0, wholePercent(9, 1_000))
+        assertEquals(99, wholePercent(999, 1_000))
+    }
 }

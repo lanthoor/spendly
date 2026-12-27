@@ -38,27 +38,20 @@ import dev.lanthoor.spendly.core.ui.format.formatDate
 import dev.lanthoor.spendly.core.ui.format.formatDayMonth
 import dev.lanthoor.spendly.core.ui.format.formatMonthName
 import dev.lanthoor.spendly.core.ui.format.formatRupees
-import dev.lanthoor.spendly.domain.model.Category
-import dev.lanthoor.spendly.domain.model.Expense
-import dev.lanthoor.spendly.domain.model.PieChartEntry
 import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsPeriod
 import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsStateResult
+import dev.lanthoor.spendly.domain.usecase.spending.CategoryChange
 import dev.lanthoor.spendly.domain.usecase.spending.DayRange
+import dev.lanthoor.spendly.domain.usecase.spending.wholePercent
 import dev.lanthoor.spendly.ui.components.CategoryChangeRow
 import dev.lanthoor.spendly.ui.components.QuietButton
 import dev.lanthoor.spendly.ui.components.SpendlyCard
-import dev.lanthoor.spendly.ui.components.categoryColor
 import dev.lanthoor.spendly.ui.screens.analytics.components.canvas.CustomLineChart
-import dev.lanthoor.spendly.ui.screens.analytics.components.canvas.CustomPieChart
 import dev.lanthoor.spendly.ui.screens.analytics.components.canvas.TrendLine
 import dev.lanthoor.spendly.ui.screens.analytics.components.canvas.color
 import dev.lanthoor.spendly.ui.screens.analytics.components.canvas.drawPoint
-import dev.lanthoor.spendly.ui.theme.isDark
 import dev.lanthoor.spendly.ui.theme.spendlyColors
-import dev.lanthoor.spendly.utils.ChartDataTransformer
 import java.time.YearMonth
-
-private const val MAX_SLICES = 10
 
 /** The name of a period: "December", "2026" or "2026-27". */
 @Composable
@@ -192,10 +185,34 @@ fun CategoryChangesCard(result: AnalyticsStateResult) {
                 )
             }
         }
+        val total = result.categoryChanges.sumOf { it.amount }
         result.categoryChanges.forEach { change ->
-            CategoryChangeRow(change, largest, stringResource(R.string.spent_same), barHeight = 6.dp, showsChange = result.hasPrevious)
+            val interaction = remember { MutableInteractionSource() }
+            CategoryChangeRow(
+                change = change,
+                largestAmount = largest,
+                sameText = stringResource(R.string.spent_same),
+                // A keyboard can step through the rows, which also scrolls them into view
+                modifier = Modifier
+                    .focusable(interactionSource = interaction)
+                    .indication(interaction, LocalIndication.current),
+                barHeight = 6.dp,
+                showsChange = result.hasPrevious,
+                note = shareNote(change, total)
+            )
         }
     }
+}
+
+/** "23% of spending, 5 transactions". */
+@Composable
+private fun shareNote(change: CategoryChange, total: Long): String {
+    val percent = wholePercent(change.amount, total)
+    return stringResource(
+        R.string.category_share,
+        if (percent == 0) stringResource(R.string.percent_under, 1) else stringResource(R.string.percent, percent),
+        pluralStringResource(R.plurals.plurals_transactions, change.transactions, change.transactions)
+    )
 }
 
 /** "1 to 23 Nov", "1 Jan to 23 Dec 2025" or, over a new year, "1 Apr 2024 to 9 Jan 2025". */
@@ -208,39 +225,6 @@ private fun daySpan(days: DayRange): String {
         else -> formatDate(days.start)
     }
     return stringResource(R.string.date_span, start, if (isOneMonth) formatDayMonth(days.end) else formatDate(days.end))
-}
-
-/** How spending splits over categories. Tapping a slice shows its share. */
-@Composable
-fun CategoryShareCard(expenses: List<Expense>, categories: List<Category>) {
-    val isDark = MaterialTheme.colorScheme.isDark
-    // The list has every category, the donut only the largest
-    val all = remember(expenses, categories, isDark) {
-        ChartDataTransformer.expensesToPieChartData(expenses, categories, isDark)
-    }
-    val slices = remember(all) { all.take(MAX_SLICES) }
-    val byId = remember(categories) { categories.associateBy { it.id } }
-    val colored = slices.map { it.copy(color = categoryColor(byId[it.categoryId])) }
-    if (colored.isEmpty()) return
-    SpendlyCard(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Title(stringResource(R.string.title_spending_by_category))
-        CustomPieChart(data = remember(slices, isDark) { colored })
-        ChartList { shareEntries(all) }
-    }
-}
-
-@Composable
-private fun shareEntries(slices: List<PieChartEntry>): List<ChartEntry> = slices.map { slice ->
-    ChartEntry(
-        title = slice.categoryName,
-        amounts = listOf(
-            null to formatRupees(slice.amount),
-            null to stringResource(R.string.chart_share, slice.percentage),
-            null to pluralStringResource(
-                R.plurals.plurals_transactions, slice.transactionCount, slice.transactionCount
-            )
-        )
-    )
 }
 
 /** Income, expenses and what they add up to, month by month. */

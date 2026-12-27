@@ -93,7 +93,9 @@ fun CategoryChangeRow(
     sameText: String,
     modifier: Modifier = Modifier,
     barHeight: Dp = 8.dp,
-    showsChange: Boolean = true
+    showsChange: Boolean = true,
+    /** A line under the bar, such as the share of all spending. */
+    note: String? = null
 ) {
     val colors = MaterialTheme.spendlyColors
     val scheme = MaterialTheme.colorScheme
@@ -142,6 +144,9 @@ fun CategoryChangeRow(
                 color = categoryColor(change.category),
                 height = barHeight
             )
+            if (note != null) {
+                Text(note, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            }
         }
     }
 }
