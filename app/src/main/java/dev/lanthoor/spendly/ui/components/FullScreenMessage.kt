@@ -16,7 +16,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -59,7 +61,10 @@ fun FullScreenMessage(
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .padding(top = 22.dp, bottom = 8.dp)
-                .semantics { heading() }
+                .semantics {
+                    heading()
+                    if (isError) liveRegion = LiveRegionMode.Polite
+                }
         )
         Paragraph(message)
         details?.let { Paragraph(it) }

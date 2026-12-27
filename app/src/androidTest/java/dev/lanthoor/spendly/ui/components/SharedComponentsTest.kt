@@ -5,6 +5,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -16,7 +17,6 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.semantics.SemanticsProperties
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.finance.AccountType
 import dev.lanthoor.spendly.core.model.finance.RecurringFrequency
@@ -29,6 +29,7 @@ import dev.lanthoor.spendly.core.ui.format.formatLongDay
 import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.testing.ScreenTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
@@ -38,6 +39,8 @@ private const val TOAST_WITH_BUTTON = 8_000L
 private const val FADING = 1_000L
 
 class SharedComponentsTest : ScreenTest() {
+    private val isSpoken = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
+
     @Test
     fun theNavigationBar_marksTheCurrentScreenAndLeadsToTheOthers() {
         var current by mutableStateOf(MainDestination.DASHBOARD)
@@ -52,6 +55,56 @@ class SharedComponentsTest : ScreenTest() {
         button(text(R.string.nav_dashboard)).assertIsNotSelected()
         tap(text(R.string.cd_add_transaction))
         assertEquals(1, added)
+    }
+
+    @Test
+    fun aSlowLoad_isSpoken_andAQuickOneIsNot() {
+        compose.mainClock.autoAdvance = false
+        show { LoadingIndicator(message = "Loading your dashboard") }
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNode(isSpoken).assertDoesNotExist()
+
+        compose.mainClock.advanceTimeBy(SPOKEN_AFTER_MILLIS + FADING)
+        compose.onNode(isSpoken).assert(hasContentDescription("Loading your dashboard"))
+    }
+
+    @Test
+    fun aFailureToLoad_isSpoken_andSpokenAgainAfterTryingAgain() {
+        var tries = 0
+        show { LoadFailedState("Couldn't load", { tries++ }) }
+        compose.onNode(isSpoken).assert(hasText("Couldn't load"))
+        val first = compose.onNode(isSpoken).fetchSemanticsNode().id
+
+        compose.mainClock.autoAdvance = false
+        tap(text(R.string.button_try_again))
+        compose.mainClock.advanceTimeBy(SPOKEN_AFTER_MILLIS + FADING)
+        assertEquals(1, tries)
+        // A screen reader speaks a live region that is new
+        assertNotEquals(first, compose.onNode(isSpoken).fetchSemanticsNode().id)
+    }
+
+    @Test
+    fun whatTryingAgainBringsBack_isSpokenOnce() {
+        var failed by mutableStateOf(false)
+        var loaded by mutableStateOf(true)
+        show { SpokenRecovery(hasFailed = failed, hasLoaded = loaded) }
+        compose.onNode(isSpoken).assertDoesNotExist()
+
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread {
+            failed = true
+            loaded = false
+        }
+        compose.mainClock.advanceTimeBy(FADING)
+        compose.runOnUiThread {
+            failed = false
+            loaded = true
+        }
+        compose.mainClock.advanceTimeBy(FADING)
+        compose.onNode(isSpoken).assert(hasContentDescription(text(R.string.msg_loaded)))
+
+        compose.mainClock.advanceTimeBy(SHORT_TOAST)
+        compose.onNode(isSpoken).assertDoesNotExist()
     }
 
     @Test

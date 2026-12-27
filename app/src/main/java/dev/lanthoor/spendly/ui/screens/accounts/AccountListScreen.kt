@@ -35,6 +35,7 @@ import dev.lanthoor.spendly.ui.components.SectionLabel
 import dev.lanthoor.spendly.ui.components.SpendlyIconButton
 import dev.lanthoor.spendly.ui.components.SpendlyIcons
 import dev.lanthoor.spendly.ui.components.SpendlyTopAppBar
+import dev.lanthoor.spendly.ui.components.SpokenRecovery
 import dev.lanthoor.spendly.ui.components.groupLabel
 
 private val messages = FormMessages(
@@ -66,7 +67,12 @@ fun AccountListScreen(onBack: () -> Unit, viewModel: AccountViewModel = hiltView
                 )
             }
         )
-        when (val current = state) {
+        val current = state
+        SpokenRecovery(
+            hasFailed = current == AccountListState.Error,
+            hasLoaded = current is AccountListState.Success
+        )
+        when (current) {
             AccountListState.Loading -> LoadingIndicator()
             AccountListState.Error ->
                 LoadFailedState(stringResource(R.string.error_load_accounts), viewModel::retry)

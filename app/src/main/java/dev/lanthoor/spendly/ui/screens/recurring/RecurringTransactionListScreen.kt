@@ -35,6 +35,7 @@ import dev.lanthoor.spendly.ui.components.SectionLabel
 import dev.lanthoor.spendly.ui.components.SpendlyIconButton
 import dev.lanthoor.spendly.ui.components.SpendlyIcons
 import dev.lanthoor.spendly.ui.components.SpendlyTopAppBar
+import dev.lanthoor.spendly.ui.components.SpokenRecovery
 import dev.lanthoor.spendly.ui.components.TransactionRow
 import java.time.YearMonth
 
@@ -72,7 +73,12 @@ fun RecurringTransactionListScreen(
                 )
             }
         )
-        when (val current = state) {
+        val current = state
+        SpokenRecovery(
+            hasFailed = current == RecurringListState.Error,
+            hasLoaded = current is RecurringListState.Success
+        )
+        when (current) {
             RecurringListState.Loading -> LoadingIndicator()
             RecurringListState.Error ->
                 LoadFailedState(stringResource(R.string.error_load_recurring), viewModel::retry)

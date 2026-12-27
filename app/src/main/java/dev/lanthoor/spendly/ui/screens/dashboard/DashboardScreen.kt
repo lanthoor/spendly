@@ -19,6 +19,7 @@ import dev.lanthoor.spendly.core.model.finance.RecentTransaction
 import dev.lanthoor.spendly.ui.components.LoadFailedState
 import dev.lanthoor.spendly.ui.components.LoadingIndicator
 import dev.lanthoor.spendly.ui.components.MonthBar
+import dev.lanthoor.spendly.ui.components.SpokenRecovery
 import dev.lanthoor.spendly.ui.components.floatingBarPadding
 import dev.lanthoor.spendly.ui.screens.dashboard.components.BudgetsCard
 import dev.lanthoor.spendly.ui.screens.dashboard.components.HeroCarousel
@@ -51,7 +52,9 @@ fun DashboardScreen(
                 .statusBarsPadding()
                 .padding(horizontal = 8.dp)
         )
-        when (val current = state) {
+        val current = state
+        SpokenRecovery(hasFailed = current is DashboardUiState.Error, hasLoaded = current is DashboardUiState.Success)
+        when (current) {
             is DashboardUiState.Loading -> LoadingIndicator(message = stringResource(R.string.msg_loading_dashboard))
 
             is DashboardUiState.Error -> LoadFailedState(

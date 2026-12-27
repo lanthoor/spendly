@@ -3,8 +3,15 @@ package dev.lanthoor.spendly.ui.screens.editor
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -13,6 +20,7 @@ import androidx.core.net.toFile
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.ui.screens.editor.components.CameraCapture
+import dev.lanthoor.spendly.ui.screens.editor.components.CameraMessage
 import dev.lanthoor.spendly.ui.theme.SpendlyTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -51,6 +59,18 @@ class CameraCaptureTest {
         val file = photo!!.toFile()
         assertTrue(file.length() > 0)
         file.delete()
+    }
+
+    @Test
+    fun anError_isSpoken_andTheHintIsNot() {
+        var error by mutableStateOf<Int?>(null)
+        compose.setContent { SpendlyTheme { CameraMessage(error) } }
+        val isSpoken = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
+        compose.onNode(isSpoken).assertDoesNotExist()
+
+        error = R.string.error_take_photo
+        compose.waitForIdle()
+        compose.onNode(isSpoken).assert(hasText(app.getString(R.string.error_take_photo)))
     }
 
     @Test

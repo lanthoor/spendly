@@ -31,11 +31,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.core.model.finance.BudgetWithProgress
 import dev.lanthoor.spendly.core.ui.format.formatMonthName
 import dev.lanthoor.spendly.core.ui.format.formatRupees
 import dev.lanthoor.spendly.core.ui.format.wholeRupees
 import dev.lanthoor.spendly.domain.model.Budget
-import dev.lanthoor.spendly.core.model.finance.BudgetWithProgress
 import dev.lanthoor.spendly.domain.usecase.dashboard.BudgetPace
 import dev.lanthoor.spendly.ui.components.CategoryTile
 import dev.lanthoor.spendly.ui.components.EmptyState
@@ -50,6 +50,7 @@ import dev.lanthoor.spendly.ui.components.SpendlyCard
 import dev.lanthoor.spendly.ui.components.SpendlyIconButton
 import dev.lanthoor.spendly.ui.components.SpendlyIcons
 import dev.lanthoor.spendly.ui.components.SpendlyTopAppBar
+import dev.lanthoor.spendly.ui.components.SpokenRecovery
 import dev.lanthoor.spendly.ui.components.budgetColor
 import dev.lanthoor.spendly.ui.components.leftOrOver
 import dev.lanthoor.spendly.ui.components.wordsAndAmount
@@ -88,7 +89,12 @@ fun BudgetListScreen(onBack: () -> Unit, viewModel: BudgetViewModel = hiltViewMo
                 )
             }
         )
-        when (val current = state) {
+        val current = state
+        SpokenRecovery(
+            hasFailed = current == BudgetListState.Error,
+            hasLoaded = current is BudgetListState.Success
+        )
+        when (current) {
             BudgetListState.Loading -> LoadingIndicator()
             BudgetListState.Error -> LoadFailedState(stringResource(R.string.error_load_budgets), viewModel::retry)
             is BudgetListState.Success -> if (current.budgets.isEmpty()) {
