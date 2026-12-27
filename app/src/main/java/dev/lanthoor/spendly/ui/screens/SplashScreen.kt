@@ -9,17 +9,26 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.domain.repository.InitializationState
 import dev.lanthoor.spendly.ui.components.AppLogo
 import dev.lanthoor.spendly.ui.components.FullScreenMessage
+import dev.lanthoor.spendly.ui.components.SPOKEN_AFTER_MILLIS
 import dev.lanthoor.spendly.ui.components.SpendlyIcons
-import dev.lanthoor.spendly.domain.repository.InitializationState
+import kotlinx.coroutines.delay
 
 /** Shown while the app prepares its data, and when that fails. */
 @Composable
@@ -42,6 +51,11 @@ fun SplashScreen(state: InitializationState, onRetry: () -> Unit) {
 private fun Starting() {
     val scheme = MaterialTheme.colorScheme
     val loading = stringResource(R.string.label_loading)
+    var isSlow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(SPOKEN_AFTER_MILLIS)
+        isSlow = true
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -56,6 +70,11 @@ private fun Starting() {
             color = scheme.onBackground,
             modifier = Modifier.padding(top = 22.dp, bottom = 28.dp)
         )
-        CircularProgressIndicator(Modifier.semantics { contentDescription = loading })
+        CircularProgressIndicator(
+            Modifier.semantics {
+                contentDescription = loading
+                if (isSlow) liveRegion = LiveRegionMode.Polite
+            }
+        )
     }
 }

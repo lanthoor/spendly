@@ -50,6 +50,7 @@ import dev.lanthoor.spendly.ui.components.SectionLabel
 import dev.lanthoor.spendly.ui.components.SpendlyIconButton
 import dev.lanthoor.spendly.ui.components.SpendlyIcons
 import dev.lanthoor.spendly.ui.components.SpendlyTopAppBar
+import dev.lanthoor.spendly.ui.components.SpokenRecovery
 import dev.lanthoor.spendly.ui.components.icon
 import dev.lanthoor.spendly.ui.components.rememberDiscardGuard
 import dev.lanthoor.spendly.ui.screens.editor.components.ReceiptAdder
@@ -97,6 +98,7 @@ fun EditTransactionScreen(
                 }
             }
         )
+        SpokenRecovery(hasFailed = status == EditorStatus.NOT_FOUND, hasLoaded = status == EditorStatus.READY)
         when (status) {
             EditorStatus.LOADING -> LoadingIndicator()
             EditorStatus.NOT_FOUND -> LoadFailedState(

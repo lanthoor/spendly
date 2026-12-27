@@ -31,6 +31,7 @@ import dev.lanthoor.spendly.ui.components.MonthBar
 import dev.lanthoor.spendly.ui.components.PrimaryButton
 import dev.lanthoor.spendly.ui.components.SegmentedControl
 import dev.lanthoor.spendly.ui.components.SpendlyIcons
+import dev.lanthoor.spendly.ui.components.SpokenRecovery
 import dev.lanthoor.spendly.ui.components.floatingBarPadding
 import dev.lanthoor.spendly.ui.screens.analytics.components.CategoryChangesCard
 import dev.lanthoor.spendly.ui.screens.analytics.components.MoneyTrendCard
@@ -57,7 +58,12 @@ fun AnalyticsScreen(onAddTransaction: () -> Unit, viewModel: AnalyticsViewModel 
             label = { it.label() },
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)
         )
-        when (val current = state) {
+        val current = state
+        SpokenRecovery(
+            hasFailed = current == AnalyticsUiState.Error,
+            hasLoaded = current is AnalyticsUiState.Success
+        )
+        when (current) {
             AnalyticsUiState.Loading -> LoadingIndicator()
             AnalyticsUiState.Error -> LoadFailedState(
                 stringResource(R.string.msg_error_loading_analytics),

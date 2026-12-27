@@ -59,6 +59,7 @@ import dev.lanthoor.spendly.ui.components.PrimaryButton
 import dev.lanthoor.spendly.ui.components.SecondaryButton
 import dev.lanthoor.spendly.ui.components.SpendlyIconButton
 import dev.lanthoor.spendly.ui.components.SpendlyIcons
+import dev.lanthoor.spendly.ui.components.SpokenRecovery
 import dev.lanthoor.spendly.ui.components.TransactionRow
 import dev.lanthoor.spendly.ui.components.dayHeading
 import dev.lanthoor.spendly.ui.components.fieldName
@@ -115,7 +116,9 @@ fun TransactionListScreen(
                 }
             }
         }
-        when (val current = state) {
+        val current = state
+        SpokenRecovery(hasFailed = current is TransactionListUiState.Error, hasLoaded = current is TransactionListUiState.Success)
+        when (current) {
             is TransactionListUiState.Loading ->
                 LoadingIndicator(message = stringResource(R.string.msg_loading_transactions))
 

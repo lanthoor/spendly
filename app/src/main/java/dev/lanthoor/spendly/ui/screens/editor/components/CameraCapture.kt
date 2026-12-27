@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -34,8 +35,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -136,17 +139,27 @@ fun CameraCapture(onPhotoCaptured: (Uri) -> Unit, onDismiss: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text(
-                    text = stringResource(error ?: R.string.hint_fit_receipt),
-                    color = CameraForeground,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier
-                        .background(CameraScrim, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                )
+                CameraMessage(error)
                 Shutter(isEnabled = isReady && !isCapturing, isBusy = isCapturing || (!isReady && error == null), ::takePhoto)
             }
         }
+    }
+}
+
+/** The hint over the shutter, or what went wrong. A screen reader says an error as it appears. */
+@Composable
+internal fun CameraMessage(error: Int?) {
+    // A new live region for each message, so that it is spoken
+    key(error) {
+        Text(
+            text = stringResource(error ?: R.string.hint_fit_receipt),
+            color = CameraForeground,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier
+                .background(CameraScrim, RoundedCornerShape(12.dp))
+                .semantics { if (error != null) liveRegion = LiveRegionMode.Polite }
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+        )
     }
 }
 
