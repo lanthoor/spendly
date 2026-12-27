@@ -30,6 +30,7 @@ import dev.lanthoor.spendly.ui.viewmodels.AppLockViewModel
 import dev.lanthoor.spendly.ui.viewmodels.AppLookViewModel
 import dev.lanthoor.spendly.ui.viewmodels.InitializationViewModel
 import dev.lanthoor.spendly.ui.viewmodels.IntegrityViewModel
+import dev.lanthoor.spendly.ui.viewmodels.OpenRequestViewModel
 import dev.lanthoor.spendly.utils.BiometricAuthManager
 
 @AndroidEntryPoint
@@ -53,6 +54,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         appLookViewModel // Creating it starts reading the saved look while the rest is set up
         enableEdgeToEdge()
+        viewModels<OpenRequestViewModel>().value.watch(intent, savedInstanceState, ::addOnNewIntentListener)
 
         // Request notification permission on Android 13+ (API 33+)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
