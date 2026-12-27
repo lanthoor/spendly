@@ -279,10 +279,13 @@ For architecture migration work, use `chore(architecture): phase <n> <scope>`.
 
 ## Release Process
 
-1. Update `versionName` and `versionCode` in `app/build.gradle.kts`
-2. Commit: `chore: bump version to X.Y.Z`
-3. Tag: `git tag vX.Y.Z && git push origin vX.Y.Z`
-4. GitHub Actions handles build and Play Store upload
+1. Run the database and migration tests on an emulator, on the commit you are about to release: `./scripts/database-tests.sh` (in Git Bash on Windows). Release only if it says they passed. GitHub Actions has no emulator and does not run them, so this also comes before starting the Prepare Release workflow.
+   - Use the laptop's emulator while the laptop is available, and a Limrun emulator when it is offline: `lim android create` starts one and connects it to `adb`, and `lim android delete` removes it afterwards. The key is read from `LIM_API_KEY`; never commit it.
+   - The run uninstalls the app from the emulator, with its data.
+2. Update `versionName` and `versionCode` in `app/build.gradle.kts`
+3. Commit: `chore: bump version to X.Y.Z`
+4. Tag: `git tag vX.Y.Z && git push origin vX.Y.Z`
+5. GitHub Actions handles build and Play Store upload
 
 ## Known Limitations
 
