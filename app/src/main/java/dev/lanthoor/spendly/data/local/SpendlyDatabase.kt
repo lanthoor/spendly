@@ -48,8 +48,8 @@ import dev.lanthoor.spendly.data.local.entities.TransactionAiEnrichmentEntity
  * **Adding New Migrations**:
  * 1. Increment the database version in @Database annotation
  * 2. Create a new MIGRATION_X_Y object in the companion object
- * 3. Add the migration to DatabaseModule.provideSpendlyDatabase()
- * 4. Test the migration thoroughly before release
+ * 3. Add the migration to MIGRATIONS
+ * 4. Cover it in DatabaseUpgradeTest
  * 5. See MIGRATIONS.md for detailed guide and examples
  *
  * **Entities**:
@@ -74,7 +74,7 @@ import dev.lanthoor.spendly.data.local.entities.TransactionAiEnrichmentEntity
         TransactionAiEnrichmentEntity::class,
         ImportedSmsEntity::class
     ],
-    version = 8,
+    version = SpendlyDatabase.VERSION,
     exportSchema = true
 )
 abstract class SpendlyDatabase : RoomDatabase() {
@@ -92,20 +92,45 @@ abstract class SpendlyDatabase : RoomDatabase() {
 
     companion object {
         const val DATABASE_NAME = "spendly_database"
+        const val VERSION = 8
+
+        /** Gives everything in category [from] to category [to], then removes [from]. */
+        private fun moveCategory(db: SupportSQLiteDatabase, from: Long, to: Long) {
+            val ids = arrayOf<Any>(to, from)
+            db.execSQL("UPDATE expenses SET category_id = ? WHERE category_id = ?", ids)
+            db.execSQL("UPDATE income SET category_id = ? WHERE category_id = ?", ids)
+            db.execSQL("UPDATE recurring_transactions SET category_id = ? WHERE category_id = ?", ids)
+            // A month holds one budget for a category: where [to] has its own, that one stays
+            db.execSQL("UPDATE OR IGNORE budgets SET category_id = ? WHERE category_id = ?", ids)
+            db.execSQL("DELETE FROM budgets WHERE category_id = ?", arrayOf<Any>(from))
+            db.execSQL("DELETE FROM categories WHERE id = ?", arrayOf<Any>(from))
+        }
+
+        /** Each category whose name an earlier one has, with the id of that earlier one. */
+        private fun categoriesSharingAName(db: SupportSQLiteDatabase): List<Pair<Long, Long>> =
+            db.query(
+                "SELECT later.id, MIN(first.id) FROM categories AS later " +
+                    "JOIN categories AS first ON first.name = later.name AND first.id < later.id " +
+                    "GROUP BY later.id"
+            ).use { row ->
+                buildList { while (row.moveToNext()) add(row.getLong(0) to row.getLong(1)) }
+            }
 
         /**
          * Migration 1 → 2: Unified Category System
          *
          * Changes:
          * - Removes `type` column from categories table
-         * - Consolidates duplicate categories (Others, Investments, Gifts, Rent)
+         * - Consolidates duplicate categories (Others, Investments, Gifts, Rent, and any other shared name)
          * - Changes unique index from (name, type) to just (name)
          * - Updates all foreign key references in expenses, incomes, and budgets
          *
          * Data Migration:
          * - Maps duplicate category IDs to unified IDs
-         * - Deletes 4 obsolete category rows (110, 104, 107, 105)
+         * - Deletes the duplicate category rows
          * - Preserves all transaction data with updated category references
+         *
+         * No published build of this app had version 1 or 2: the first one started at version 3.
          */
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -122,87 +147,27 @@ abstract class SpendlyDatabase : RoomDatabase() {
                     return
                 }
 
-                // Step 1: Create temporary mapping table
-                db.execSQL(
-                    """
-                    CREATE TABLE IF NOT EXISTS category_migration (
-                        old_id INTEGER PRIMARY KEY,
-                        new_id INTEGER NOT NULL
-                    )
-                """
-                )
-
-                // Step 2: Define ID mappings for duplicate categories
-                // Keep lower IDs, map higher IDs to lower ones
-                val mappings = mapOf(
-                    110L to 13L,  // Others income -> Others expense
-                    104L to 11L,  // Investment Income -> Investments
-                    107L to 9L,   // Gift Received -> Gifts
-                    105L to 3L    // Rental -> Rent
-                )
-
-                mappings.forEach { (oldId, newId) ->
-                    db.execSQL(
-                        "INSERT INTO category_migration (old_id, new_id) VALUES (?, ?)",
-                        arrayOf(oldId, newId)
-                    )
-                }
-
-                // Step 3: Update foreign key references in expenses (if table exists)
-                db.execSQL(
-                    """
-                    UPDATE expenses
-                    SET category_id = (
-                        SELECT new_id FROM category_migration WHERE old_id = category_id
-                    )
-                    WHERE category_id IN (SELECT old_id FROM category_migration)
-                """
-                )
-
-                // Step 4: Update foreign key references in incomes (if table exists)
-                db.execSQL(
-                    """
-                    UPDATE incomes
-                    SET category_id = (
-                        SELECT new_id FROM category_migration WHERE old_id = category_id
-                    )
-                    WHERE category_id IN (SELECT old_id FROM category_migration)
-                """
-                )
-
-                // Step 5: Update foreign key references in budgets (if table exists)
-                db.execSQL(
-                    """
-                    UPDATE budgets
-                    SET category_id = (
-                        SELECT new_id FROM category_migration WHERE old_id = category_id
-                    )
-                    WHERE category_id IN (SELECT old_id FROM category_migration)
-                """
-                )
-
-                // Step 6: Update recurring_transactions table (if table exists)
-                db.execSQL(
-                    """
-                    UPDATE recurring_transactions
-                    SET category_id = (
-                        SELECT new_id FROM category_migration WHERE old_id = category_id
-                    )
-                    WHERE category_id IN (SELECT old_id FROM category_migration)
-                """
-                )
-
-                // Step 7: Delete obsolete category rows
-                db.execSQL("DELETE FROM categories WHERE id IN (110, 104, 107, 105)")
-
-                // Step 8: Drop old unique index on (name, type)
+                // Categories are about to be unique by name alone
                 db.execSQL("DROP INDEX IF EXISTS index_categories_name_type")
 
-                // Step 9: Remove type column using table recreation
+                // Income categories that become their expense counterpart
+                moveCategory(db, from = 110, to = 13) // Others
+                moveCategory(db, from = 104, to = 11) // Investments
+                moveCategory(db, from = 107, to = 9) // Gifts
+                moveCategory(db, from = 105, to = 3) // Rent
+
+                db.execSQL("UPDATE categories SET name = 'Investments' WHERE id = 11")
+                db.execSQL("UPDATE categories SET name = 'Gifts' WHERE id = 9")
+                db.execSQL("UPDATE categories SET name = 'Rent' WHERE id = 3")
+
+                // Any other name used for both expenses and income, such as one the user added twice
+                categoriesSharingAName(db).forEach { (from, to) -> moveCategory(db, from, to) }
+
+                // Remove type column using table recreation
                 db.execSQL(
                     """
                     CREATE TABLE categories_new (
-                        id INTEGER PRIMARY KEY NOT NULL,
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
                         name TEXT NOT NULL,
                         icon TEXT NOT NULL,
                         color INTEGER NOT NULL,
@@ -222,19 +187,11 @@ abstract class SpendlyDatabase : RoomDatabase() {
                 db.execSQL("DROP TABLE categories")
                 db.execSQL("ALTER TABLE categories_new RENAME TO categories")
 
-                // Step 10: Create new unique index on just name
+                // Create new unique index on just name
                 db.execSQL("CREATE UNIQUE INDEX index_categories_name ON categories(name)")
 
-                // Step 11: Create index for performance
+                // Create index for performance
                 db.execSQL("CREATE INDEX index_categories_sort_order ON categories(sort_order)")
-
-                // Step 12: Update category names for better semantics
-                db.execSQL("UPDATE categories SET name = 'Investments' WHERE id = 11")
-                db.execSQL("UPDATE categories SET name = 'Gifts' WHERE id = 9")
-                db.execSQL("UPDATE categories SET name = 'Rent' WHERE id = 3")
-
-                // Step 13: Drop migration table
-                db.execSQL("DROP TABLE category_migration")
             }
         }
 
@@ -391,5 +348,17 @@ abstract class SpendlyDatabase : RoomDatabase() {
                 }
             }
         }
+
+        /** Every upgrade, oldest first. The app and the upgrade tests both use this list. */
+        val MIGRATIONS: Array<Migration>
+            get() = arrayOf(
+                MIGRATION_1_2,
+                MIGRATION_2_3,
+                MIGRATION_3_4,
+                MIGRATION_4_5,
+                MIGRATION_5_6,
+                MIGRATION_6_7,
+                MIGRATION_7_8
+            )
     }
 }

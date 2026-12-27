@@ -123,10 +123,10 @@ All migrations are defined in `SpendlyDatabase.kt`:
 - **MIGRATION_3_4**: Added indexes on SMS timestamp columns for expenses and income
 
 When adding new migrations:
-1. Increment version in `@Database` annotation
+1. Increment `SpendlyDatabase.VERSION`
 2. Create `MIGRATION_X_Y` object in `SpendlyDatabase.kt`
-3. Add to `DatabaseModule.provideSpendlyDatabase()`
-4. Test thoroughly before release
+3. Add it to `SpendlyDatabase.MIGRATIONS`
+4. Cover it in `DatabaseUpgradeTest`
 
 ## Key Technical Constraints
 
@@ -280,7 +280,12 @@ For architecture migration work, use `chore(architecture): phase <n> <scope>`.
 ## Release Process
 
 1. Run the database and migration tests on an emulator, on the commit you are about to release: `./scripts/database-tests.sh` (in Git Bash on Windows). Release only if it says they passed. GitHub Actions has no emulator and does not run them, so this also comes before starting the Prepare Release workflow.
-   - Use the laptop's emulator while the laptop is available, and a Limrun emulator when it is offline: `lim android create` starts one and connects it to `adb`, and `lim android delete` removes it afterwards. The key is read from `LIM_API_KEY`; never commit it.
+   - Use the laptop's emulator while the laptop is available, and a Limrun emulator when it is offline. The `lim` CLI reads its key from `LIM_API_KEY`; never commit the key.
+   - On Limrun, build first, so that the emulator's time goes on the tests: `./gradlew assembleDebug assembleDebugAndroidTest`. Then:
+     1. `lim android create --no-connect --region us-east1 --hard-timeout 45m --inactivity-timeout 10m --json`. Its output holds a token: take the instance ID from it without printing or logging it.
+     2. `lim android connect --id ID --no-create`, in the background, until the device shows in `adb devices`.
+     3. `./scripts/database-tests.sh`. If it says the device does not look like an emulator, set `ANDROID_SERIAL` to the name `adb devices` shows.
+     4. `lim android delete ID`, always, whether the tests passed or not.
    - The run uninstalls the app from the emulator, with its data.
 2. Update `versionName` and `versionCode` in `app/build.gradle.kts`
 3. Commit: `chore: bump version to X.Y.Z`
