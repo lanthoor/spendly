@@ -50,16 +50,7 @@ object DatabaseModule {
             SpendlyDatabase::class.java,
             SpendlyDatabase.DATABASE_NAME
         )
-            // Migrations: version 1 → 2 → 3 → 4
-            .addMigrations(
-                SpendlyDatabase.MIGRATION_1_2,
-                SpendlyDatabase.MIGRATION_2_3,
-                SpendlyDatabase.MIGRATION_3_4,
-                SpendlyDatabase.MIGRATION_4_5,
-                SpendlyDatabase.MIGRATION_5_6,
-                SpendlyDatabase.MIGRATION_6_7,
-                SpendlyDatabase.MIGRATION_7_8
-            )
+            .addMigrations(*SpendlyDatabase.MIGRATIONS)
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onOpen(db: SupportSQLiteDatabase) {
                     super.onOpen(db)
