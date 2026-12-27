@@ -1,5 +1,8 @@
 package dev.lanthoor.spendly.ui.screens.transactions
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsSelected
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
@@ -32,6 +35,7 @@ import org.junit.Test
 import java.time.LocalDate
 
 private const val DAY = 86_400_000L
+private const val A_MOMENT = 1_000L
 
 class TransactionListScreenTest : ScreenTest() {
     private val dinner = expense(1, 420).copy(description = "Dinner")
@@ -192,6 +196,7 @@ class TransactionListScreenTest : ScreenTest() {
 
         tap(text(R.string.button_looks_right))
         sees(text(R.string.position_of_total, 2, 2))
+        compose.mainClock.advanceTimeBy(A_MOMENT)
         tap(text(R.string.button_looks_right))
         sees(text(R.string.msg_all_sms_checked))
         assertTrue(expenses.table.all.all { it.smsReviewed })
@@ -202,10 +207,38 @@ class TransactionListScreenTest : ScreenTest() {
     }
 
     @Test
+    fun aSecondQuickTap_doesNotReachTheNextSmsTransaction() {
+        var id by mutableStateOf("EXPENSE:1")
+        var confirmed = 0
+        var changed = 0
+        show {
+            SmsReviewCard(
+                id = id, title = "Dinner", amount = 420_00, isIncome = false, details = "Food, My Account",
+                position = 1, total = 2, onConfirm = { confirmed++ }, onChange = { changed++ }
+            )
+        }
+        tap(text(R.string.button_looks_right))
+
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { id = "EXPENSE:2" }
+        compose.mainClock.advanceTimeByFrame()
+        tap(text(R.string.button_looks_right))
+        tap(text(R.string.button_change))
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals(1 to 0, confirmed to changed)
+
+        compose.mainClock.advanceTimeBy(A_MOMENT)
+        compose.mainClock.autoAdvance = true
+        tap(text(R.string.button_looks_right))
+        tap(text(R.string.button_change))
+        assertEquals(2 to 1, confirmed to changed)
+    }
+
+    @Test
     fun anSmsIncome_isShownAsReceived() {
         show {
             SmsReviewCard(
-                title = "Refund", amount = 799_00, isIncome = true, details = "Refund, My Account",
+                id = "INCOME:1", title = "Refund", amount = 799_00, isIncome = true, details = "Refund, My Account",
                 position = 1, total = 1, onConfirm = {}, onChange = {}
             )
         }
