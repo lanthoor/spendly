@@ -4,6 +4,7 @@ import dev.lanthoor.spendly.domain.model.LineChartEntry
 import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsPeriod
 import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsStateResult
 import dev.lanthoor.spendly.domain.usecase.spending.DayRange
+import java.time.YearMonth
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
@@ -96,16 +97,43 @@ class ChartListMathTest {
         assertEquals(listOf(RunningRow(1, 100, null), RunningRow(2, 100, null)), rows)
     }
 
+    private fun entry(month: String, amount: Long) = LineChartEntry(month, month, amount, 0)
+
     @Test
     fun theLinesOfAMonthAreSideBySide() {
-        fun entry(month: String, amount: Long) = LineChartEntry(month, month, amount, 0)
-
         val rows = trendRows(
             income = listOf(entry("2026-01", 900)),
             expenses = listOf(entry("2026-02", 400)),
-            balance = listOf(entry("2026-01", 900), entry("2026-02", 500))
+            balance = listOf(entry("2026-01", 900), entry("2026-02", 500)),
+            last = YearMonth.of(2026, 2)
         )
 
         assertEquals(listOf(TrendRow("2026-01", 900, 0, 900), TrendRow("2026-02", 0, 400, 500)), rows)
+    }
+
+    @Test
+    fun emptyMonthsKeepTheirPlace_andTheBalanceStaysAsItWas() {
+        val rows = trendRows(
+            income = listOf(entry("2025-11", 900)),
+            expenses = listOf(entry("2026-01", 400)),
+            balance = listOf(entry("2025-11", 900), entry("2026-01", 500)),
+            last = YearMonth.of(2026, 3)
+        )
+
+        assertEquals(
+            listOf(
+                TrendRow("2025-11", 900, 0, 900),
+                TrendRow("2025-12", 0, 0, 900),
+                TrendRow("2026-01", 0, 400, 500),
+                TrendRow("2026-02", 0, 0, 500),
+                TrendRow("2026-03", 0, 0, 500)
+            ),
+            rows
+        )
+    }
+
+    @Test
+    fun withoutAnyAmount_thereAreNoMonths() {
+        assertEquals(emptyList<TrendRow>(), trendRows(emptyList(), emptyList(), emptyList(), YearMonth.of(2026, 3)))
     }
 }

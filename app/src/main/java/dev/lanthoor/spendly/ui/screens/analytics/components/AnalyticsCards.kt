@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.ui.screens.analytics.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -24,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -48,6 +50,9 @@ import dev.lanthoor.spendly.ui.components.SpendlyCard
 import dev.lanthoor.spendly.ui.components.categoryColor
 import dev.lanthoor.spendly.ui.screens.analytics.components.canvas.CustomLineChart
 import dev.lanthoor.spendly.ui.screens.analytics.components.canvas.CustomPieChart
+import dev.lanthoor.spendly.ui.screens.analytics.components.canvas.TrendLine
+import dev.lanthoor.spendly.ui.screens.analytics.components.canvas.color
+import dev.lanthoor.spendly.ui.screens.analytics.components.canvas.drawPoint
 import dev.lanthoor.spendly.ui.theme.isDark
 import dev.lanthoor.spendly.ui.theme.spendlyColors
 import dev.lanthoor.spendly.utils.ChartDataTransformer
@@ -241,29 +246,47 @@ private fun shareEntries(slices: List<PieChartEntry>): List<ChartEntry> = slices
 /** Income, expenses and what they add up to, month by month. */
 @Composable
 fun MoneyTrendCard(result: AnalyticsStateResult) {
+    // The chart and its list show the same rows
+    val latest = result.days.start.plusDays(result.runningTotals.lastIndex.toLong())
+    val rows = trendRows(result.incomeTrend, result.expenseTrend, result.balanceTrend, YearMonth.from(latest))
+    if (rows.isEmpty()) return
     SpendlyCard(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Title(stringResource(R.string.title_month_by_month))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            // The same colours as in the chart
-            LegendItem(stringResource(R.string.label_income), MaterialTheme.spendlyColors.positive, 4.dp)
-            LegendItem(stringResource(R.string.label_expenses), MaterialTheme.colorScheme.error, 4.dp)
-            LegendItem(stringResource(R.string.label_balance), MaterialTheme.colorScheme.primary, 4.dp)
+            TrendLegendItem(TrendLine.INCOME, stringResource(R.string.label_income))
+            TrendLegendItem(TrendLine.EXPENSES, stringResource(R.string.label_expenses))
+            TrendLegendItem(TrendLine.BALANCE, stringResource(R.string.label_balance))
         }
-        CustomLineChart(
-            incomeData = result.incomeTrend,
-            expenseData = result.expenseTrend,
-            netWorthData = result.balanceTrend
-        )
-        ChartList { trendEntries(result) }
+        CustomLineChart(rows)
+        ChartList { trendEntries(rows) }
+    }
+}
+
+/** A short piece of the line and its point, as the chart draws them. */
+@Composable
+private fun TrendLegendItem(line: TrendLine, text: String) {
+    val color = line.color()
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Canvas(Modifier.size(width = 28.dp, height = 12.dp)) {
+            drawLine(
+                color = color,
+                start = Offset(0f, center.y),
+                end = Offset(size.width, center.y),
+                strokeWidth = 2.dp.toPx(),
+                pathEffect = line.effect(density)
+            )
+            drawPoint(line, color, center, 3.5.dp.toPx())
+        }
+        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun trendEntries(result: AnalyticsStateResult): List<ChartEntry> {
+private fun trendEntries(rows: List<TrendRow>): List<ChartEntry> {
     val income = stringResource(R.string.label_income)
     val expenses = stringResource(R.string.label_expenses)
     val balance = stringResource(R.string.label_balance)
-    return trendRows(result.incomeTrend, result.expenseTrend, result.balanceTrend).map { row ->
+    return rows.map { row ->
         val month = YearMonth.parse(row.month)
         ChartEntry(
             title = stringResource(R.string.chart_month, formatMonthName(month), month.year),

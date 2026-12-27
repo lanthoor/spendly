@@ -11,6 +11,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import dev.lanthoor.spendly.R
@@ -19,7 +20,6 @@ import dev.lanthoor.spendly.core.ui.format.startMillis
 import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.domain.model.Expense
-import dev.lanthoor.spendly.domain.model.LineChartEntry
 import dev.lanthoor.spendly.domain.repository.ExpenseRepository
 import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsPeriod
 import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsStateInput
@@ -36,6 +36,7 @@ import dev.lanthoor.spendly.ui.screens.analytics.components.CategoryChangesCard
 import dev.lanthoor.spendly.ui.screens.analytics.components.CategoryShareCard
 import dev.lanthoor.spendly.ui.screens.analytics.components.MoneyTrendCard
 import dev.lanthoor.spendly.ui.screens.analytics.components.RunningTotalCard
+import dev.lanthoor.spendly.ui.screens.analytics.components.TrendRow
 import dev.lanthoor.spendly.ui.screens.analytics.components.canvas.CustomLineChart
 import java.time.LocalDate
 import java.time.YearMonth
@@ -114,6 +115,7 @@ class AnalyticsScreenTest : ScreenTest() {
     fun aPastMonth_canBeOpened_andMonthsToComeCannot() {
         open(FakeExpenses(expense(1, 400), expense(2, 300, date = lastMonth)))
         val before = month.minusMonths(1)
+        sees(text(R.string.total_spent_month, "₹400"))
         compose.onNodeWithContentDescription(text(R.string.cd_next_month)).assertIsNotEnabled()
 
         compose.onNodeWithContentDescription(text(R.string.cd_previous_month)).performClick()
@@ -267,23 +269,29 @@ class AnalyticsScreenTest : ScreenTest() {
     }
 
     @Test
-    fun aTappedPointInTheChart_showsItsAmounts() {
-        fun line(vararg rupees: Long) = rupees.mapIndexed { index, amount ->
-            LineChartEntry("2026-0${index + 1}", "Month ${index + 1}", amount * 100, index.toLong())
-        }
-        show { CustomLineChart(line(100, 500), line(50, 200), line(50, 300), enableEntryAnimation = false) }
+    fun aTappedPointInTheChart_showsItsMonth() {
+        val rows = listOf(
+            TrendRow("2026-01", income = 10_000, expenses = 5_000, balance = 5_000),
+            TrendRow("2026-02", income = 50_000, expenses = 20_000, balance = 35_000)
+        )
+        show { CustomLineChart(rows, enableEntryAnimation = false) }
 
         val chart = compose.onNode(hasContentDescription(text(R.string.analytics_chart_intro), substring = true))
-        // The highest amount stands at the right, a little below the top
-        chart.performTouchInput { click(Offset(right - 16.dp.toPx(), top + 37.dp.toPx())) }
+        // The highest amount stands in the right half, near the top
+        chart.performTouchInput { click(Offset(width * 0.75f, top + 50.dp.toPx())) }
 
         sees(
-            "Month 2",
-            "${text(R.string.label_income)}: 500.00",
-            "${text(R.string.label_expense)}: 200.00",
-            "${text(R.string.label_net_worth)}: 300.00"
+            text(R.string.chart_month, "February", 2026),
+            "${text(R.string.label_income)} ₹500",
+            "${text(R.string.label_expenses)} ₹200",
+            "${text(R.string.label_balance)} ₹350"
         )
-        chart.performTouchInput { click(Offset(right - 16.dp.toPx(), top + 245.dp.toPx())) }
-        doesNotSee("Month 2")
+        chart.performTouchInput { click(Offset(width * 0.75f, top + 245.dp.toPx())) }
+        doesNotSee(text(R.string.chart_month, "February", 2026))
+
+        // A tap on the amounts puts them away too
+        chart.performTouchInput { click(Offset(width * 0.75f, top + 50.dp.toPx())) }
+        compose.onNodeWithText(text(R.string.chart_month, "February", 2026)).performTouchInput { click() }
+        doesNotSee(text(R.string.chart_month, "February", 2026))
     }
 }

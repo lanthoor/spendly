@@ -1,26 +1,23 @@
 package dev.lanthoor.spendly.ui.screens.analytics.components.canvas
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -30,275 +27,118 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.lanthoor.spendly.R
-import dev.lanthoor.spendly.domain.model.LineChartEntry
-import dev.lanthoor.spendly.ui.theme.spendlyColors
+import dev.lanthoor.spendly.core.ui.format.formatMonthName
+import dev.lanthoor.spendly.core.ui.format.formatRupees
+import dev.lanthoor.spendly.core.ui.format.formatShortMonth
+import dev.lanthoor.spendly.ui.screens.analytics.components.TrendRow
 import dev.lanthoor.spendly.ui.screens.analytics.components.canvas.ChartGestureHandler.chartTapGesture
-import dev.lanthoor.spendly.utils.CurrencyUtils
-import kotlin.math.max
+import dev.lanthoor.spendly.ui.theme.spendlyColors
+import java.time.YearMonth
+
+/** The colour each line is drawn in, here and in the legend. */
+@Composable
+internal fun TrendLine.color() = when (this) {
+    TrendLine.INCOME -> MaterialTheme.spendlyColors.positive
+    TrendLine.EXPENSES -> MaterialTheme.colorScheme.error
+    TrendLine.BALANCE -> MaterialTheme.colorScheme.primary
+}
+
+private fun TrendLine.amount(row: TrendRow) = when (this) {
+    TrendLine.INCOME -> row.income
+    TrendLine.EXPENSES -> row.expenses
+    TrendLine.BALANCE -> row.balance
+}
 
 /**
- * Custom Canvas-based multi-line chart with tap interaction.
- *
- * Features:
- * - Two lines: Income (green) and Expense (red)
- * - 2dp line width, 3dp data points (4dp when selected)
- * - Selected point highlighted with white 1dp stroke
- * - 4 horizontal dashed grid lines (25%, 50%, 75%, 100%)
- * - Y-axis labels with currency formatting (left side)
- * - X-axis labels with smart spacing based on available space
- * - Selection summary card below chart
- *
- * @param incomeData List of income data points (can be empty)
- * @param expenseData List of expense data points (can be empty)
- * @param modifier Modifier for the chart container
+ * Income, expenses and the running balance, one column for each month. Tapping near a point shows
+ * that month's amounts.
  */
 @Composable
-fun CustomLineChart(
-    incomeData: List<LineChartEntry>,
-    expenseData: List<LineChartEntry>,
-    netWorthData: List<LineChartEntry>,
+internal fun CustomLineChart(
+    rows: List<TrendRow>,
     modifier: Modifier = Modifier,
     enableEntryAnimation: Boolean = true
 ) {
-    val incomeColor = MaterialTheme.spendlyColors.positive
-    val expenseColor = MaterialTheme.colorScheme.error
-    val netWorthColor = MaterialTheme.colorScheme.primary
-    val gridColor = MaterialTheme.colorScheme.outlineVariant
-
-    // State for selected point
-    var selectedPointIndex by remember { mutableStateOf<Int?>(null) }
-    var selectedDataType by remember { mutableStateOf<String?>(null) } // "income" | "expense" | "networth"
-    var selectedPointPosition by remember { mutableStateOf<Offset?>(null) }
-
-    // State for entry animation (line drawing effect)
-    var entryAnimationProgress by remember { mutableStateOf(0f) }
-
-    // Entry animation on first appearance
-    LaunchedEffect(incomeData, expenseData, netWorthData, enableEntryAnimation) {
-        if (enableEntryAnimation && (incomeData.isNotEmpty() || expenseData.isNotEmpty() || netWorthData.isNotEmpty())) {
-            entryAnimationProgress = 0f
-            androidx.compose.animation.core.animate(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = 800)
-            ) { value, _ ->
-                entryAnimationProgress = value
-            }
-        } else {
-            entryAnimationProgress = 1f
-        }
+    var selected by remember(rows) { mutableStateOf<SelectedLinePoint?>(null) }
+    var drawn by remember(rows) { mutableFloatStateOf(if (enableEntryAnimation) 0f else 1f) }
+    LaunchedEffect(rows, enableEntryAnimation) {
+        if (enableEntryAnimation) animate(0f, 1f, animationSpec = tween(durationMillis = 800)) { value, _ -> drawn = value }
     }
 
-    // Find selected point data
-    val selectedPoint =
-        remember(selectedPointIndex, selectedDataType, incomeData, expenseData, netWorthData) {
-            when {
-                selectedPointIndex == null || selectedDataType == null -> null
-                selectedDataType == "income" && selectedPointIndex!! < incomeData.size -> incomeData[selectedPointIndex!!]
-                selectedDataType == "expense" && selectedPointIndex!! < expenseData.size -> expenseData[selectedPointIndex!!]
-                selectedDataType == "networth" && selectedPointIndex!! < netWorthData.size -> netWorthData[selectedPointIndex!!]
-                else -> null
-            }
-        }
-
-    // Animation for selection highlight
-    val animatedSelection by animateFloatAsState(
-        targetValue = if (selectedPointIndex != null) 1f else 0f,
-        animationSpec = tween(durationMillis = 150),
-        label = stringResource(R.string.line_selection_animation)
-    )
-
-    // Text measurer for labels
+    val colors = TrendLine.entries.map { it.color() }
+    val gridColor = MaterialTheme.colorScheme.outline
+    val ringColor = MaterialTheme.colorScheme.onSurface
+    val textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
     val textMeasurer = rememberTextMeasurer()
-    val textStyle = TextStyle(
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        fontSize = 10.sp
-    )
-
-    // Get colors outside of Canvas
-    MaterialTheme.colorScheme.onSurfaceVariant
-
-    val incomeLabel = stringResource(R.string.label_income)
-    val expenseLabel = stringResource(R.string.label_expense)
-    val netWorthLabel = stringResource(R.string.label_net_worth)
-    val accessibilityDescription = rememberLineChartAccessibilityDescription(
-        incomeData = incomeData,
-        expenseData = expenseData,
-        netWorthData = netWorthData,
-        selectedPointIndex = selectedPointIndex,
-        selectedDataType = selectedDataType
-    )
-
     val density = LocalDensity.current
 
+    val months = rows.map { YearMonth.parse(it.month) }
+    val names = months.map { formatShortMonth(it) }
+    val ticks = axisTicks(
+        rows.minOfOrNull { minOf(it.income, it.expenses, it.balance) } ?: 0L,
+        rows.maxOfOrNull { maxOf(it.income, it.expenses, it.balance) } ?: 0L
+    )
+    // The amounts beside the chart get as much room as the widest of them needs
+    val labelWidth = ticks.maxOf { textMeasurer.measure(axisLabel(it), textStyle).size.width }
+    val labelHeight = textMeasurer.measure("0", textStyle).size.height
+    fun frame(size: Size) = with(density) {
+        ChartFrame(
+            left = labelWidth + 8.dp.toPx(),
+            right = size.width - 8.dp.toPx(),
+            top = labelHeight / 2f + 4.dp.toPx(),
+            bottom = size.height - labelHeight - 12.dp.toPx(),
+            months = rows.size,
+            lowest = ticks.first(),
+            highest = ticks.last()
+        )
+    }
+
+    val chosen = selected?.let { point ->
+        val row = rows[point.month]
+        val month = stringResource(R.string.chart_month, formatMonthName(months[point.month]), months[point.month].year)
+        month to listOf(
+            "${stringResource(R.string.label_income)} ${formatRupees(row.income)}",
+            "${stringResource(R.string.label_expenses)} ${formatRupees(row.expenses)}",
+            "${stringResource(R.string.label_balance)} ${formatRupees(row.balance)}"
+        )
+    }
+    val description = lineChartDescription(
+        intro = stringResource(R.string.analytics_chart_intro),
+        hint = stringResource(R.string.msg_amounts_in_list),
+        chosen = chosen?.let { (month, amounts) -> "$month: ${amounts.joinToString()}." }
+    )
+
     Box(
-        modifier = modifier
+        modifier
             .fillMaxWidth()
-            .semantics {
-                contentDescription = accessibilityDescription
-            }
+            .height(280.dp)
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            // Canvas for line chart
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(280.dp)
-            ) {
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(280.dp)
-                        .chartTapGesture(
-                            key = listOf(incomeData, expenseData, netWorthData)
-                        ) { tapOffset, canvasSize ->
-                            val selected = resolveNearestLinePoint(
-                                tapOffset = tapOffset,
-                                canvasSize = canvasSize,
-                                density = density,
-                                incomeData = incomeData,
-                                expenseData = expenseData,
-                                netWorthData = netWorthData
-                            )
-
-                            selectedPointIndex = selected?.pointIndex
-                            selectedDataType = selected?.dataType
-                            selectedPointPosition = selected?.position
-                        }
-                ) {
-                    val paddingLeft = 48.dp.toPx() // Y-axis labels
-                    val paddingRight = 16.dp.toPx()
-                    val paddingTop = 16.dp.toPx()
-                    val paddingBottom = 32.dp.toPx() // X-axis labels
-
-                    val chartWidth = size.width - paddingLeft - paddingRight
-                    val chartHeight = size.height - paddingTop - paddingBottom
-
-                    // Calculate min/max values across all three datasets
-                    val maxValue = maxOf(
-                        incomeData.maxOfOrNull { it.amount } ?: 0L,
-                        expenseData.maxOfOrNull { it.amount } ?: 0L,
-                        netWorthData.maxOfOrNull { it.amount } ?: 0L
-                    )
-                    val minValue = minOf(
-                        incomeData.minOfOrNull { it.amount } ?: 0L,
-                        expenseData.minOfOrNull { it.amount } ?: 0L,
-                        netWorthData.minOfOrNull { it.amount } ?: 0L
-                    )
-
-                    if (maxValue == 0L && minValue == 0L) {
-                        // Empty state - no data to render
-                        return@Canvas
-                    }
-
-                    // Calculate scales
-                    val dataPointCount = maxOf(incomeData.size, expenseData.size, netWorthData.size)
-                    val xScale = ChartMath.calculateXScale(dataPointCount, chartWidth)
-
-                    // Calculate Y scale based on full range (min to max)
-                    val valueRange = maxValue - minValue
-                    val yScale = if (valueRange > 0) {
-                        chartHeight / (valueRange * 1.1f)  // 10% padding
-                    } else {
-                        1f
-                    }
-
-                    drawLineChartGrid(
-                        gridColor = gridColor,
-                        paddingLeft = paddingLeft,
-                        paddingTop = paddingTop,
-                        chartWidth = chartWidth,
-                        chartHeight = chartHeight
-                    )
-
-                    // Helper function to calculate Y position from value
-                    fun valueToY(value: Long): Float {
-                        return paddingTop + chartHeight - ((value - minValue) * yScale)
-                    }
-
-                    drawLineChartYAxisLabels(
-                        minValue = minValue,
-                        valueRange = valueRange,
-                        paddingLeft = paddingLeft,
-                        textMeasurer = textMeasurer,
-                        textStyle = textStyle,
-                        valueToY = ::valueToY
-                    )
-
-                    drawLineSeriesWithPoints(
-                        data = expenseData,
-                        color = expenseColor,
-                        targetDataType = "expense",
-                        selectedPointIndex = selectedPointIndex,
-                        selectedDataType = selectedDataType,
-                        entryAnimationProgress = entryAnimationProgress,
-                        animatedSelection = animatedSelection,
-                        paddingLeft = paddingLeft,
-                        xScale = xScale,
-                        valueToY = ::valueToY
-                    )
-
-                    drawLineSeriesWithPoints(
-                        data = incomeData,
-                        color = incomeColor,
-                        targetDataType = "income",
-                        selectedPointIndex = selectedPointIndex,
-                        selectedDataType = selectedDataType,
-                        entryAnimationProgress = entryAnimationProgress,
-                        animatedSelection = animatedSelection,
-                        paddingLeft = paddingLeft,
-                        xScale = xScale,
-                        valueToY = ::valueToY
-                    )
-
-                    drawLineSeriesWithPoints(
-                        data = netWorthData,
-                        color = netWorthColor,
-                        targetDataType = "networth",
-                        selectedPointIndex = selectedPointIndex,
-                        selectedDataType = selectedDataType,
-                        entryAnimationProgress = entryAnimationProgress,
-                        animatedSelection = animatedSelection,
-                        paddingLeft = paddingLeft,
-                        xScale = xScale,
-                        valueToY = ::valueToY
-                    )
-
-                    drawLineChartXAxisLabels(
-                        incomeData = incomeData,
-                        expenseData = expenseData,
-                        netWorthData = netWorthData,
-                        chartWidth = chartWidth,
-                        paddingLeft = paddingLeft,
-                        paddingTop = paddingTop,
-                        chartHeight = chartHeight,
-                        xScale = xScale,
-                        textMeasurer = textMeasurer,
-                        textStyle = textStyle
-                    )
+        Canvas(
+            Modifier
+                .fillMaxSize()
+                .semantics { contentDescription = description }
+                .chartTapGesture(key = rows) { tap, size ->
+                    selected = nearestPoint(tap, frame(size), rows, with(density) { 48.dp.toPx() })
                 }
+        ) {
+            val frame = frame(size)
+            drawGrid(frame, ticks, gridColor, textMeasurer, textStyle)
+            val shown = (rows.size * drawn).toInt().coerceAtLeast(1)
+            TrendLine.entries.forEachIndexed { index, line ->
+                drawTrendLine(frame, line, colors[index], rows.map(line::amount), shown)
             }
-        }  // Close Column
-
-        selectedPoint?.let { point ->
-            selectedPointPosition?.let { position ->
-                selectedPointIndex?.let { index ->
-                    LineChartTooltip(
-                        point = point,
-                        pointIndex = index,
-                        pointPosition = position,
-                        incomeData = incomeData,
-                        expenseData = expenseData,
-                        netWorthData = netWorthData,
-                        incomeColor = incomeColor,
-                        expenseColor = expenseColor,
-                        netWorthColor = netWorthColor,
-                        incomeLabel = incomeLabel,
-                        expenseLabel = expenseLabel,
-                        netWorthLabel = netWorthLabel
-                    )
-                }
-            }
+            selected?.let { drawCircle(ringColor, 9.dp.toPx(), it.position, style = Stroke(2.dp.toPx())) }
+            drawMonthNames(frame, names, textMeasurer, textStyle)
+        }
+        val point = selected
+        if (point != null && chosen != null) {
+            LineChartTooltip(
+                month = chosen.first,
+                amounts = chosen.second,
+                at = point.position,
+                onDismiss = { selected = null },
+                modifier = Modifier.matchParentSize()
+            )
         }
     }
 }
