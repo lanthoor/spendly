@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -22,6 +23,7 @@ import dev.lanthoor.spendly.ui.components.LocalToaster
 import dev.lanthoor.spendly.ui.components.MainDestination
 import dev.lanthoor.spendly.ui.components.ToastHost
 import dev.lanthoor.spendly.ui.components.Toaster
+import dev.lanthoor.spendly.ui.viewmodels.OpenRequestedScreens
 
 private val MainDestination.screen: Screen
     get() = when (this) {
@@ -38,6 +40,9 @@ fun SpendlyApp(navController: NavHostController = rememberNavController()) {
     val current = MainDestination.entries.firstOrNull { it.screen.route == entry?.destination?.route }
     val toaster = remember { Toaster() }
     val openAdd = { navController.navigate(Screen.AddTransaction.route) { launchSingleTop = true } }
+
+    // On top of what is open, so that Back returns to it and nothing typed there is lost
+    OpenRequestedScreens(hiltViewModel()) { navController.navigate(it) { launchSingleTop = true } }
 
     CompositionLocalProvider(LocalToaster provides toaster) {
         Box(
