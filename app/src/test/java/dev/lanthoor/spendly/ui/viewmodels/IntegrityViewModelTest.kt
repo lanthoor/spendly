@@ -3,28 +3,19 @@ package dev.lanthoor.spendly.ui.viewmodels
 import dev.lanthoor.spendly.domain.model.IntegrityVerdict
 import dev.lanthoor.spendly.domain.repository.IntegrityUnavailableException
 import dev.lanthoor.spendly.domain.repository.PlayIntegrityRepository
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import dev.lanthoor.spendly.testing.MainThreadRule
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
-import org.junit.After
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class IntegrityViewModelTest {
 
     private val repository = FakeRepository()
 
-    @Before
-    fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
-
-    @After
-    fun tearDown() = Dispatchers.resetMain()
+    @get:Rule
+    val mainThread = MainThreadRule()
 
     @Test
     fun `check that cannot reach Google does not block the app`() {

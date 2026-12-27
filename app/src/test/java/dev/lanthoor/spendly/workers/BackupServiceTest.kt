@@ -4,28 +4,19 @@ import android.app.Service
 import dev.lanthoor.spendly.domain.repository.ExportImportRepository
 import dev.lanthoor.spendly.domain.usecase.transactions.AiEnrichmentEngine
 import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
+import dev.lanthoor.spendly.testing.MainThreadRule
 import dev.lanthoor.spendly.testing.unused
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class BackupServiceTest {
 
-    @Before
-    fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
-
-    @After
-    fun tearDown() = Dispatchers.resetMain()
+    @get:Rule
+    val mainThread = MainThreadRule()
 
     @Test
     fun `the service is not started again by Android, and can be ended`() {
