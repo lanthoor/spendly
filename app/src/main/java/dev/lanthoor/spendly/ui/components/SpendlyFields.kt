@@ -351,7 +351,10 @@ fun <T> SegmentedControl(
     }
 }
 
-/** Pill-shaped filter that is either on or off. Looks 36dp tall but is easy to tap at 48dp. */
+/**
+ * Pill-shaped filter that is either on or off. Looks 36dp tall but is easy to tap at 48dp.
+ * Where only one of several can be on, give them [Role.RadioButton] inside a selectableGroup.
+ */
 @Composable
 fun ChoiceChip(
     text: String,
@@ -360,14 +363,15 @@ fun ChoiceChip(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     showArrow: Boolean = false,
-    visibleHeight: Dp = 36.dp
+    visibleHeight: Dp = 36.dp,
+    role: Role = Role.Checkbox
 ) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(24.dp)
     Box(
         modifier = modifier
             .clip(shape)
-            .selectable(selected = isSelected, role = Role.Checkbox, onClick = onClick)
+            .selectable(selected = isSelected, role = role, onClick = onClick)
             .heightIn(min = 48.dp),
         contentAlignment = Alignment.Center
     ) {
