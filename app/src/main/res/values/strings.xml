@@ -275,7 +275,7 @@
     <!-- Add transaction bottom sheet -->
 
     <!-- Additional localized strings -->
-    <string name="analytics_chart_intro">Line chart showing spending trends.</string>
+    <string name="analytics_chart_intro">Line chart of income, expenses and balance for each month.</string>
     <string name="msg_amounts_in_list">Show as a list for every amount.</string>
     <string name="button_show_as_list">Show as a list</string>
     <string name="button_hide_list">Hide the list</string>
@@ -286,10 +286,8 @@
 
     <string name="analytics_pie_intro">Pie chart showing spending by category.</string>
     <string name="pie_selection_animation">pie_selection_animation</string>
-    <string name="line_selection_animation">line_selection_animation</string>
     <string name="msg_tap_slice_for_details">Tap a slice to see details.</string>
 
-    <string name="label_net_worth">Net Worth</string>
 
     <!-- SMS notification strings -->
     <string name="notification_expense_added">Expense added</string>

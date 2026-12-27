@@ -4,6 +4,7 @@ import dev.lanthoor.spendly.domain.model.LineChartEntry
 import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsPeriod
 import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsStateResult
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
 private const val MONTHS = 12L
@@ -55,14 +56,26 @@ private fun totalAtMonthEnd(totals: List<Long>, start: LocalDate, month: Long): 
 /** The three lines of the month by month chart in one month, given as "2026-12". */
 internal data class TrendRow(val month: String, val income: Long, val expenses: Long, val balance: Long)
 
+/**
+ * Every month from the first with anything in it to [last], including the empty ones between, so
+ * that all three lines stand on the same months. The balance stays as it was through an empty month.
+ */
 internal fun trendRows(
     income: List<LineChartEntry>,
     expenses: List<LineChartEntry>,
-    balance: List<LineChartEntry>
+    balance: List<LineChartEntry>,
+    last: YearMonth
 ): List<TrendRow> {
-    val incomeByMonth = income.associate { it.date to it.amount }
-    val expensesByMonth = expenses.associate { it.date to it.amount }
-    return balance.map {
-        TrendRow(it.date, incomeByMonth[it.date] ?: 0L, expensesByMonth[it.date] ?: 0L, it.amount)
-    }
+    val incomeByMonth = income.associate { YearMonth.parse(it.date) to it.amount }
+    val expensesByMonth = expenses.associate { YearMonth.parse(it.date) to it.amount }
+    val balanceByMonth = balance.associate { YearMonth.parse(it.date) to it.amount }
+    val first = balanceByMonth.keys.minOrNull() ?: return emptyList()
+    val end = maxOf(balanceByMonth.keys.max(), last)
+    var running = 0L
+    return generateSequence(first) { month -> month.plusMonths(1).takeIf { it <= end } }
+        .map { month ->
+            running = balanceByMonth[month] ?: running
+            TrendRow(month.toString(), incomeByMonth[month] ?: 0L, expensesByMonth[month] ?: 0L, running)
+        }
+        .toList()
 }
