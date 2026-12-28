@@ -44,7 +44,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 import javax.inject.Inject
 
 /** The lists the pickers choose from. */
@@ -167,9 +170,20 @@ class TransactionEditorViewModel @Inject constructor(
 
     private fun forgetForm() = savedState.forget(TransactionForm.SAVED_KEYS + KEY_RECEIPTS)
 
-    /** When a new transaction's screen first opened, which is its date until another is picked. */
+    /**
+     * The date of a new transaction until another is picked: when its screen first opened, moved to the
+     * day it was opened for if there is one.
+     */
     private fun openedAt(): Long = savedState.get<Long>(KEY_OPENED)
-        ?: System.currentTimeMillis().also { savedState[KEY_OPENED] = it }
+        ?: System.currentTimeMillis().onAskedDay().also { savedState[KEY_OPENED] = it }
+
+    private fun Long.onAskedDay(): Long {
+        val day = savedState.get<Long>(ARG_DAY)?.takeIf { it >= 0 } ?: return this
+        return Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault())
+            .with(LocalDate.ofEpochDay(day))
+            .toInstant()
+            .toEpochMilli()
+    }
 
     /**
      * True when closing the screen would lose something. A receipt added or removed while editing is
@@ -269,6 +283,7 @@ class TransactionEditorViewModel @Inject constructor(
     companion object {
         const val ARG_EXPENSE_ID = "expenseId"
         const val ARG_INCOME_ID = "incomeId"
+        const val ARG_DAY = "day"
         private const val TAG = "TransactionEditor"
         private const val KEY_OPENED = "form.opened"
         private const val KEY_RECEIPTS = "form.receipts"

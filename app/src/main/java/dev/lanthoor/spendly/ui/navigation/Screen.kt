@@ -1,5 +1,11 @@
 package dev.lanthoor.spendly.ui.navigation
 
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import dev.lanthoor.spendly.ui.screens.editor.TransactionEditorViewModel
+import java.time.LocalDate
+import java.time.YearMonth
+
 /**
  * Defines all navigation routes in the app using a sealed class for type-safety.
  * Each screen has a unique route string used by Jetpack Compose Navigation.
@@ -17,8 +23,31 @@ sealed class Screen(val route: String) {
 
     /**
      * Add screen - one form for a new expense or income
+     * @param day The day it opens with, as days since 1970; today without one
      */
-    data object AddTransaction : Screen("transactions/add")
+    data object AddTransaction : Screen("transactions/add?day={day}") {
+        const val ARG_DAY = TransactionEditorViewModel.ARG_DAY
+        private const val NO_DAY = -1L
+
+        /** The day is left out when adding today. */
+        val arguments = listOf(
+            navArgument(ARG_DAY) {
+                type = NavType.LongType
+                defaultValue = NO_DAY
+            }
+        )
+
+        /**
+         * Adding from a month that is over starts on its last day, so that the new entry shows in the
+         * month on screen. Otherwise it starts today.
+         */
+        fun createRoute(viewed: YearMonth? = null, today: LocalDate = LocalDate.now()): String =
+            if (viewed == null || viewed >= YearMonth.from(today)) {
+                "transactions/add"
+            } else {
+                "transactions/add?$ARG_DAY=${viewed.atEndOfMonth().toEpochDay()}"
+            }
+    }
 
     /**
      * Edit expense screen - form for editing an existing expense

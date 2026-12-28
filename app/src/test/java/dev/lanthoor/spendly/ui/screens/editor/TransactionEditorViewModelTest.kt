@@ -3,6 +3,7 @@ package dev.lanthoor.spendly.ui.screens.editor
 import android.content.ContextWrapper
 import androidx.lifecycle.SavedStateHandle
 import dev.lanthoor.spendly.core.model.finance.TransactionType
+import dev.lanthoor.spendly.core.ui.format.toLocalDate
 import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.domain.model.Expense
 import dev.lanthoor.spendly.domain.model.Receipt
@@ -288,6 +289,22 @@ class TransactionEditorViewModelTest {
         val restored = editor(saved = saved.afterRestart())
         assertEquals(editor.form.value, restored.form.value)
         assertFalse(restored.hasChanges(restored.form.value))
+    }
+
+    @Test
+    fun `a new transaction opened for a day takes that day`() {
+        val day = LocalDate.of(2026, 5, 31)
+        val saved = SavedStateHandle(mapOf(TransactionEditorViewModel.ARG_DAY to day.toEpochDay()))
+        val editor = editor(saved = saved)
+        assertEquals(day, editor.form.value.date.toLocalDate())
+        assertFalse(editor.hasChanges(editor.form.value))
+        assertEquals(editor.form.value, editor(saved = saved.afterRestart()).form.value)
+    }
+
+    @Test
+    fun `a new transaction opened without a day is dated today`() {
+        val saved = SavedStateHandle(mapOf(TransactionEditorViewModel.ARG_DAY to -1L))
+        assertEquals(LocalDate.now(), editor(saved = saved).form.value.date.toLocalDate())
     }
 
     @Test

@@ -15,26 +15,27 @@ import dev.lanthoor.spendly.feature.editor.api.AddTransactionFeatureEntry
 import dev.lanthoor.spendly.feature.editor.api.EditTransactionFeatureEntry
 import dev.lanthoor.spendly.feature.transactions.api.TransactionsFeatureEntry
 import dev.lanthoor.spendly.ui.screens.accounts.AccountListScreen
-import dev.lanthoor.spendly.ui.screens.budgets.BudgetListScreen
 import dev.lanthoor.spendly.ui.screens.analytics.AnalyticsScreen
+import dev.lanthoor.spendly.ui.screens.budgets.BudgetListScreen
 import dev.lanthoor.spendly.ui.screens.datamanagement.DataManagementScreen
 import dev.lanthoor.spendly.ui.screens.recurring.RecurringTransactionListScreen
 import dev.lanthoor.spendly.ui.screens.settings.AboutScreen
 import dev.lanthoor.spendly.ui.screens.settings.SettingsLinks
 import dev.lanthoor.spendly.ui.screens.settings.SettingsScreen
+import java.time.YearMonth
 
 /**
  * Main navigation host for the Spendly app.
  * Sets up all navigation routes and handles screen transitions.
  *
  * @param navController The navigation controller managing the back stack
- * @param onAddTransaction Opens the screen for a new expense or income
+ * @param onAddTransaction Opens the screen for a new expense or income, from the month being viewed if any
  * @param modifier Optional modifier for the NavHost
  */
 @Composable
 fun SpendlyNavHost(
     navController: NavHostController,
-    onAddTransaction: () -> Unit,
+    onAddTransaction: (YearMonth?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     NavHost(
@@ -57,13 +58,13 @@ fun SpendlyNavHost(
         // All Transactions Screen (combined expenses and income)
         composable(Screen.AllTransactions.route) {
             TransactionsFeatureEntry(
-                onAddTransaction = onAddTransaction,
+                onAddTransaction = { onAddTransaction(null) },
                 onOpenTransaction = navController::openTransaction
             )
         }
 
         // New expense or income
-        composable(Screen.AddTransaction.route) { entry ->
+        composable(Screen.AddTransaction.route, Screen.AddTransaction.arguments) { entry ->
             AddTransactionFeatureEntry(onClose = { navController.close(entry) })
         }
 

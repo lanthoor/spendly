@@ -51,13 +51,13 @@ class AnalyticsScreenTest : ScreenTest() {
     private val month = YearMonth.now()
     private val lastMonth = month.minusMonths(1).atDay(1).startMillis()
     private val lastYear = LocalDate.of(month.year - 1, 1, 1).startMillis()
-    private var added = 0
+    private val added = mutableListOf<YearMonth?>()
 
     private fun open(expenses: ExpenseRepository, incomes: FakeIncomes = FakeIncomes()) {
         val viewModel = AnalyticsViewModel(
             expenses, incomes, FakeCategories(), FakeBudgets(), BuildAnalyticsStateUseCase()
         )
-        show { AnalyticsScreen({ added++ }, viewModel) }
+        show { AnalyticsScreen({ added += it }, viewModel) }
     }
 
     @Test
@@ -144,7 +144,16 @@ class AnalyticsScreenTest : ScreenTest() {
         open(FakeExpenses())
         sees(text(R.string.total_spent_month, "₹0"), text(R.string.msg_no_data_available))
         tap(text(R.string.button_add_a_transaction))
-        assertEquals(1, added)
+        assertEquals(listOf(month), added)
+    }
+
+    @Test
+    fun addingFromAnEmptyPastMonth_saysWhichMonth() {
+        open(FakeExpenses())
+        compose.onNodeWithContentDescription(text(R.string.cd_previous_month)).performClick()
+        sees(text(R.string.msg_no_data_in_month, formatMonthYear(month.minusMonths(1))))
+        tap(text(R.string.button_add_a_transaction))
+        assertEquals(listOf(month.minusMonths(1)), added)
     }
 
     @Test
