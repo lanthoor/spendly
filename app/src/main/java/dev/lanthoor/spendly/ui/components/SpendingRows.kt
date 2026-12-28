@@ -101,6 +101,7 @@ fun BudgetMeterRow(name: String, category: Category?, left: Long, percentUsed: F
                 FittedText(text = leftOrOver(left), style = MaterialTheme.typography.titleSmall, color = color)
             }
             MeterBar(percentUsed / FULL, color)
+            budgetWarning(percentUsed)?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = color) }
         }
     }
 }

@@ -60,7 +60,7 @@ import dev.lanthoor.spendly.ui.theme.spendlyColors
 import java.time.YearMonth
 
 private const val PERCENT = 100f
-private const val TRACK_ON_HERO = 0.22f
+private const val TRACK_ON_HERO = 0.25f
 
 private val messages = FormMessages(
     added = R.string.msg_budget_added,
@@ -172,7 +172,7 @@ private fun OverallCard(overall: BudgetWithProgress, pace: BudgetPace?, month: Y
             fraction = overall.progress / PERCENT,
             color = heroBudgetColor(overall.progress),
             height = 10.dp,
-            track = Color.White.copy(alpha = TRACK_ON_HERO)
+            track = Color.Black.copy(alpha = TRACK_ON_HERO)
         )
         budgetWarning(overall.progress)?.let {
             // White, as not every warning colour is readable as text on every scheme's card
@@ -227,6 +227,14 @@ private fun CategoryBudgetCard(budget: BudgetWithProgress, onClick: () -> Unit) 
             )
         }
         MeterBar(budget.progress / PERCENT, color)
+        budgetWarning(budget.progress)?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.titleSmall,
+                color = color,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
     }
 }
 

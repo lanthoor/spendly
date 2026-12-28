@@ -96,6 +96,13 @@ class BudgetListScreenTest : ScreenTest() {
     }
 
     @Test
+    fun aCategoryBudget_warnsInWords() {
+        // Food has ₹400 of ₹420 spent and Travel ₹260 of ₹340
+        open(FakeBudgets(budget(2, 1, 420), budget(3, 2, 340)))
+        sees(text(R.string.budget_nearly_used), text(R.string.budget_getting_low))
+    }
+
+    @Test
     fun aBudgetCanBeAddedForAnotherCategory() {
         open()
         tap(text(R.string.title_add_budget))
