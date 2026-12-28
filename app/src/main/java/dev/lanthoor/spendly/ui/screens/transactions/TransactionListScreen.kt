@@ -157,7 +157,10 @@ fun TransactionListScreen(
                 categories = success.allCategories,
                 countMatching = { draft ->
                     TransactionFiltering.filter(
-                        success.allTransactions, draft, { success.titles[it.key] ?: it.note }
+                        transactions = success.allTransactions,
+                        filters = draft,
+                        titleOf = { success.titles[it.key] ?: it.note },
+                        namesOf = TransactionFiltering.categoryAndAccount(success.allCategories, success.allAccounts)
                     ).size
                 },
                 onApply = {

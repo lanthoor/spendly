@@ -3,6 +3,8 @@ package dev.lanthoor.spendly.ui.screens.transactions
 import dev.lanthoor.spendly.core.model.finance.RecentTransaction
 import dev.lanthoor.spendly.core.ui.format.amountInputText
 import dev.lanthoor.spendly.core.ui.format.toLocalDate
+import dev.lanthoor.spendly.domain.model.Account
+import dev.lanthoor.spendly.domain.model.Category
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -89,17 +91,29 @@ object TransactionFiltering {
     /**
      * Keeps what matches every filter. [titleOf] gives the name shown in the list, which can be an
      * AI-improved one, so people can search for what they see as well as for the note itself.
+     * [namesOf] gives the category and account, which can be searched for too.
      */
     fun filter(
         transactions: List<RecentTransaction>,
         filters: TransactionFilters,
         titleOf: (RecentTransaction) -> String = { it.note },
-        zone: ZoneId = ZoneId.systemDefault()
+        zone: ZoneId = ZoneId.systemDefault(),
+        namesOf: (RecentTransaction) -> List<String> = { emptyList() }
     ): List<RecentTransaction> = transactions.filter { transaction ->
         matchesType(transaction, filters.type) &&
             matchesDate(transaction.date.toLocalDate(zone), filters) &&
             (filters.categories.isEmpty() || transaction.categoryId in filters.categories) &&
-            matchesQuery(transaction, filters.query, titleOf(transaction))
+            matchesQuery(transaction, filters.query) { namesOf(transaction) + titleOf(transaction) }
+    }
+
+    /** The category and account of a transaction, by their names. */
+    fun categoryAndAccount(
+        categories: List<Category>,
+        accounts: List<Account>
+    ): (RecentTransaction) -> List<String> {
+        val categoryNames = categories.associate { it.id to it.name }
+        val accountNames = accounts.associate { it.id to it.name }
+        return { listOfNotNull(categoryNames[it.categoryId], accountNames[it.accountId]) }
     }
 
     /** Groups an already sorted list by day. */
@@ -127,14 +141,17 @@ object TransactionFiltering {
         (filters.startDate == null || day >= filters.startDate) &&
             (filters.endDate == null || day <= filters.endDate)
 
-    /** Finds text anywhere in the name or note, and amounts by how they begin: "1,3" finds ₹1,340. */
-    private fun matchesQuery(transaction: RecentTransaction, query: String, title: String): Boolean {
+    /**
+     * Finds text anywhere in the note or one of the names, and amounts by how they begin:
+     * "1,3" finds ₹1,340.
+     */
+    private fun matchesQuery(transaction: RecentTransaction, query: String, names: () -> List<String>): Boolean {
         val text = query.trim()
         if (text.isEmpty()) return true
         val number = text.removePrefix("₹").replace(",", "").trim()
         val isAmount = number.isNotEmpty() && number.all { it.isDigit() || it == '.' }
         return transaction.note.contains(text, ignoreCase = true) ||
-            title.contains(text, ignoreCase = true) ||
+            names().any { it.contains(text, ignoreCase = true) } ||
             (isAmount && amountInputText(transaction.amount).startsWith(number))
     }
 }
