@@ -24,6 +24,7 @@ import dev.lanthoor.spendly.ui.components.MainDestination
 import dev.lanthoor.spendly.ui.components.ToastHost
 import dev.lanthoor.spendly.ui.components.Toaster
 import dev.lanthoor.spendly.ui.viewmodels.OpenRequestedScreens
+import java.time.YearMonth
 
 private val MainDestination.screen: Screen
     get() = when (this) {
@@ -39,7 +40,9 @@ fun SpendlyApp(navController: NavHostController = rememberNavController()) {
     val entry by navController.currentBackStackEntryAsState()
     val current = MainDestination.entries.firstOrNull { it.screen.route == entry?.destination?.route }
     val toaster = remember { Toaster() }
-    val openAdd = { navController.navigate(Screen.AddTransaction.route) { launchSingleTop = true } }
+    val openAdd = { month: YearMonth? ->
+        navController.navigate(Screen.AddTransaction.createRoute(month)) { launchSingleTop = true }
+    }
 
     // On top of what is open, so that Back returns to it and nothing typed there is lost
     OpenRequestedScreens(hiltViewModel()) { navController.navigate(it) { launchSingleTop = true } }
@@ -59,7 +62,7 @@ fun SpendlyApp(navController: NavHostController = rememberNavController()) {
                 FloatingNavigationBar(
                     current = current,
                     onSelect = { navController.openMain(it.screen) },
-                    onAdd = openAdd,
+                    onAdd = { openAdd(null) },
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
             }

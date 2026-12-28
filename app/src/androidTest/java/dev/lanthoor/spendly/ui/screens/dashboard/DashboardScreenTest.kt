@@ -48,7 +48,7 @@ class DashboardScreenTest : ScreenTest() {
             DashboardScreen(
                 onNavigateToBudgets = { visited += "budgets" },
                 onNavigateToTransactions = { visited += "transactions" },
-                onAddTransaction = { visited += "add" },
+                onAddTransaction = { visited += "add to $it" },
                 onOpenTransaction = { visited += "open ${it.id()}" },
                 viewModel = viewModel
             )
@@ -161,7 +161,7 @@ class DashboardScreenTest : ScreenTest() {
         sees(text(R.string.msg_nothing_added_in, formatMonthName(month)))
         tap(text(R.string.button_add_a_transaction))
         tap(text(R.string.button_see_all))
-        assertEquals(listOf("add", "transactions"), visited)
+        assertEquals(listOf("add to $month", "transactions"), visited)
     }
 
     @Test

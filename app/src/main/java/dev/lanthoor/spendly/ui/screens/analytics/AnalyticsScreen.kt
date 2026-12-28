@@ -42,7 +42,7 @@ import java.time.YearMonth
 private val SIDE_SPACE = 8.dp
 
 @Composable
-fun AnalyticsScreen(onAddTransaction: () -> Unit, viewModel: AnalyticsViewModel = hiltViewModel()) {
+fun AnalyticsScreen(onAddTransaction: (YearMonth?) -> Unit, viewModel: AnalyticsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val period by viewModel.period.collectAsStateWithLifecycle()
 
@@ -84,7 +84,9 @@ fun AnalyticsScreen(onAddTransaction: () -> Unit, viewModel: AnalyticsViewModel 
                         }
                     }
                 ) {
-                    PrimaryButton(stringResource(R.string.button_add_a_transaction), onAddTransaction)
+                    PrimaryButton(stringResource(R.string.button_add_a_transaction), {
+                        onAddTransaction(shownMonth(current.result))
+                    })
                 }
             } else {
                 Comparison(current, viewModel::selectMonth)
@@ -135,9 +137,13 @@ private fun Inset(content: @Composable () -> Unit) = Box(Modifier.padding(horizo
 /** The control for moving between months. Years have none. */
 @Composable
 private fun MonthChoice(result: AnalyticsStateResult, onChange: (YearMonth) -> Unit) {
-    if (result.period != AnalyticsPeriod.MONTH) return
-    MonthBar(YearMonth.from(result.days.start), onChange, latest = YearMonth.now())
+    val month = shownMonth(result) ?: return
+    MonthBar(month, onChange, latest = YearMonth.now())
 }
+
+/** The month on screen, or null when a whole year is. */
+private fun shownMonth(result: AnalyticsStateResult): YearMonth? =
+    if (result.period == AnalyticsPeriod.MONTH) YearMonth.from(result.days.start) else null
 
 @Composable
 private fun emptyTitle(result: AnalyticsStateResult): String =

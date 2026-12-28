@@ -34,7 +34,7 @@ private const val RECENT_SHOWN = 5
 fun DashboardScreen(
     onNavigateToBudgets: () -> Unit,
     onNavigateToTransactions: () -> Unit,
-    onAddTransaction: () -> Unit,
+    onAddTransaction: (YearMonth) -> Unit,
     onOpenTransaction: (RecentTransaction) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DashboardViewModel = hiltViewModel()
@@ -80,7 +80,7 @@ private fun DashboardContent(
     month: YearMonth,
     onNavigateToBudgets: () -> Unit,
     onNavigateToTransactions: () -> Unit,
-    onAddTransaction: () -> Unit,
+    onAddTransaction: (YearMonth) -> Unit,
     onOpenTransaction: (RecentTransaction) -> Unit
 ) {
     val sidePadding = Modifier.padding(horizontal = 16.dp)
@@ -104,7 +104,7 @@ private fun DashboardContent(
                 accounts = state.allAccounts,
                 month = month,
                 onSeeAll = onNavigateToTransactions,
-                onAdd = onAddTransaction,
+                onAdd = { onAddTransaction(month) },
                 onOpen = onOpenTransaction,
                 modifier = sidePadding
             )
