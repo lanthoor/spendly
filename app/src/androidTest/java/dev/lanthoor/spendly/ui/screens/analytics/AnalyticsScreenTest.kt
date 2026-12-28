@@ -150,6 +150,7 @@ class AnalyticsScreenTest : ScreenTest() {
     @Test
     fun addingFromAnEmptyPastMonth_saysWhichMonth() {
         open(FakeExpenses())
+        sees(text(R.string.total_spent_month, "₹0"))
         compose.onNodeWithContentDescription(text(R.string.cd_previous_month)).performClick()
         sees(text(R.string.msg_no_data_in_month, formatMonthYear(month.minusMonths(1))))
         tap(text(R.string.button_add_a_transaction))

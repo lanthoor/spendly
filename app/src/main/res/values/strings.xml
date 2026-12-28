@@ -389,6 +389,7 @@
         <item quantity="other">%d receipts</item>
     </plurals>
     <string name="hint_add_note">Add a note</string>
+    <string name="hint_category">Category: %1$s</string>
     <string name="hint_budget_left">%1$s left in %2$s before this</string>
     <string name="hint_budget_over">%1$s is already %2$s over budget</string>
     <string name="button_save_amount">Save %1$s</string>
