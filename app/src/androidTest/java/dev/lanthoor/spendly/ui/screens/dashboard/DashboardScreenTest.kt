@@ -104,6 +104,12 @@ class DashboardScreenTest : ScreenTest() {
     }
 
     @Test
+    fun aCategoryBudget_warnsInWords() {
+        open(FakeExpenses(expense(1, 80)), budgets = FakeBudgets(budget(2, 1, 100)))
+        sees(text(R.string.budget_getting_low))
+    }
+
+    @Test
     fun anOverspentBudget_hasNoAmountPerDay() {
         open(FakeExpenses(expense(1, 400)), budgets = FakeBudgets(budget(1, null, 100)))
 
