@@ -74,10 +74,12 @@ import dev.lanthoor.spendly.ui.components.AccountSheet
 import dev.lanthoor.spendly.ui.components.AskBeforeDiscarding
 import dev.lanthoor.spendly.ui.components.DatePickerPopup
 import dev.lanthoor.spendly.ui.components.FittedText
+import dev.lanthoor.spendly.ui.components.IconMapper
 import dev.lanthoor.spendly.ui.components.PrimaryButton
 import dev.lanthoor.spendly.ui.components.SegmentedControl
 import dev.lanthoor.spendly.ui.components.SpendlyIconButton
 import dev.lanthoor.spendly.ui.components.SpendlyIcons
+import dev.lanthoor.spendly.ui.components.categoryColor
 import dev.lanthoor.spendly.ui.components.fieldName
 import dev.lanthoor.spendly.ui.components.icon
 import dev.lanthoor.spendly.ui.components.label
@@ -119,7 +121,7 @@ fun AddTransactionScreen(onClose: () -> Unit, viewModel: TransactionEditorViewMo
         val header = @Composable {
             AddHeader(form.type, { type -> viewModel.update { it.withType(type) } }, guard::leave, isBeside)
         }
-        val amount = @Composable { AmountAndHint(form.amount, hint(category, budgetLeft)) }
+        val amount = @Composable { AmountAndHint(form.amount, category, hint(category, budgetLeft)) }
         val categories = @Composable { scrollsItself: Boolean ->
             CategoryTiles(
                 type = form.type,
@@ -280,7 +282,7 @@ private const val AMOUNT_PAUSE_MILLIS = 1_000L
 @Composable
 private fun hint(category: Category?, budgetLeft: Long?): String = when {
     category == null -> ""
-    budgetLeft == null -> category.name
+    budgetLeft == null -> stringResource(R.string.hint_category, category.name)
     budgetLeft >= 0 -> stringResource(R.string.hint_budget_left, formatRupees(budgetLeft), category.name)
     else -> stringResource(R.string.hint_budget_over, category.name, formatRupees(-budgetLeft))
 }
@@ -297,18 +299,33 @@ private fun Scrolling(modifier: Modifier, content: @Composable ColumnScope.() ->
 }
 
 @Composable
-private fun AmountAndHint(amount: String, hint: String) {
+private fun AmountAndHint(amount: String, category: Category?, hint: String) {
     Column {
         TypedAmount(typedAmount(amount))
-        Text(
-            text = hint,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
+        // A category is chosen from the start, so it is named plainly where the eye is while typing
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 2.dp, bottom = 16.dp)
-        )
+                .padding(top = 2.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (category != null) {
+                Icon(
+                    imageVector = IconMapper.getIcon(category.icon),
+                    contentDescription = null,
+                    tint = categoryColor(category),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Text(
+                text = hint,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+        }
     }
 }
 

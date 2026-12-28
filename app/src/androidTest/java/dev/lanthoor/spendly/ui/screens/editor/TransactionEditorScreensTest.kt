@@ -177,6 +177,14 @@ class TransactionEditorScreensTest : ScreenTest() {
     }
 
     @Test
+    fun theCategoryAlreadyChosen_isNamedUnderTheAmount() {
+        openNew()
+        sees(text(R.string.hint_category, "Others"))
+        tap("Food")
+        sees(text(R.string.hint_category, "Food"))
+    }
+
+    @Test
     fun onItsSide_anExpenseCanBeAdded() {
         openNewIn(width = 640, height = 320, fontScale = 1f)
         addAnExpense()
