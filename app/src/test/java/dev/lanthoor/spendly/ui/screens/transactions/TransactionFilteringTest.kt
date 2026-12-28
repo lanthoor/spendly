@@ -2,6 +2,8 @@ package dev.lanthoor.spendly.ui.screens.transactions
 
 import dev.lanthoor.spendly.core.model.finance.IncomeSource
 import dev.lanthoor.spendly.core.model.finance.RecentTransaction
+import dev.lanthoor.spendly.domain.model.Account
+import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.domain.model.Expense
 import dev.lanthoor.spendly.domain.model.Income
 import org.junit.Assert.assertEquals
@@ -53,6 +55,19 @@ class TransactionFilteringTest {
         assertEquals(listOf(swiggy), find(TransactionFilters(query = " swiGGy ")))
         assertEquals(all, find(TransactionFilters(query = "  ")))
         assertTrue(find(TransactionFilters(query = "rent")).isEmpty())
+    }
+
+    @Test
+    fun `search finds the category and account`() {
+        val accounts = Account.PREDEFINED.map { it.copy(name = "Cedar Bank") }
+        val namesOf = TransactionFiltering.categoryAndAccount(Category.PREDEFINED, accounts)
+        val category = Category.PREDEFINED.first { it.id == 2L }.name
+
+        fun search(query: String) =
+            TransactionFiltering.filter(all, TransactionFilters(query = query), zone = zone, namesOf = namesOf)
+
+        assertEquals(listOf(metro), search(category.lowercase()))
+        assertEquals(all, search("cedar"))
     }
 
     @Test

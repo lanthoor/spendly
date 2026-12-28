@@ -10,10 +10,14 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
 import dev.lanthoor.spendly.core.ui.format.formatDate
 import dev.lanthoor.spendly.core.ui.format.formatLongDay
+import dev.lanthoor.spendly.domain.model.Account
 import dev.lanthoor.spendly.domain.model.Expense
 import dev.lanthoor.spendly.domain.repository.ExpenseRepository
 import dev.lanthoor.spendly.domain.usecase.transactions.AiEnrichmentEngine
@@ -71,6 +75,18 @@ class TransactionListScreenTest : ScreenTest() {
     }
 
     private fun openUsual() = open(FakeExpenses(dinner, metro), FakeIncomes(salary))
+
+    @Test
+    fun search_findsTheCategoryAndTheAccount() {
+        openUsual()
+        val account = Account.PREDEFINED.first().name
+        val search = compose.onNode(hasSetTextAction())
+        search.performTextInput("food")
+        sees("Dinner")
+        doesNotSee("Metro")
+        search.performTextReplacement(account)
+        sees("Dinner", "Metro")
+    }
 
     @Test
     fun transactionsAreGroupedByDay_andOpenWhenTapped() {

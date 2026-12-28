@@ -144,7 +144,8 @@ class TransactionListViewModel @Inject constructor(
             val shown = TransactionFiltering.filter(
                 transactions = current.transactions,
                 filters = filters,
-                titleOf = { titles[it.key] ?: it.note }
+                titleOf = { titles[it.key] ?: it.note },
+                namesOf = TransactionFiltering.categoryAndAccount(current.categories, current.accounts)
             )
             TransactionListUiState.Success(
                 days = TransactionFiltering.groupByDay(shown),
