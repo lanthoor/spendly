@@ -1,7 +1,8 @@
 package dev.lanthoor.spendly.ui.screens.dashboard.race
 
+import android.content.Context
 import android.graphics.Bitmap
-import android.os.ParcelFileDescriptor
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
@@ -16,7 +17,8 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.core.app.ApplicationProvider
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.ui.theme.SpendlyTheme
 import dev.lanthoor.spendly.ui.theme.spendlyColors
@@ -24,9 +26,14 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.GraphicsMode
 
 private const val SCENE = "scene"
 
+@RunWith(AndroidJUnit4::class)
+// The pictures need real drawing
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class RaceSceneTest {
     @get:Rule
     val compose = createComposeRule()
@@ -34,29 +41,14 @@ class RaceSceneTest {
     private var income by mutableStateOf(0L)
     private var expenses by mutableStateOf(0L)
 
-    /**
-     * The scene stands still while animations are off, and Gradle turns them off to run these tests
-     * (`animationsDisabled`), so the tests that watch it set the phone's animator speed themselves.
-     */
-    private fun withAnimatorScale(scale: String, test: () -> Unit) {
-        val before = shell("settings get global animator_duration_scale").trim()
-        shell("settings put global animator_duration_scale $scale")
-        try {
-            test()
-        } finally {
-            val restore = if (before == "null") "delete global animator_duration_scale" else
-                "put global animator_duration_scale $before"
-            shell("settings $restore")
-        }
-    }
+    private val context = ApplicationProvider.getApplicationContext<Context>()
 
-    private fun shell(command: String): String {
-        val output = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
-        return ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes().decodeToString() }
+    private fun setAnimatorScale(scale: Float) {
+        Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, scale)
     }
 
     private fun text(id: Int, vararg args: Any): String =
-        InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *args)
+        ApplicationProvider.getApplicationContext<Context>().getString(id, *args)
 
     private fun show(isActive: Boolean) {
         // Endless animations only run while the test moves the clock itself
@@ -73,6 +65,8 @@ class RaceSceneTest {
     private fun change(newIncome: Long, newExpenses: Long) {
         income = newIncome
         expenses = newExpenses
+        // The clock is stopped, so let the change be noticed before moving it
+        compose.waitForIdle()
         compose.mainClock.advanceTimeBy(100)
     }
 
@@ -104,7 +98,8 @@ class RaceSceneTest {
     }
 
     @Test
-    fun theShownCard_moves() = withAnimatorScale("1") {
+    fun theShownCard_moves() {
+        setAnimatorScale(1f)
         show(isActive = true)
         moods.forEach { (newIncome, newExpenses, spoken) ->
             change(newIncome, newExpenses)
@@ -113,7 +108,8 @@ class RaceSceneTest {
     }
 
     @Test
-    fun withAnimationsRemoved_theShownCardStandsStill() = withAnimatorScale("0") {
+    fun withAnimationsRemoved_theShownCardStandsStill() {
+        setAnimatorScale(0f)
         show(isActive = true)
         moods.forEach { (newIncome, newExpenses, spoken) ->
             change(newIncome, newExpenses)

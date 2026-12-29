@@ -41,6 +41,9 @@ private const val FADING = 1_000L
 class SharedComponentsTest : ScreenTest() {
     private val isSpoken = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
 
+    /** With the clock stopped, a change is only noticed once the phone's own queue has run. */
+    private fun noticeChange() = compose.waitForIdle()
+
     @Test
     fun theNavigationBar_marksTheCurrentScreenAndLeadsToTheOthers() {
         var current by mutableStateOf(MainDestination.DASHBOARD)
@@ -95,11 +98,13 @@ class SharedComponentsTest : ScreenTest() {
             failed = true
             loaded = false
         }
+        noticeChange()
         compose.mainClock.advanceTimeBy(FADING)
         compose.runOnUiThread {
             failed = false
             loaded = true
         }
+        noticeChange()
         compose.mainClock.advanceTimeBy(FADING)
         compose.onNode(isSpoken).assert(hasContentDescription(text(R.string.msg_loaded)))
 
@@ -112,6 +117,7 @@ class SharedComponentsTest : ScreenTest() {
         show { }
         compose.mainClock.autoAdvance = false
         compose.runOnIdle { toaster.success("Saved") }
+        noticeChange()
         compose.mainClock.advanceTimeBy(FADING)
         compose.onNodeWithText("Saved").assertIsDisplayed()
         compose.mainClock.advanceTimeBy(SHORT_TOAST)
@@ -124,6 +130,7 @@ class SharedComponentsTest : ScreenTest() {
         show { }
         compose.mainClock.autoAdvance = false
         compose.runOnIdle { toaster.failure("Not saved", "Try again") { retries++ } }
+        noticeChange()
         compose.mainClock.advanceTimeBy(SHORT_TOAST + FADING)
         compose.onNodeWithText("Not saved").assertIsDisplayed()
         compose.mainClock.advanceTimeBy(TOAST_WITH_BUTTON - SHORT_TOAST)
