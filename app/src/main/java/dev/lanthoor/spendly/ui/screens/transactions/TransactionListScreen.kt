@@ -6,9 +6,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,10 +39,14 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
@@ -73,6 +80,9 @@ import dev.lanthoor.spendly.ui.screens.transactions.components.FilterSheet
 import dev.lanthoor.spendly.ui.screens.transactions.components.SmsReviewCard
 import dev.lanthoor.spendly.ui.screens.transactions.components.SmsReviewFinishedCard
 import dev.lanthoor.spendly.ui.screens.transactions.components.label
+import kotlinx.coroutines.delay
+
+private const val FOUND_PAUSE_MILLIS = 1_000L
 
 private enum class OpenSheet { FILTERS, CATEGORIES }
 
@@ -197,13 +207,7 @@ private fun TransactionList(
     onOpenTransaction: (RecentTransaction) -> Unit
 ) {
     if (state.transactions.isEmpty() && filters.isActive) {
-        EmptyState(
-            icon = SpendlyIcons.Search,
-            title = stringResource(R.string.empty_no_matching_transactions_title),
-            description = stringResource(R.string.empty_no_matching_transactions_desc)
-        ) {
-            SecondaryButton(stringResource(R.string.button_clear_filters), viewModel::clearAllFilters)
-        }
+        NoMatches(filters, onClearSearch = { viewModel.setQuery("") }, onClearAll = viewModel::clearAllFilters)
         return
     }
     val categories = remember(state.allCategories) { state.allCategories.associateBy { it.id } }
@@ -218,8 +222,13 @@ private fun TransactionList(
     }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = floatingBarPadding()) {
-        if (!filters.isActive) {
-            item(key = "review") {
+        // One item whatever it holds, so that the list never keeps what is new at its top out of sight
+        item(key = "top") {
+            // Not without height, or the list would hold its place by the item below
+            Spacer(Modifier.height(1.dp))
+            if (filters.isActive) {
+                FoundCount(state.transactions.size)
+            } else {
                 val cardModifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp)
                 when (val review = state.review) {
                     is SmsReviewState.Waiting -> SmsReviewCard(
@@ -257,6 +266,57 @@ private fun TransactionList(
             }
         }
     }
+}
+
+/** Says what to change, which depends on whether search words, filters or both are hiding everything. */
+@Composable
+private fun NoMatches(filters: TransactionFilters, onClearSearch: () -> Unit, onClearAll: () -> Unit) {
+    val hasQuery = filters.query.isNotBlank()
+    val isSearchOnly = hasQuery && !filters.hasSheetFilters
+    EmptyState(
+        icon = SpendlyIcons.Search,
+        title = stringResource(R.string.empty_no_matching_transactions_title),
+        description = stringResource(
+            when {
+                isSearchOnly -> R.string.empty_no_matching_search_desc
+                hasQuery -> R.string.empty_no_matching_search_and_filters_desc
+                else -> R.string.empty_no_matching_transactions_desc
+            }
+        ),
+        // Stays above the keyboard, where its button can be reached while still typing
+        modifier = Modifier.imePadding(),
+        isAnnounced = true
+    ) {
+        if (isSearchOnly) {
+            SecondaryButton(stringResource(R.string.cd_clear_search), onClearSearch)
+        } else {
+            SecondaryButton(stringResource(R.string.button_clear_filters), onClearAll)
+        }
+    }
+}
+
+/** How many transactions the search and filters leave. */
+@Composable
+private fun FoundCount(count: Int) {
+    val found = pluralStringResource(R.plurals.transactions_found, count, count)
+    // Said once typing pauses, rather than after every letter
+    var spoken by remember { mutableStateOf("") }
+    LaunchedEffect(found) {
+        delay(FOUND_PAUSE_MILLIS)
+        spoken = found
+    }
+    Text(
+        text = found,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp)
+            .clearAndSetSemantics {
+                contentDescription = spoken
+                liveRegion = LiveRegionMode.Polite
+            }
+    )
 }
 
 @Composable

@@ -1,6 +1,7 @@
 package dev.lanthoor.spendly.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,6 +33,8 @@ import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.ui.theme.SpendlyTheme
 import kotlinx.coroutines.delay
 
+private val ROOM_FOR_ICON = 320.dp
+
 /** Centred message for a screen with nothing to list, or one that couldn't load. */
 @Composable
 fun EmptyState(
@@ -40,6 +43,8 @@ fun EmptyState(
     description: String,
     modifier: Modifier = Modifier,
     isError: Boolean = false,
+    /** A screen reader says the title when it appears, as it always does for an error. */
+    isAnnounced: Boolean = false,
     /** A screen reader says the title of an error when it appears, and again each time this changes. */
     spoken: Int = 0,
     /** Sits at the top and scrolls with the rest, which then follows it instead of being centred. */
@@ -47,51 +52,57 @@ fun EmptyState(
     action: (@Composable () -> Unit)? = null
 ) {
     val scheme = MaterialTheme.colorScheme
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = if (header == null) Arrangement.Center else Arrangement.spacedBy(48.dp)
-    ) {
-        header?.invoke()
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        // With little height, as above a keyboard, the words matter more than the picture
+        val hasRoomForIcon = maxHeight >= ROOM_FOR_ICON
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 36.dp)
-                .padding(bottom = 90.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = if (header == null) Arrangement.Center else Arrangement.spacedBy(48.dp)
         ) {
-            IconTile(
-                icon = icon,
-                size = 76.dp,
-                tint = if (isError) scheme.error else scheme.primary,
-                background = if (isError) scheme.errorContainer else scheme.primaryContainer
-            )
-            // A screen reader speaks a live region that appears, so a new one says it again
-            key(spoken) {
+            header?.invoke()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 36.dp)
+                    .padding(bottom = 90.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (hasRoomForIcon) {
+                    IconTile(
+                        icon = icon,
+                        size = 76.dp,
+                        tint = if (isError) scheme.error else scheme.primary,
+                        background = if (isError) scheme.errorContainer else scheme.primaryContainer
+                    )
+                }
+                // A screen reader speaks a live region that appears, so a new one says it again
+                key(spoken) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = scheme.onBackground,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .padding(top = if (hasRoomForIcon) 20.dp else 4.dp)
+                            .semantics {
+                                heading()
+                                if (isError || isAnnounced) liveRegion = LiveRegionMode.Polite
+                            }
+                    )
+                }
                 Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = scheme.onBackground,
+                    text = description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
-                        .padding(top = 20.dp)
-                        .semantics {
-                            heading()
-                            if (isError) liveRegion = LiveRegionMode.Polite
-                        }
+                        .padding(top = 8.dp, bottom = 22.dp)
+                        .widthIn(max = 420.dp)
                 )
+                action?.invoke()
             }
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .padding(top = 8.dp, bottom = 22.dp)
-                    .widthIn(max = 420.dp)
-            )
-            action?.invoke()
         }
     }
 }
