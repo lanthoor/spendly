@@ -71,6 +71,10 @@ internal fun ScenePicture(playing: PlayingScene, modifier: Modifier = Modifier) 
             Scene.JUGGLE -> R.string.cd_scene_juggle
             Scene.KITE -> R.string.cd_scene_kite
             Scene.HIDE_AND_SEEK -> R.string.cd_scene_hide_and_seek
+            Scene.SEESAW -> R.string.cd_scene_seesaw
+            Scene.UMBRELLA -> R.string.cd_scene_umbrella
+            Scene.BOARD_GAME -> R.string.cd_scene_board_game
+            Scene.CARROT_TOWER -> R.string.cd_scene_carrot_tower
         }
     )
     Canvas(

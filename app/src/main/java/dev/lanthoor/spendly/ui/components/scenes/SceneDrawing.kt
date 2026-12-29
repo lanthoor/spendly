@@ -9,7 +9,9 @@ import dev.lanthoor.spendly.ui.screens.dashboard.race.HareCoat
 import dev.lanthoor.spendly.ui.screens.dashboard.race.HareShade
 import dev.lanthoor.spendly.ui.screens.dashboard.race.RaceMood
 import dev.lanthoor.spendly.ui.screens.dashboard.race.SceneColors
+import dev.lanthoor.spendly.ui.screens.dashboard.race.TortoiseSkin
 import dev.lanthoor.spendly.ui.screens.dashboard.race.at
+import dev.lanthoor.spendly.ui.screens.dashboard.race.box
 import dev.lanthoor.spendly.ui.screens.dashboard.race.drawHareFace
 import dev.lanthoor.spendly.ui.screens.dashboard.race.drawSittingHareBody
 import dev.lanthoor.spendly.ui.screens.dashboard.race.drawTortoise
@@ -19,7 +21,10 @@ import dev.lanthoor.spendly.ui.screens.dashboard.race.line
 import dev.lanthoor.spendly.ui.screens.dashboard.race.oval
 import dev.lanthoor.spendly.ui.screens.dashboard.race.path
 import dev.lanthoor.spendly.ui.screens.dashboard.race.stroke
+import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.sin
+import kotlin.math.tan
 
 /** A scene is drawn in units: this wide and tall, with the ground at y 118. */
 internal const val SCENE_WIDTH = 240f
@@ -28,6 +33,9 @@ internal const val SCENE_HEIGHT = 130f
 private const val SITTING_Y = 117.5f
 private const val STANDING_PHASE = 0.15f
 private const val FOOT_ABOVE_GROUND = 4.7f
+private const val SEESAW_Y = 102f
+private const val RAIN_DROPS = 7
+private const val BOARD_SQUARES = 6
 
 private val Gold = Color(0xFFF6CF74)
 private val GoldDark = Color(0xFFE0AE45)
@@ -45,16 +53,27 @@ internal fun DrawScope.drawScene(scene: Scene, seconds: Float, colors: SceneColo
         Scene.JUGGLE -> drawJuggling(seconds)
         Scene.KITE -> drawKite(seconds, colors)
         Scene.HIDE_AND_SEEK -> drawHideAndSeek(seconds)
+        Scene.SEESAW -> drawSeesaw(seconds)
+        Scene.UMBRELLA -> drawUmbrella(seconds, colors)
+        Scene.BOARD_GAME -> drawBoardGame(seconds)
+        Scene.CARROT_TOWER -> drawCarrotTower(seconds)
     }
 }
 
 /** A tortoise standing still, [size] times as large as in the race. A negative [facing] looks left. */
-private fun DrawScope.standingTortoise(x: Float, size: Float, facing: Float, face: Face, seconds: Float) {
+private fun DrawScope.standingTortoise(
+    x: Float,
+    size: Float,
+    facing: Float,
+    face: Face,
+    seconds: Float,
+    feet: Float = GROUND_Y
+) {
     val mood = when (face) {
         Face.SULK -> RaceMood.EXPENSES_AHEAD
         else -> RaceMood.COMFORTABLE
     }
-    at(x, GROUND_Y - FOOT_ABOVE_GROUND * size, scaleX = size * facing, scaleY = size) {
+    at(x, feet - FOOT_ABOVE_GROUND * size, scaleX = size * facing, scaleY = size) {
         drawTortoise(STANDING_PHASE, seconds, mood)
     }
 }
@@ -154,7 +173,94 @@ private fun DrawScope.drawHideAndSeek(seconds: Float) {
     standingTortoise(124f, 1.75f, facing = looking, Face.CALM, seconds)
 }
 
+/** The tortoise steps on the low-slung end of a seesaw, and the hare shoots up. */
+private fun DrawScope.drawSeesaw(seconds: Float) {
+    val tilt = seesawTilt(seconds)
+    val flight = hareFlight(seconds)
+    val slope = tan(tilt * PI.toFloat() / 180f)
+    // The tortoise walks up to the left end, then stands on it
+    val step = between(seconds, 0.3f, 1.4f)
+    val tortoiseX = 28f + 36f * step
+    val feet = if (step < 1f) GROUND_Y else SEESAW_Y - 3f - 56f * slope
+    drawPath(ScenePaths.fulcrum, GoldDark)
+    at(120f, SEESAW_Y, tilt) { stroke(Gold, 5f, -74f, 0f, 74f, 0f) }
+    standingTortoise(tortoiseX, 1.15f, facing = 1f, Face.CALM, seconds, feet)
+    at(170f, SEESAW_Y - 3f + 50f * slope - flight, -0.5f * flight) {
+        sittingHare(
+            face = if (seconds > 1.6f) Face.SCARED else Face.CALM,
+            seconds = seconds,
+            ears = -0.8f * flight
+        )
+    }
+}
+
+/** It rains on the hare only, while the tortoise holds an umbrella. */
+private fun DrawScope.drawUmbrella(seconds: Float, colors: SceneColors) {
+    val cloud = 40f + 24f * between(seconds, 0f, 1.4f)
+    at(cloud, 22f) {
+        oval(-12f, 4f, 13f, 9f, colors.dust)
+        oval(2f, -2f, 15f, 12f, colors.dust)
+        oval(16f, 5f, 12f, 8f, colors.dust)
+    }
+    if (seconds > 1.2f) {
+        repeat(RAIN_DROPS) { index ->
+            val fall = (seconds * 1.6f + index * 0.37f) % 1f
+            at(cloud - 18f + 6f * index, 34f + 62f * fall) { stroke(KiteBlue, 2f, 0f, 0f, -1.5f, 6f) }
+        }
+    }
+    at(62f, SITTING_Y, scaleX = 1.15f, scaleY = 1.15f) {
+        val wet = between(seconds, 1.4f, 2.6f)
+        sittingHare(if (wet > 0.5f) Face.SULK else Face.CALM, seconds, tilt = 12f * wet, ears = 70f * wet)
+    }
+    standingTortoise(168f, 1.35f, facing = -1f, Face.CALM, seconds)
+    stroke(Gold, 2.4f, 150f, 100f, 164f, 46f)
+    drawPath(ScenePaths.umbrella, Gold)
+    line(ScenePaths.umbrellaRibs, GoldDark, 1.2f)
+}
+
+/** They play a board game. The tortoise takes ages, and the hare taps its foot. */
+private fun DrawScope.drawBoardGame(seconds: Float) {
+    at(56f, SITTING_Y, scaleX = 1.2f, scaleY = 1.2f) {
+        val waited = between(seconds, 1.5f, 2.5f)
+        sittingHare(if (waited > 0.5f) Face.SULK else Face.CALM, seconds, tilt = 8f * waited)
+        val tap = if (seconds < SCENE_SECONDS) abs(sin(seconds * 8f)) else 1f
+        at(12f, -4f, -28f * tap * waited) { box(0f, -2.6f, 15f, 5.2f, 2.6f, HareCoat) }
+    }
+    standingTortoise(186f, 1.3f, facing = -1f, Face.CALM, seconds)
+    box(96f, 100f, 48f, 7f, 2f, Gold)
+    repeat(BOARD_SQUARES) { if (it % 2 == 0) box(96f + 8f * it, 100f, 8f, 7f, 0f, GoldDark) }
+    stroke(GoldDark, 4f, 102f, 108f, 100f, 117f, 138f, 108f, 140f, 117f)
+    oval(104f, 96f, 4f, 4f, KiteBlue)
+    oval(122f, 96f, 4f, 4f, Color.White)
+    // The tortoise's piece, hovering while it thinks
+    val hover = sin(seconds * 1.3f)
+    stroke(TortoiseSkin, 6f, 172f, 103f, 154f, 88f, 136f + 5f * hover, 72f - 3f * abs(hover))
+    oval(134f + 5f * hover, 68f - 3f * abs(hover), 4f, 4f, Color.White)
+}
+
+/** The hare stacks carrots into a tower while the tortoise watches, and it falls. */
+private fun DrawScope.drawCarrotTower(seconds: Float) {
+    val fallen = seconds > 3.4f
+    at(56f, SITTING_Y, scaleX = 1.2f, scaleY = 1.2f) {
+        sittingHare(
+            face = if (fallen) Face.SCARED else Face.CALM,
+            seconds = seconds,
+            ears = if (fallen) -24f else 0f,
+            handY = if (seconds < 2.4f) -22f - 6f * abs(sin(seconds * 8f)) else -16f
+        )
+    }
+    standingTortoise(190f, 1.25f, facing = -1f, Face.CALM, seconds)
+    repeat(TOWER_CARROTS) { index ->
+        val spot = towerCarrot(index, seconds) ?: return@repeat
+        val turn = if (fallen) 27f * (index % 3 - 1) else 0f
+        at(spot.x, spot.y, turn) { at(-11f, 0f) { drawWholeCarrot() } }
+    }
+}
+
 private object ScenePaths {
+    val fulcrum = path("M120 102L132 117H108z")
+    val umbrella = path("M128 52C132 28 196 24 202 50Q190 42 178 49Q166 41 154 49Q142 42 128 52z")
+    val umbrellaRibs = path("M165 30Q154 36 154 49M165 30Q178 36 178 49")
     val kite = path("M0 -20L13 -3L0 18L-13 -3z")
     val kiteSticks = path("M0 -20V18M-13 -3H13")
     val kiteTail = path("M0 18Q-10 24 -5 29T3 38Q6 42 2 46")

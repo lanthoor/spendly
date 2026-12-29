@@ -19,7 +19,11 @@ class EmptySceneTest : ScreenTest() {
         R.string.cd_scene_nap,
         R.string.cd_scene_juggle,
         R.string.cd_scene_kite,
-        R.string.cd_scene_hide_and_seek
+        R.string.cd_scene_hide_and_seek,
+        R.string.cd_scene_seesaw,
+        R.string.cd_scene_umbrella,
+        R.string.cd_scene_board_game,
+        R.string.cd_scene_carrot_tower
     ).map { text(it) }
 
     private fun openPage(height: Int) = show {

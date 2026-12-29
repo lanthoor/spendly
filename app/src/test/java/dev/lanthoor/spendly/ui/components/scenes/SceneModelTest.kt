@@ -4,6 +4,7 @@ import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -31,6 +32,25 @@ class SceneModelTest {
         assertEquals(0f, between(0f, start = 1f, end = 3f), 0.001f)
         assertEquals(0.5f, between(2f, start = 1f, end = 3f), 0.001f)
         assertEquals(1f, between(SCENE_SECONDS, start = 1f, end = 3f), 0.001f)
+    }
+
+    @Test
+    fun `the seesaw tips and throws the hare, which lands again`() {
+        assertEquals(14f, seesawTilt(0f), 0.001f)
+        assertEquals(-14f, seesawTilt(SCENE_SECONDS), 0.001f)
+        assertEquals(0f, hareFlight(1f), 0.001f)
+        assertTrue(hareFlight(2.5f) > 15f)
+        assertEquals(0f, hareFlight(SCENE_SECONDS), 0.001f)
+    }
+
+    @Test
+    fun `the carrot tower goes up one at a time and ends in a pile`() {
+        assertNull(towerCarrot(5, 0f))
+        val stacked = List(TOWER_CARROTS) { towerCarrot(it, 2.2f)!! }
+        stacked.zipWithNext().forEach { (below, above) -> assertTrue(above.y < below.y) }
+
+        val fallen = List(TOWER_CARROTS) { towerCarrot(it, SCENE_SECONDS)!! }
+        assertTrue(fallen.all { it.y > 100f })
     }
 
     @Test
