@@ -29,6 +29,10 @@ Optional commands:
 ./gradlew connectedAndroidTest
 ```
 
+Screen tests go in `app/src/test` and run with Robolectric as part of `./gradlew test`, which also counts them
+for coverage. Put one in `app/src/androidTest` only when it needs a real device, such as for the camera,
+real animation or TalkBack. Code that both use goes in `app/src/sharedTest`.
+
 ## Commit and PR Guidelines
 
 - Use Conventional Commits (for example: `feat: ...`, `fix: ...`, `docs: ...`).
