@@ -51,6 +51,9 @@ internal fun DrawScope.drawFriends(colors: SceneColors, seconds: Float?) {
     }
 }
 
+/** A whole carrot, its leaves at x 0 and its tip to the right. */
+internal fun DrawScope.drawWholeCarrot() = drawCarrot(FriendsPaths.wholeCarrot, FriendsPaths.wholeCarrotLines)
+
 private fun DrawScope.drawCarrot(body: Path, lines: Path) {
     line(FriendsPaths.leaves, LeafDark, 2.2f)
     line(FriendsPaths.middleLeaf, LeafLight, 2.2f)
@@ -62,7 +65,13 @@ private fun wagAngle(time: Float, seconds: Float): Float = -10f + 22f * pulse(ti
 
 /** Faces right, with the ground at y 0. */
 private fun DrawScope.drawSittingHare(time: Float) {
-    at(-17f, -9f, wagAngle(time, 0.9f)) { oval(-3f, -1f, 5.4f, 5f, Color.White) }
+    drawSittingHareBody(wagAngle(time, 0.9f))
+    drawSittingHareChewing(time)
+}
+
+/** A sitting hare without head and arms. Faces right, with the ground at y 0. */
+internal fun DrawScope.drawSittingHareBody(tailAngle: Float) {
+    at(-17f, -9f, tailAngle) { oval(-3f, -1f, 5.4f, 5f, Color.White) }
     box(6f, -5f, 19f, 5f, 2.5f, HareShade)
     drawPath(FriendsPaths.hareBody, HareCoat)
     drawPath(FriendsPaths.hareBelly, HareLight)
@@ -70,7 +79,9 @@ private fun DrawScope.drawSittingHare(time: Float) {
     line(FriendsPaths.hareHaunchLine, Color(0xFFBE9468), 1.2f)
     box(-3f, -5.2f, 22f, 5.2f, 2.6f, HareCoat)
     oval(16f, -2.4f, 2.6f, 2f, HareLight)
+}
 
+private fun DrawScope.drawSittingHareChewing(time: Float) {
     val chew = pulse(time, 0.42f)
     at(5f, -40f + 0.9f * chew, 1.6f * chew) {
         at(1f, -4f) { drawHareFace(earAngle = 0f, farEarAngle = 0f, face = Face.CALM, time = time) }

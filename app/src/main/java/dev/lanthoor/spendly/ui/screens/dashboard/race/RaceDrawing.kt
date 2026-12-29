@@ -50,7 +50,7 @@ internal class SceneColors(
     val dust: Color
 )
 
-internal enum class Face { CALM, STRAIN, SCARED, TAUNT, SULK }
+internal enum class Face { CALM, STRAIN, SCARED, TAUNT, SULK, ASLEEP }
 
 internal fun DrawScope.line(path: Path, color: Color, width: Float) =
     drawPath(path, color, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
@@ -260,11 +260,12 @@ internal fun DrawScope.drawHareFace(earAngle: Float, farEarAngle: Float, face: F
             oval(2f, 1.5f, 2.8f, 2f, Blush)
         }
 
+        Face.ASLEEP -> line(RacePaths.hareSmile, Outline, 1.2f)
         else -> drawGritMouth(12f, 3.5f)
     }
 }
 
-private fun DrawScope.drawTortoise(phase: Float, time: Float, mood: RaceMood) {
+internal fun DrawScope.drawTortoise(phase: Float, time: Float, mood: RaceMood) {
     val isDashing = mood == RaceMood.CLOSE
     val sway = pulse(phase, 1f)
     drawTortoiseLeg(-13f, tortoiseLeg(phase + 0.25f, isDashing), TortoiseShade)
@@ -323,6 +324,7 @@ internal fun DrawScope.drawTortoiseFace(face: Face, time: Float) {
         }
 
         Face.SULK -> curve(11.5f, 0.5f, 14.5f, -2.5f, 17.5f, 0.5f, 1.5f)
+        Face.ASLEEP -> line(RacePaths.tortoiseSmile, Outline, 1.3f)
         else -> drawGritMouth(15f, -1.5f)
     }
 }
@@ -341,6 +343,7 @@ private fun DrawScope.drawEye(x: Float, y: Float, face: Face, time: Float) {
     when (face) {
         Face.STRAIN -> stroke(Outline, 2f, x - 3, y - 3.5f, x + 2, y, x - 3, y + 3.5f)
         Face.TAUNT -> curve(x - 3, y + 1.5f, x, y - 4f, x + 3, y + 1.5f, 2f)
+        Face.ASLEEP -> curve(x - 3, y - 0.5f, x, y + 3f, x + 3, y - 0.5f, 1.6f)
         Face.SCARED -> {
             oval(x, y, 4f, 4.4f, Color.White)
             oval(x + 1, y, 1.7f, 1.9f, Outline)

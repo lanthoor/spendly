@@ -30,7 +30,6 @@ import dev.lanthoor.spendly.ui.components.LoadingIndicator
 import dev.lanthoor.spendly.ui.components.MonthBar
 import dev.lanthoor.spendly.ui.components.PrimaryButton
 import dev.lanthoor.spendly.ui.components.SegmentedControl
-import dev.lanthoor.spendly.ui.components.SpendlyIcons
 import dev.lanthoor.spendly.ui.components.SpokenRecovery
 import dev.lanthoor.spendly.ui.components.floatingBarPadding
 import dev.lanthoor.spendly.ui.screens.analytics.components.CategoryChangesCard
@@ -73,7 +72,6 @@ fun AnalyticsScreen(onAddTransaction: (YearMonth?) -> Unit, viewModel: Analytics
 
             is AnalyticsUiState.Success -> if (current.result.isEmpty) {
                 EmptyState(
-                    icon = SpendlyIcons.Analytics,
                     title = emptyTitle(current.result),
                     description = stringResource(R.string.msg_add_transactions_for_analytics),
                     modifier = Modifier.padding(floatingBarPadding()),

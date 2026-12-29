@@ -79,7 +79,6 @@ fun AccountListScreen(onBack: () -> Unit, viewModel: AccountViewModel = hiltView
 
             is AccountListState.Success -> if (current.accounts.isEmpty()) {
                 EmptyState(
-                    icon = SpendlyIcons.Bank,
                     title = stringResource(R.string.label_no_accounts_yet),
                     description = stringResource(R.string.msg_no_accounts_yet)
                 ) {
