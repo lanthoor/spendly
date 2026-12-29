@@ -61,6 +61,8 @@ configure<ApplicationExtension> {
         animationsDisabled = true
         // Lets unit tests reach code that writes to the Android log
         unitTests.isReturnDefaultValues = true
+        // Robolectric draws screens in unit tests, with the app's own strings and themes
+        unitTests.isIncludeAndroidResources = true
     }
 
     signingConfigs {
@@ -191,6 +193,11 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.junit)
+    testImplementation(libs.androidx.espresso.core)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
@@ -209,6 +216,14 @@ dependencies {
 // Jacoco configuration
 jacoco {
     toolVersion = "0.8.12"
+}
+
+// Robolectric loads classes itself, and JaCoCo only counts them when told to
+tasks.withType<Test>().configureEach {
+    extensions.configure(JacocoTaskExtension::class) {
+        isIncludeNoLocationClasses = true
+        excludes = listOf("jdk.*", "sun.*", "org.jcp.*")
+    }
 }
 
 // Task to generate coverage report from unit tests only (no AVD required)

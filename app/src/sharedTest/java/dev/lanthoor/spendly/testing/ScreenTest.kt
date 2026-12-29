@@ -29,6 +29,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.lanthoor.spendly.core.model.preferences.AppColorScheme
 import dev.lanthoor.spendly.core.model.preferences.AppTheme
@@ -39,10 +40,12 @@ import dev.lanthoor.spendly.ui.theme.SpendlyTheme
 import kotlinx.coroutines.awaitCancellation
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
 
 private const val WAIT_MILLIS = 5_000L
 
 /** Shows one screen with made-up data and uses it the way a person does: by what can be read and tapped. */
+@RunWith(AndroidJUnit4::class)
 abstract class ScreenTest {
     protected val app = InstrumentationRegistry.getInstrumentation().targetContext
 
