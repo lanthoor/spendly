@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -84,19 +85,7 @@ private fun DashboardContent(
     onOpenTransaction: (RecentTransaction) -> Unit
 ) {
     val sidePadding = Modifier.padding(horizontal = 16.dp)
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = floatingBarPadding(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item(key = "hero") { HeroCarousel(state.overview, month) }
-        item(key = "budgets") {
-            if (state.budgets.isEmpty()) {
-                TopSpendingCard(state.overview.categoryChanges, month, onNavigateToBudgets, sidePadding)
-            } else {
-                BudgetsCard(state.budgets, state.overview.overallPace, onNavigateToBudgets, sidePadding)
-            }
-        }
+    val recent: LazyListScope.() -> Unit = {
         item(key = "recent") {
             RecentCard(
                 transactions = state.recentTransactions.take(RECENT_SHOWN),
@@ -109,5 +98,22 @@ private fun DashboardContent(
                 modifier = sidePadding
             )
         }
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = floatingBarPadding(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item(key = "hero") { HeroCarousel(state.overview, month) }
+        // With nothing to list, the way to add comes first, beside the picture of an empty month
+        if (state.recentTransactions.isEmpty()) recent()
+        item(key = "budgets") {
+            if (state.budgets.isEmpty()) {
+                TopSpendingCard(state.overview.categoryChanges, month, onNavigateToBudgets, sidePadding)
+            } else {
+                BudgetsCard(state.budgets, state.overview.overallPace, onNavigateToBudgets, sidePadding)
+            }
+        }
+        if (state.recentTransactions.isNotEmpty()) recent()
     }
 }

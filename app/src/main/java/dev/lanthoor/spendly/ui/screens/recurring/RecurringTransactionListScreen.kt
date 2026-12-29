@@ -89,7 +89,7 @@ fun RecurringTransactionListScreen(
                     title = stringResource(R.string.title_no_recurring),
                     description = stringResource(R.string.msg_no_recurring)
                 ) {
-                    PrimaryButton(stringResource(R.string.button_add_one), viewModel::openNew)
+                    PrimaryButton(stringResource(R.string.button_add_a_recurring), viewModel::openNew)
                 }
             } else {
                 Months(current, viewModel::open)

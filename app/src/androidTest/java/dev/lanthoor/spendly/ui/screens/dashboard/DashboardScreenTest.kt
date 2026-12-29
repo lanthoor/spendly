@@ -4,7 +4,6 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.finance.RecentTransaction
-import dev.lanthoor.spendly.core.ui.format.formatMonthName
 import dev.lanthoor.spendly.core.ui.format.formatMonthYear
 import dev.lanthoor.spendly.core.ui.format.formatRupees
 import dev.lanthoor.spendly.core.ui.format.formatShortMonth
@@ -158,10 +157,10 @@ class DashboardScreenTest : ScreenTest() {
         sees(text(R.string.cd_race_friends), text(R.string.empty_no_transactions_title))
         sees(text(R.string.msg_nothing_spent))
         scrollTo(text(R.string.button_add_a_transaction))
-        sees(text(R.string.msg_nothing_added_in, formatMonthName(month)))
+        sees(text(R.string.msg_no_data_in_month, formatMonthYear(month)))
         tap(text(R.string.button_add_a_transaction))
-        tap(text(R.string.button_see_all))
-        assertEquals(listOf("add to $month", "transactions"), visited)
+        doesNotSee(text(R.string.button_see_all))
+        assertEquals(listOf("add to $month"), visited)
     }
 
     @Test

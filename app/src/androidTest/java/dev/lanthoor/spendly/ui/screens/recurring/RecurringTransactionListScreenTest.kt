@@ -106,7 +106,7 @@ class RecurringTransactionListScreenTest : ScreenTest() {
     fun withoutAny_oneCanBeAdded() {
         open(FakeRecurring())
         sees(text(R.string.title_no_recurring))
-        tap(text(R.string.button_add_one))
+        tap(text(R.string.button_add_a_recurring))
         sees(text(R.string.title_add_recurring))
     }
 

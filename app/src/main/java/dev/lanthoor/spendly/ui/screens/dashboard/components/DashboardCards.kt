@@ -13,12 +13,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.finance.BudgetWithProgress
 import dev.lanthoor.spendly.core.model.finance.RecentTransaction
 import dev.lanthoor.spendly.core.ui.format.formatMonthName
+import dev.lanthoor.spendly.core.ui.format.formatMonthYear
 import dev.lanthoor.spendly.core.ui.format.formatRupees
 import dev.lanthoor.spendly.core.ui.format.formatShortMonth
 import dev.lanthoor.spendly.core.ui.format.toLocalDate
@@ -163,18 +165,14 @@ fun RecentCard(
     modifier: Modifier = Modifier
 ) {
     SpendlyCard(modifier, contentPadding = PaddingValues(top = 4.dp, bottom = 6.dp)) {
-        CardHeader(
-            title = stringResource(R.string.title_recent),
-            actionLabel = stringResource(R.string.button_see_all),
-            onAction = onSeeAll,
-            modifier = Modifier.padding(horizontal = 16.dp)
-        )
         if (transactions.isEmpty()) {
             Text(
-                text = stringResource(R.string.msg_nothing_added_in, formatMonthName(month)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                text = stringResource(R.string.msg_no_data_in_month, formatMonthYear(month)),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp)
+                    .semantics { heading() }
             )
             SecondaryButton(
                 text = stringResource(R.string.button_add_a_transaction),
@@ -182,6 +180,13 @@ fun RecentCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
+            )
+        } else {
+            CardHeader(
+                title = stringResource(R.string.title_recent),
+                actionLabel = stringResource(R.string.button_see_all),
+                onAction = onSeeAll,
+                modifier = Modifier.padding(horizontal = 16.dp)
             )
         }
         transactions.forEach { transaction ->
