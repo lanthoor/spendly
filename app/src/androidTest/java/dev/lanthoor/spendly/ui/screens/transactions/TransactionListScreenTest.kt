@@ -5,16 +5,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
 import dev.lanthoor.spendly.core.ui.format.formatDate
@@ -58,14 +64,18 @@ class TransactionListScreenTest : ScreenTest() {
     private val opened = mutableListOf<Long>()
     private var added = 0
 
-    private fun open(expenses: ExpenseRepository, incomes: FakeIncomes = FakeIncomes()): TransactionListViewModel {
+    private fun viewModel(expenses: ExpenseRepository, incomes: FakeIncomes): TransactionListViewModel {
         val details = FakeAiDetails()
-        val viewModel = TransactionListViewModel(
+        return TransactionListViewModel(
             expenses, incomes, FakeCategories(), FakeAccounts(), preferences, details,
             EnrichSmsTransactionsUseCase(
                 FakeCategories(), expenses, incomes, preferences, details, ai, AiEnrichmentEngine()
             )
         )
+    }
+
+    private fun open(expenses: ExpenseRepository, incomes: FakeIncomes = FakeIncomes()): TransactionListViewModel {
+        val viewModel = viewModel(expenses, incomes)
         show {
             TransactionListScreen(
                 onAddTransaction = { added++ },
@@ -77,6 +87,24 @@ class TransactionListScreenTest : ScreenTest() {
     }
 
     private fun openUsual() = open(FakeExpenses(dinner, metro), FakeIncomes(salary))
+
+    @Test
+    fun aShortWindow_putsTheSearchFieldBesideTheTitle_andKeepsTheFilters() {
+        val viewModel = viewModel(FakeExpenses(dinner, metro), FakeIncomes(salary))
+        show {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(640.dp, 360.dp))) {
+                TransactionListScreen(onAddTransaction = {}, onOpenTransaction = {}, viewModel = viewModel)
+            }
+        }
+
+        val title = compose.onNodeWithText(text(R.string.nav_transactions)).getUnclippedBoundsInRoot()
+        val search = compose.onNode(hasSetTextAction()).getUnclippedBoundsInRoot()
+        assertTrue(search.left >= title.right && search.top < title.bottom && title.top < search.bottom)
+        sees(text(R.string.label_received), "Dinner")
+        tap(text(R.string.label_received))
+        sees("Salary")
+        doesNotSee("Dinner")
+    }
 
     @Test
     fun search_findsTheCategoryAndTheAccount() {

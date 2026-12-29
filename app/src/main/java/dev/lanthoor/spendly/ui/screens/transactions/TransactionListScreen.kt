@@ -4,17 +4,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -37,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
@@ -84,6 +89,9 @@ import kotlinx.coroutines.delay
 
 private const val FOUND_PAUSE_MILLIS = 1_000L
 
+/** A window lower than this, such as a phone on its side, has little room left for the list. */
+private val SHORT_WINDOW = 480.dp
+
 private enum class OpenSheet { FILTERS, CATEGORIES }
 
 /** Every expense and income by day, with search and filters. */
@@ -103,59 +111,77 @@ fun TransactionListScreen(
 
     EnrichmentToasts(viewModel)
 
-    Column(modifier.fillMaxSize()) {
-        MainTitleBar(stringResource(R.string.nav_transactions)) {
+    BoxWithConstraints(modifier) {
+        val isShort = maxHeight < SHORT_WINDOW
+        // The keyboard leaves a short window room for little but the search field and what it finds
+        val isTyping = isShort && WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        // A short window has no row to spare for the title, so the search field shares it
+        val isSearchInTitleRow = isShort && success?.allTransactions?.isNotEmpty() == true
+
+        val title = stringResource(R.string.nav_transactions)
+        val actions: @Composable () -> Unit = {
             AiDetailsButton(
                 settings = aiSettings,
                 isRunning = isEnriching,
                 onRun = { success?.let { viewModel.enrichTransactions(it.transactions) } }
             )
-            Box {
-                SpendlyIconButton(
-                    icon = SpendlyIcons.Filter,
-                    contentDescription = stringResource(
-                        if (filters.hasSheetFilters) R.string.cd_filter_on else R.string.label_filter
-                    ),
-                    onClick = { openSheet = OpenSheet.FILTERS },
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                if (filters.hasSheetFilters) {
-                    Box(
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .offset(x = (-10).dp, y = 10.dp)
-                            .size(8.dp)
-                            .background(MaterialTheme.colorScheme.tertiary, CircleShape)
+            FilterButton(filters.hasSheetFilters, onClick = { openSheet = OpenSheet.FILTERS })
+        }
+
+        Column(Modifier.fillMaxSize()) {
+            if (!isSearchInTitleRow) MainTitleBar(title) { actions() }
+            val current = state
+            SpokenRecovery(hasFailed = current is TransactionListUiState.Error, hasLoaded = current is TransactionListUiState.Success)
+            when (current) {
+                is TransactionListUiState.Loading ->
+                    LoadingIndicator(message = stringResource(R.string.msg_loading_transactions))
+
+                is TransactionListUiState.Error ->
+                    LoadFailedState(stringResource(R.string.error_loading_transactions), viewModel::refresh)
+
+                is TransactionListUiState.Success -> if (current.allTransactions.isEmpty()) {
+                    EmptyState(
+                        icon = SpendlyIcons.Transactions,
+                        title = stringResource(R.string.empty_no_transactions_title),
+                        description = stringResource(R.string.empty_no_transactions_desc)
+                    ) {
+                        PrimaryButton(stringResource(R.string.button_add_a_transaction), onAddTransaction)
+                    }
+                } else {
+                    Row(
+                        modifier = if (isShort) Modifier.statusBarsPadding().heightIn(min = 52.dp) else Modifier,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (isShort && !isTyping) {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                maxLines = 1,
+                                modifier = Modifier.padding(start = 16.dp).semantics { heading() }
+                            )
+                        }
+                        SearchField(filters.query, viewModel::setQuery, Modifier.weight(1f))
+                        if (isShort && !isTyping) actions()
+                    }
+                    val chips: @Composable () -> Unit = {
+                        FilterChips(
+                            filters = filters,
+                            categories = current.allCategories,
+                            onTypeSelected = viewModel::setTransactionType,
+                            onCategoryClick = { openSheet = OpenSheet.CATEGORIES }
+                        )
+                    }
+                    if (!isShort) chips()
+                    TransactionList(
+                        state = current,
+                        filters = filters,
+                        viewModel = viewModel,
+                        onOpenTransaction = onOpenTransaction,
+                        // In a short window they scroll away with the list, and make way for the keyboard
+                        chips = if (isShort && !isTyping) chips else null
                     )
                 }
-            }
-        }
-        val current = state
-        SpokenRecovery(hasFailed = current is TransactionListUiState.Error, hasLoaded = current is TransactionListUiState.Success)
-        when (current) {
-            is TransactionListUiState.Loading ->
-                LoadingIndicator(message = stringResource(R.string.msg_loading_transactions))
-
-            is TransactionListUiState.Error ->
-                LoadFailedState(stringResource(R.string.error_loading_transactions), viewModel::refresh)
-
-            is TransactionListUiState.Success -> if (current.allTransactions.isEmpty()) {
-                EmptyState(
-                    icon = SpendlyIcons.Transactions,
-                    title = stringResource(R.string.empty_no_transactions_title),
-                    description = stringResource(R.string.empty_no_transactions_desc)
-                ) {
-                    PrimaryButton(stringResource(R.string.button_add_a_transaction), onAddTransaction)
-                }
-            } else {
-                SearchField(filters.query, viewModel::setQuery)
-                FilterChips(
-                    filters = filters,
-                    categories = current.allCategories,
-                    onTypeSelected = viewModel::setTransactionType,
-                    onCategoryClick = { openSheet = OpenSheet.CATEGORIES }
-                )
-                TransactionList(current, filters, viewModel, onOpenTransaction)
             }
         }
     }
@@ -204,9 +230,11 @@ private fun TransactionList(
     state: TransactionListUiState.Success,
     filters: TransactionFilters,
     viewModel: TransactionListViewModel,
-    onOpenTransaction: (RecentTransaction) -> Unit
+    onOpenTransaction: (RecentTransaction) -> Unit,
+    chips: (@Composable () -> Unit)?
 ) {
     if (state.transactions.isEmpty() && filters.isActive) {
+        chips?.invoke()
         NoMatches(filters, onClearSearch = { viewModel.setQuery("") }, onClearAll = viewModel::clearAllFilters)
         return
     }
@@ -221,11 +249,12 @@ private fun TransactionList(
         return stringResource(R.string.two_details, category, account)
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = floatingBarPadding()) {
+    LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = floatingBarPadding()) {
         // One item whatever it holds, so that the list never keeps what is new at its top out of sight
         item(key = "top") {
             // Not without height, or the list would hold its place by the item below
             Spacer(Modifier.height(1.dp))
+            chips?.invoke()
             if (filters.isActive) {
                 FoundCount(state.transactions.size)
             } else {
@@ -347,7 +376,7 @@ private fun DayHeader(day: TransactionDay) {
 }
 
 @Composable
-private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
+private fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
     val label = stringResource(R.string.cd_search_transactions)
@@ -359,7 +388,7 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
         cursorBrush = SolidColor(scheme.primary),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
         decorationBox = { innerField ->
@@ -444,6 +473,28 @@ private fun FilterChips(
             role = Role.Button,
             onClickLabel = stringResource(R.string.action_open_list)
         )
+    }
+}
+
+/** Opens the filters, with a dot while any of them is on. */
+@Composable
+private fun FilterButton(isOn: Boolean, onClick: () -> Unit) {
+    Box {
+        SpendlyIconButton(
+            icon = SpendlyIcons.Filter,
+            contentDescription = stringResource(if (isOn) R.string.cd_filter_on else R.string.label_filter),
+            onClick = onClick,
+            tint = MaterialTheme.colorScheme.primary
+        )
+        if (isOn) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = (-10).dp, y = 10.dp)
+                    .size(8.dp)
+                    .background(MaterialTheme.colorScheme.tertiary, CircleShape)
+            )
+        }
     }
 }
 
