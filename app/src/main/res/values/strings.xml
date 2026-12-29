@@ -56,6 +56,12 @@
     <string name="empty_no_transactions_desc">Add your first expense or income to get started.</string>
     <string name="empty_no_matching_transactions_title">No matching transactions</string>
     <string name="empty_no_matching_transactions_desc">Try different dates, types or categories.</string>
+    <string name="empty_no_matching_search_desc">Try other words, or check the spelling.</string>
+    <string name="empty_no_matching_search_and_filters_desc">Try other words, or different dates, types or categories.</string>
+    <plurals name="transactions_found">
+        <item quantity="one">%1$d transaction found</item>
+        <item quantity="other">%1$d transactions found</item>
+    </plurals>
     <string name="error_loading_transactions">Couldn’t load your transactions</string>
 
     <!-- Progress / status strings -->
@@ -430,7 +436,7 @@
 
     <!-- Transactions -->
     <string name="msg_loading_transactions">Loading transactions</string>
-    <string name="hint_search_transactions">Search shop, note or amount</string>
+    <string name="hint_search_transactions">Search</string>
     <string name="cd_search_transactions">Search transactions</string>
     <string name="cd_clear_search">Clear search</string>
     <string name="cd_filter_on">Filter, on</string>

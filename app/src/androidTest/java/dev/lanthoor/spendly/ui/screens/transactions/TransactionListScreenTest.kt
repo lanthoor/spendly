@@ -8,9 +8,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import dev.lanthoor.spendly.R
@@ -139,14 +141,26 @@ class TransactionListScreenTest : ScreenTest() {
         assertFieldSpeaks(text(R.string.cd_search_transactions), "metro")
         doesNotSee("Dinner")
         sees("Metro")
+        sees(plural(R.plurals.transactions_found, 1, 1))
+        compose.onNodeWithContentDescription(plural(R.plurals.transactions_found, 1, 1)).assertIsDisplayed()
 
         tap(text(R.string.cd_clear_search))
         sees("Dinner")
 
         type(text(R.string.cd_search_transactions), "nothing like this")
-        sees(text(R.string.empty_no_matching_transactions_title))
-        tap(text(R.string.button_clear_filters))
+        sees(text(R.string.empty_no_matching_transactions_title), text(R.string.empty_no_matching_search_desc))
+        tap(text(R.string.cd_clear_search))
         sees("Dinner")
+    }
+
+    @Test
+    fun noMatches_saysWhatToChange() {
+        openUsual()
+        tap(text(R.string.label_received))
+        type(text(R.string.cd_search_transactions), "nothing like this")
+        sees(text(R.string.empty_no_matching_search_and_filters_desc))
+        tap(text(R.string.button_clear_filters))
+        sees("Dinner", "Salary")
     }
 
     @Test
