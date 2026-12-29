@@ -53,6 +53,8 @@ class BudgetListScreenTest : ScreenTest() {
                 BudgetListScreen({}, viewModel)
             }
         }
+        // The add button does nothing until the budgets have loaded, which happens off the main thread
+        doesNotSee(text(R.string.label_loading))
     }
 
     /** Where each line of the text ends, to tell whether a word or an amount was broken. */
