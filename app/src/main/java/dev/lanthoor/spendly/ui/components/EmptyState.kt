@@ -51,11 +51,8 @@ private val SCENE_GAP = 20.dp
 private val SCENE_SIDES = 36.dp
 
 /** Room kept below the button, which the floating navigation bar covers. */
-private val BOTTOM_SPACE = 90.dp
+private val BOTTOM_SPACE = 118.dp
 private val HEADER_GAP = 48.dp
-
-/** The picture gives up this much more, as the floating bar can reach higher than [BOTTOM_SPACE]. */
-private val BAR_CLEARANCE = 28.dp
 
 /**
  * Centred message for a screen with nothing to list, or one that couldn't load. An empty screen has the
@@ -161,7 +158,7 @@ private fun SceneAbove(playing: PlayingScene, height: Density.() -> Int, words: 
         val gap = SCENE_GAP.roundToPx()
         val widest = ((width - SCENE_SIDES.roundToPx() * 2) * SCENE_HEIGHT / SCENE_WIDTH).toInt()
         val tall = pictureHeight(
-            spare = height() - text.height - gap - BAR_CLEARANCE.roundToPx(),
+            spare = height() - text.height - gap,
             tallest = minOf(SCENE_TALLEST.roundToPx(), widest),
             shortest = SCENE_SHORTEST.roundToPx()
         )
