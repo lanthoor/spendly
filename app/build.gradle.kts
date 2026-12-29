@@ -220,6 +220,8 @@ jacoco {
 
 // Robolectric loads classes itself, and JaCoCo only counts them when told to
 tasks.withType<Test>().configureEach {
+    // Screen tests draw for real, so drawing code runs and pictures can be compared
+    systemProperty("robolectric.graphicsMode", "NATIVE")
     extensions.configure(JacocoTaskExtension::class) {
         isIncludeNoLocationClasses = true
         excludes = listOf("jdk.*", "sun.*", "org.jcp.*")
