@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
@@ -54,7 +55,9 @@ class BudgetListScreenTest : ScreenTest() {
             }
         }
         // The add button does nothing until the budgets have loaded, which happens off the main thread
-        doesNotSee(text(R.string.label_loading))
+        val loaded = hasScrollToNodeAction() or hasText(text(R.string.label_no_budgets_configured)) or
+            hasText(text(R.string.error_load_budgets))
+        compose.waitUntil(30_000) { compose.onAllNodes(loaded).fetchSemanticsNodes().isNotEmpty() }
     }
 
     /** Where each line of the text ends, to tell whether a word or an amount was broken. */
