@@ -88,7 +88,8 @@ class DataManagementScreenTest : ScreenTest() {
         override var note: BackupNote? = null
         override fun openOutput(uri: String) = app.contentResolver.openOutputStream(Uri.parse(uri))
         override fun openInput(uri: String) = app.contentResolver.openInputStream(Uri.parse(uri))
-        override fun fileName(uri: String) = Uri.parse(uri).lastPathSegment
+        // Not the last path segment, which is the whole path when the tests run on Windows
+        override fun fileName(uri: String) = Uri.parse(uri).path?.let { File(it).name }
         override fun keepAccess(uri: String) = Unit
         override fun dropAccess(uri: String) = Unit
         override fun delete(uri: String) = Unit
