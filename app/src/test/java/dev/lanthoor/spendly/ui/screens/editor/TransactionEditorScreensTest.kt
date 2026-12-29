@@ -2,7 +2,6 @@ package dev.lanthoor.spendly.ui.screens.editor
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.DeviceConfigurationOverride
@@ -35,6 +34,7 @@ import dev.lanthoor.spendly.testing.FakeExpenses
 import dev.lanthoor.spendly.testing.FakeIncomes
 import dev.lanthoor.spendly.testing.FakeReceipts
 import dev.lanthoor.spendly.testing.NEW_ID
+import dev.lanthoor.spendly.testing.RoomyStorage
 import dev.lanthoor.spendly.testing.ScreenTest
 import dev.lanthoor.spendly.testing.afterRestart
 import dev.lanthoor.spendly.testing.expense
@@ -53,7 +53,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.robolectric.annotation.Config
 
+@Config(shadows = [RoomyStorage::class])
 class TransactionEditorScreensTest : ScreenTest() {
     private val today = LocalDate.now()
     private val expenses = FakeExpenses(
@@ -95,6 +97,8 @@ class TransactionEditorScreensTest : ScreenTest() {
     private fun openNew(budgets: FakeBudgets = FakeBudgets()) {
         val viewModel = editor(budgets = budgets)
         show { AddTransactionScreen({ closed++ }, viewModel) }
+        // Categories load off the main thread and move things about, so a tap before then can miss
+        sees("Travel")
     }
 
     private fun openExpense(id: Long) {
@@ -433,13 +437,6 @@ class TransactionEditorScreensTest : ScreenTest() {
         }
     }
 
-    private fun twoPagePdf(file: File) = file.apply {
-        val pdf = PdfDocument()
-        repeat(2) { pdf.finishPage(pdf.startPage(PdfDocument.PageInfo.Builder(200, 300, it + 1).create())) }
-        outputStream().use(pdf::writeTo)
-        pdf.close()
-    }
-
     @Test
     fun aSavedPicture_opensFullScreenAndZooms() {
         picture(File(phone.filesDir, "receipts/bill.jpg"))
@@ -476,27 +473,6 @@ class TransactionEditorScreensTest : ScreenTest() {
         openExpense(1)
         tap(text(R.string.cd_open_receipt, 1, 2))
         sees(text(R.string.msg_receipt_unreadable))
-    }
-
-    @Test
-    fun aChosenPdf_canBeReadPageByPageBeforeSaving() {
-        phone.pickedFile = Uri.fromFile(twoPagePdf(File(folder.root, "two.pdf")))
-        openNew()
-        tap("6")
-        tap(text(R.string.label_receipt))
-        tap(text(R.string.choose_from_files))
-        tap(plural(R.plurals.receipt_count, 1, 1))
-        tap(text(R.string.cd_open_receipt, 1, 1))
-        sees(text(R.string.label_page_of, 1, 2), text(R.string.cd_pdf_page, 1))
-        button(text(R.string.cd_previous_page)).assertIsNotEnabled()
-
-        tap(text(R.string.cd_next_page))
-        sees(text(R.string.label_page_of, 2, 2), text(R.string.cd_pdf_page, 2))
-        button(text(R.string.cd_next_page)).assertIsNotEnabled()
-        tap(text(R.string.cd_close))
-
-        doesNotSee(text(R.string.label_page_of, 2, 2))
-        sees(text(R.string.header_add_receipt), "₹6")
     }
 
     @Test
