@@ -44,6 +44,7 @@ fun LockScreen(onAuthenticationSuccess: () -> Unit, biometricAuthManager: Biomet
             decorFitsSystemWindows = false
         )
     ) {
+        MatchDialogSystemBars()
         FullScreenMessage(
             icon = SpendlyIcons.Lock,
             title = stringResource(R.string.title_locked),
