@@ -30,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -49,12 +48,10 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -65,9 +62,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.graphics.createBitmap
-import androidx.core.view.WindowCompat
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import dev.lanthoor.spendly.R
@@ -77,14 +72,15 @@ import dev.lanthoor.spendly.ui.components.IconTile
 import dev.lanthoor.spendly.ui.components.ListRow
 import dev.lanthoor.spendly.ui.components.LocalIsHidden
 import dev.lanthoor.spendly.ui.components.LocalToaster
+import dev.lanthoor.spendly.ui.components.MatchDialogSystemBars
 import dev.lanthoor.spendly.ui.components.SpendlyIconButton
 import dev.lanthoor.spendly.ui.components.SpendlyIcons
 import dev.lanthoor.spendly.ui.components.SpendlySheet
 import dev.lanthoor.spendly.utils.FileUtils
 import dev.lanthoor.spendly.utils.PermissionUtils
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 
 private val TileShape = RoundedCornerShape(16.dp)
 private val TileModifier = Modifier.size(width = 104.dp, height = 118.dp)
@@ -363,7 +359,7 @@ private fun ReceiptViewer(source: Any, isImage: Boolean, title: String, onClose:
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
-        MatchStatusBarIcons()
+        MatchDialogSystemBars()
         var page by rememberSaveable { mutableStateOf(0) }
         val zoom = remember(source, page) { ZoomState() }
         var shown by remember(source, page) { mutableStateOf<Shown>(Shown.Loading) }
@@ -559,18 +555,4 @@ private fun PageButton(icon: ImageVector, description: Int, isEnabled: Boolean, 
         enabled = isEnabled,
         tint = MaterialTheme.colorScheme.onBackground.copy(alpha = if (isEnabled) 1f else 0.38f)
     )
-}
-
-/** The viewer has a window of its own, whose status bar icons must suit the page behind them. */
-@Composable
-private fun MatchStatusBarIcons() {
-    val view = LocalView.current
-    val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
-    SideEffect {
-        val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
-        WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = isLight
-            isAppearanceLightNavigationBars = isLight
-        }
-    }
 }

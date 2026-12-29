@@ -23,10 +23,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.core.model.preferences.AppTheme
 import dev.lanthoor.spendly.domain.repository.InitializationRepository
 import dev.lanthoor.spendly.domain.repository.InitializationState
 import dev.lanthoor.spendly.testing.FakeExpenses
@@ -35,6 +37,7 @@ import dev.lanthoor.spendly.testing.FakeRecurring
 import dev.lanthoor.spendly.testing.unused
 import dev.lanthoor.spendly.ui.components.HiddenWhile
 import dev.lanthoor.spendly.ui.components.LockScreen
+import dev.lanthoor.spendly.ui.components.MatchDialogSystemBars
 import dev.lanthoor.spendly.ui.screens.IntegrityBlockScreen
 import dev.lanthoor.spendly.ui.screens.SplashScreen
 import dev.lanthoor.spendly.ui.theme.SpendlyTheme
@@ -47,6 +50,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.shadows.ShadowDialog
 
 @RunWith(AndroidJUnit4::class)
 class StartScreensTest {
@@ -125,6 +129,48 @@ class StartScreensTest {
         compose.onNodeWithText(text(R.string.msg_auth_not_available)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.button_authenticate)).assertDoesNotExist()
         assertEquals(0, retries)
+    }
+
+    @Test
+    fun theLockScreen_asksForDarkSystemIconsOnALightPage() = assertSystemIcons(AppTheme.LIGHT, areDark = true)
+
+    @Test
+    fun theLockScreen_asksForLightSystemIconsOnADarkPage() = assertSystemIcons(AppTheme.DARK, areDark = false)
+
+    @Test
+    fun theLockScreen_changesItsSystemIconsWithThePage() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        var theme by mutableStateOf(AppTheme.LIGHT)
+        compose.setContent { SpendlyTheme(theme) { LockScreen({}, BiometricAuthManager(context)) } }
+        theme = AppTheme.DARK
+        compose.waitForIdle()
+
+        val window = checkNotNull(ShadowDialog.getLatestDialog().window)
+        assertEquals(false, WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars)
+    }
+
+    @Test
+    fun matchingDialogBars_outsideADialog_doesNothing() {
+        compose.setContent {
+            SpendlyTheme {
+                MatchDialogSystemBars()
+                Text("No dialog")
+            }
+        }
+
+        compose.onNodeWithText("No dialog").assertIsDisplayed()
+    }
+
+    // What the phone then draws is checked on the emulator, in LockScreenBarsTest
+    private fun assertSystemIcons(theme: AppTheme, areDark: Boolean) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        compose.setContent { SpendlyTheme(theme) { LockScreen({}, BiometricAuthManager(context)) } }
+        compose.onNodeWithText(text(R.string.title_locked)).assertIsDisplayed()
+
+        val window = checkNotNull(ShadowDialog.getLatestDialog().window)
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        assertEquals(areDark, bars.isAppearanceLightStatusBars)
+        assertEquals(areDark, bars.isAppearanceLightNavigationBars)
     }
 
     @Test
