@@ -646,4 +646,8 @@
     <string name="cd_scene_juggle">The hare juggles carrots and drops one on the tortoise.</string>
     <string name="cd_scene_kite">The tortoise flies a kite, and the hare is lifted off the ground.</string>
     <string name="cd_scene_hide_and_seek">The hare hides behind the tortoise’s shell, but its ears stick out.</string>
+    <string name="cd_scene_seesaw">The tortoise steps on a seesaw, and the hare shoots up.</string>
+    <string name="cd_scene_umbrella">The tortoise holds an umbrella while it rains only on the hare.</string>
+    <string name="cd_scene_board_game">They play a board game. The tortoise takes ages, and the hare taps its foot.</string>
+    <string name="cd_scene_carrot_tower">The hare stacks carrots into a tower, and it falls.</string>
 </resources>

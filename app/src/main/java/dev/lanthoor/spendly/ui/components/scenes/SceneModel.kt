@@ -9,7 +9,7 @@ import kotlin.random.Random
 internal const val SCENE_SECONDS = 5f
 
 /** What the tortoise and the hare get up to on an empty page. */
-internal enum class Scene { NAP, JUGGLE, KITE, HIDE_AND_SEEK }
+internal enum class Scene { NAP, JUGGLE, KITE, HIDE_AND_SEEK, SEESAW, UMBRELLA, BOARD_GAME, CARROT_TOWER }
 
 /** Picks a scene at random, never the one picked just before. */
 internal class ScenePicker(private val random: Random = Random.Default) {
@@ -64,6 +64,50 @@ internal fun juggledCarrot(index: Int, seconds: Float): Spot {
     val part = ((seconds - FALL_FROM) / (FALL_UNTIL - FALL_FROM)).coerceIn(0f, 1f)
     val arc = if (isDropped) FALL_ARC * sin(PI.toFloat() * part) else 0f
     return Spot(from.x + (to.x - from.x) * part, from.y + (to.y - from.y) * part - arc)
+}
+
+private const val SEESAW_TILT = 14f
+private const val FLIGHT_FROM = 1.6f
+private const val FLIGHT_UNTIL = 3.4f
+private const val FLIGHT_HEIGHT = 18f
+
+/** The seesaw's tilt in degrees: the hare's end down (positive) until the tortoise steps on the other. */
+internal fun seesawTilt(seconds: Float): Float =
+    SEESAW_TILT - 2 * SEESAW_TILT * between(seconds, 1.4f, 1.7f)
+
+/** How far above its end of the seesaw the hare is, after being thrown up. It lands again. */
+internal fun hareFlight(seconds: Float): Float {
+    val part = ((seconds - FLIGHT_FROM) / (FLIGHT_UNTIL - FLIGHT_FROM)).coerceIn(0f, 1f)
+    return 4 * FLIGHT_HEIGHT * part * (1 - part)
+}
+
+/** How many carrots the tower has. */
+internal const val TOWER_CARROTS = 6
+
+private const val TOWER_X = 118f
+private const val TOWER_BASE = 113f
+private const val TOWER_STEP = 10f
+private const val STACK_EVERY = 0.4f
+private const val TOPPLE_FROM = 3f
+private const val TOPPLE_UNTIL = 3.9f
+
+/** Where the carrots lie after the fall. */
+private val PILE = listOf(
+    Spot(108f, 113f), Spot(130f, 114f), Spot(120f, 106f),
+    Spot(94f, 114f), Spot(146f, 112f), Spot(134f, 104f)
+)
+
+/**
+ * Where carrot [index] of the tower is, or null before the hare has put it there. The tower sways and
+ * then falls into a pile.
+ */
+internal fun towerCarrot(index: Int, seconds: Float): Spot? {
+    if (seconds < index * STACK_EVERY) return null
+    val sway = 2.4f * index * sin(seconds * 9f) * between(seconds, 2.3f, TOPPLE_FROM)
+    val upright = Spot(TOWER_X + sway, TOWER_BASE - TOWER_STEP * index)
+    val fallen = between(seconds, TOPPLE_FROM, TOPPLE_UNTIL)
+    val to = PILE[index]
+    return Spot(upright.x + (to.x - upright.x) * fallen, upright.y + (to.y - upright.y) * fallen)
 }
 
 /** True once the dropped carrot has landed. */
