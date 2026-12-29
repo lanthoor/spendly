@@ -7,6 +7,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasText
+import dev.lanthoor.spendly.R
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -89,6 +93,29 @@ class LargeAmountsTest : ScreenTest() {
     @Test
     fun aLongCategoryName_staysWholeBesideCrores() =
         assertCategoryNameWhole("Home services and repairs", LARGEST_TEXT, CRORES)
+
+    private fun showBar(textScale: Float, width: Int) = show {
+        val density = LocalDensity.current.density
+        CompositionLocalProvider(LocalDensity provides Density(density, textScale)) {
+            Column(Modifier.width(width.dp)) { FloatingNavigationBar(MainDestination.TRANSACTIONS, {}, {}) }
+        }
+    }
+
+    @Test
+    fun theBarLabel_isLeftOutWhereItCannotFit_andTheTabIsStillNamed() {
+        showBar(LARGEST_TEXT, width = 320)
+
+        compose.onNode(hasText(text(R.string.nav_transactions)), useUnmergedTree = true).assertIsNotDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.nav_transactions)).assertIsDisplayed()
+    }
+
+    @Test
+    fun theBarLabel_isShownWholeWhereItFits() {
+        showBar(1f, width = 380)
+
+        compose.onNode(hasText(text(R.string.nav_transactions)), useUnmergedTree = true).assertIsDisplayed()
+        assertWhole(text(R.string.nav_transactions))
+    }
 
     @Test
     fun theRaceAmounts_stackInsteadOfBeingCut() {

@@ -38,6 +38,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -47,6 +50,7 @@ import dev.lanthoor.spendly.R
 
 private val BarHeight = 58.dp
 private val BarShape = RoundedCornerShape(29.dp)
+private val LabelGap = 7.dp
 private const val FADE_SOLID_FROM = 0.62f
 
 /** The four main screens, in bar order. */
@@ -187,9 +191,29 @@ private fun BarItem(
                     style = MaterialTheme.typography.labelMedium,
                     color = scheme.onPrimary,
                     smallest = SMALLEST_LABEL,
-                    modifier = Modifier.padding(start = 7.dp)
+                    modifier = Modifier
+                        .onlyWhereWhole(label, MaterialTheme.typography.labelMedium.copy(fontSize = SMALLEST_LABEL))
+                        .padding(start = LabelGap)
                 )
             }
+        }
+    }
+}
+
+/**
+ * Leaves [label] out where not even its smallest size fits, as half a word says less than the icon
+ * alone. The tab is still named for screen readers.
+ */
+@Composable
+private fun Modifier.onlyWhereWhole(label: String, smallest: TextStyle): Modifier {
+    val measurer = rememberTextMeasurer()
+    val needed = measurer.measure(label, smallest, softWrap = false).size.width
+    return layout { measurable, constraints ->
+        if (constraints.maxWidth < needed + LabelGap.roundToPx()) {
+            layout(0, 0) {}
+        } else {
+            val placeable = measurable.measure(constraints)
+            layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
         }
     }
 }

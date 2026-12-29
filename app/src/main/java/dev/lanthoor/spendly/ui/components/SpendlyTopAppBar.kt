@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.ui.components
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -60,22 +62,22 @@ fun MainTitleBar(
     modifier: Modifier = Modifier,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
-    Row(
+    // With large text the actions drop below, so the title isn't broken apart
+    FlowRow(
         modifier = modifier
             .fillMaxWidth()
             .statusBarsPadding()
             .heightIn(min = 60.dp)
             .padding(start = 16.dp, end = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.Center,
+        itemVerticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = title,
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier
-                .weight(1f)
-                .semantics { heading() }
+            modifier = Modifier.semantics { heading() }
         )
-        actions()
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, content = actions)
     }
 }
