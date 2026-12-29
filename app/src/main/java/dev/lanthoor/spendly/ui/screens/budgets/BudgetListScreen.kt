@@ -101,7 +101,6 @@ fun BudgetListScreen(onBack: () -> Unit, viewModel: BudgetViewModel = hiltViewMo
             BudgetListState.Error -> LoadFailedState(stringResource(R.string.error_load_budgets), viewModel::retry)
             is BudgetListState.Success -> if (current.budgets.isEmpty()) {
                 EmptyState(
-                    icon = SpendlyIcons.Budgets,
                     title = stringResource(R.string.label_no_budgets_configured),
                     description = stringResource(R.string.msg_no_budgets_yet)
                 ) {

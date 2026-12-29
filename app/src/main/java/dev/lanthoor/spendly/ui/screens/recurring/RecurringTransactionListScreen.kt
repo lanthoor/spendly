@@ -85,7 +85,6 @@ fun RecurringTransactionListScreen(
 
             is RecurringListState.Success -> if (current.recurring.isEmpty()) {
                 EmptyState(
-                    icon = SpendlyIcons.Recurring,
                     title = stringResource(R.string.title_no_recurring),
                     description = stringResource(R.string.msg_no_recurring)
                 ) {

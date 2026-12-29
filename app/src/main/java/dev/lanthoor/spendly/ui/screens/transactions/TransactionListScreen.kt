@@ -141,7 +141,6 @@ fun TransactionListScreen(
 
                 is TransactionListUiState.Success -> if (current.allTransactions.isEmpty()) {
                     EmptyState(
-                        icon = SpendlyIcons.Transactions,
                         title = stringResource(R.string.empty_no_transactions_title),
                         description = stringResource(R.string.empty_no_transactions_desc)
                     ) {
@@ -303,7 +302,6 @@ private fun NoMatches(filters: TransactionFilters, onClearSearch: () -> Unit, on
     val hasQuery = filters.query.isNotBlank()
     val isSearchOnly = hasQuery && !filters.hasSheetFilters
     EmptyState(
-        icon = SpendlyIcons.Search,
         title = stringResource(R.string.empty_no_matching_transactions_title),
         description = stringResource(
             when {

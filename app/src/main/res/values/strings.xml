@@ -642,4 +642,8 @@
     <string name="error_export_interrupted">Spendly was closed before the backup was finished, so the unfinished file was removed. Export it again.</string>
     <string name="error_import_interrupted">Spendly was closed before the restore was finished. Check your data, and import the backup again if it isn’t there.</string>
     <string name="error_import_other">Something went wrong while restoring your data. Try again.</string>
+    <string name="cd_scene_nap">The hare naps against the tortoise’s shell.</string>
+    <string name="cd_scene_juggle">The hare juggles carrots and drops one on the tortoise.</string>
+    <string name="cd_scene_kite">The tortoise flies a kite, and the hare is lifted off the ground.</string>
+    <string name="cd_scene_hide_and_seek">The hare hides behind the tortoise’s shell, but its ears stick out.</string>
 </resources>
