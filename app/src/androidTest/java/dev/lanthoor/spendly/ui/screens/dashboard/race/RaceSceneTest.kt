@@ -1,6 +1,7 @@
 package dev.lanthoor.spendly.ui.screens.dashboard.race
 
 import android.graphics.Bitmap
+import android.os.ParcelFileDescriptor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +33,27 @@ class RaceSceneTest {
 
     private var income by mutableStateOf(0L)
     private var expenses by mutableStateOf(0L)
+
+    /**
+     * The scene stands still while animations are off, and Gradle turns them off to run these tests
+     * (`animationsDisabled`), so the tests that watch it set the phone's animator speed themselves.
+     */
+    private fun withAnimatorScale(scale: String, test: () -> Unit) {
+        val before = shell("settings get global animator_duration_scale").trim()
+        shell("settings put global animator_duration_scale $scale")
+        try {
+            test()
+        } finally {
+            val restore = if (before == "null") "delete global animator_duration_scale" else
+                "put global animator_duration_scale $before"
+            shell("settings $restore")
+        }
+    }
+
+    private fun shell(command: String): String {
+        val output = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+        return ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes().decodeToString() }
+    }
 
     private fun text(id: Int, vararg args: Any): String =
         InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *args)
@@ -82,11 +104,20 @@ class RaceSceneTest {
     }
 
     @Test
-    fun theShownCard_moves() {
+    fun theShownCard_moves() = withAnimatorScale("1") {
         show(isActive = true)
         moods.forEach { (newIncome, newExpenses, spoken) ->
             change(newIncome, newExpenses)
             assertFalse(spoken, picture().sameAs(pictureAfter(millis = 330)))
+        }
+    }
+
+    @Test
+    fun withAnimationsRemoved_theShownCardStandsStill() = withAnimatorScale("0") {
+        show(isActive = true)
+        moods.forEach { (newIncome, newExpenses, spoken) ->
+            change(newIncome, newExpenses)
+            assertTrue(spoken, picture().sameAs(pictureAfter(millis = 330)))
         }
     }
 
