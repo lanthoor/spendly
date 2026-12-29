@@ -53,7 +53,7 @@
 
     <!-- Empty / Error states -->
     <string name="empty_no_transactions_title">No transactions yet</string>
-    <string name="empty_no_transactions_desc">Add your first expense or income to get started.</string>
+    <string name="empty_no_transactions_desc">Add an expense or income and it will show here.</string>
     <string name="empty_no_matching_transactions_title">No matching transactions</string>
     <string name="empty_no_matching_transactions_desc">Try different dates, types or categories.</string>
     <string name="empty_no_matching_search_desc">Try other words, or check the spelling.</string>
@@ -259,8 +259,8 @@
     <!-- Plurals and other small strings added during replacements -->
 
     <!-- Analytics & additional UI strings (only unique keys added) -->
-    <string name="msg_no_data_available">Nothing to compare yet</string>
-    <string name="msg_add_transactions_for_analytics">Add a few transactions to see where your money goes.</string>
+    <string name="msg_no_data_available">No transactions to chart yet</string>
+    <string name="msg_add_transactions_for_analytics">Charts appear here after you add a transaction.</string>
     <string name="msg_error_loading_analytics">Couldn’t load your spending</string>
 
     <plurals name="plurals_transactions">
@@ -379,7 +379,6 @@
     <string name="msg_nothing_spent">Nothing spent this month.</string>
     <string name="same_as_month">same as %1$s</string>
     <string name="title_recent">Recent</string>
-    <string name="msg_nothing_added_in">Nothing added in %1$s yet.</string>
     <string name="race_too_slow">Too slow!</string>
     <string name="cd_race_friends">No income or expenses yet. The tortoise and the hare sit together, eating carrots.</string>
     <string name="cd_race_comfortable">Income %1$s, the tortoise. Expenses %2$s, the hare, well behind income.</string>
@@ -607,9 +606,9 @@
     <string name="every_month_next">Every month, next %1$s</string>
     <string name="msg_delete_recurring">It won’t be added again from %1$s. You can’t undo this.</string>
     <string name="error_load_recurring">Couldn’t load your recurring transactions</string>
-    <string name="title_no_recurring">No recurring transactions</string>
+    <string name="title_no_recurring">No recurring transactions yet</string>
     <string name="msg_no_recurring">Add rent, salary or subscriptions once, and Spendly repeats them.</string>
-    <string name="button_add_one">Add one</string>
+    <string name="button_add_a_recurring">Add a recurring transaction</string>
 
     <!-- Starting, locking, importing and exporting -->
     <string name="msg_initialization_failed">Your data hasn’t been changed. Try again, or restart your phone.</string>
