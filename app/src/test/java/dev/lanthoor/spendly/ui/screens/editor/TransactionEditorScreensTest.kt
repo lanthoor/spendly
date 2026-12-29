@@ -94,11 +94,13 @@ class TransactionEditorScreensTest : ScreenTest() {
             budgetRepository = budgets
         )
 
+    // They load off the main thread and move things about, so a tap before they arrive can miss
+    private fun waitForCategories() = sees("Travel")
+
     private fun openNew(budgets: FakeBudgets = FakeBudgets()) {
         val viewModel = editor(budgets = budgets)
         show { AddTransactionScreen({ closed++ }, viewModel) }
-        // Categories load off the main thread and move things about, so a tap before then can miss
-        sees("Travel")
+        waitForCategories()
     }
 
     private fun openExpense(id: Long) {
@@ -163,6 +165,7 @@ class TransactionEditorScreensTest : ScreenTest() {
                     DeviceConfigurationOverride.FontScale(fontScale)
             ) { AddTransactionScreen({ closed++ }, viewModel) }
         }
+        waitForCategories()
     }
 
     private fun addAnExpense() {
@@ -601,6 +604,7 @@ class TransactionEditorScreensTest : ScreenTest() {
         val restoration = StateRestorationTester(compose)
         val viewModel = editor()
         show(setContent = restoration::setContent) { AddTransactionScreen({ closed++ }, viewModel) }
+        waitForCategories()
         tap(text(R.string.label_today))
         tap(text(R.string.cd_previous_month))
         val day = today.minusMonths(1).withDayOfMonth(9)
