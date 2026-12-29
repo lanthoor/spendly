@@ -42,7 +42,8 @@ import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 
-private const val WAIT_MILLIS = 5_000L
+// Only a failing test waits this long. A busy GitHub runner can need more than a few seconds.
+private const val WAIT_MILLIS = 30_000L
 
 /** Shows one screen with made-up data and uses it the way a person does: by what can be read and tapped. */
 @RunWith(AndroidJUnit4::class)

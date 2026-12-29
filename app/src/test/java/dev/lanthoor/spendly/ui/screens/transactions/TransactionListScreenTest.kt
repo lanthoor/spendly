@@ -97,6 +97,8 @@ class TransactionListScreenTest : ScreenTest() {
             }
         }
 
+        // The list loads off the main thread, so wait for it before measuring
+        sees("Dinner")
         val title = compose.onNodeWithText(text(R.string.nav_transactions)).getUnclippedBoundsInRoot()
         val search = compose.onNode(hasSetTextAction()).getUnclippedBoundsInRoot()
         assertTrue(search.left >= title.right && search.top < title.bottom && title.top < search.bottom)
@@ -109,6 +111,7 @@ class TransactionListScreenTest : ScreenTest() {
     @Test
     fun search_findsTheCategoryAndTheAccount() {
         openUsual()
+        sees("Dinner", "Metro")
         val account = Account.PREDEFINED.first().name
         val search = compose.onNode(hasSetTextAction())
         search.performTextInput("food")
