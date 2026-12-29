@@ -97,6 +97,8 @@ class TransactionEditorScreensTest : ScreenTest() {
     private fun openNew(budgets: FakeBudgets = FakeBudgets()) {
         val viewModel = editor(budgets = budgets)
         show { AddTransactionScreen({ closed++ }, viewModel) }
+        // Categories load off the main thread and move things about, so a tap before then can miss
+        sees("Travel")
     }
 
     private fun openExpense(id: Long) {
