@@ -57,6 +57,8 @@ class BudgetListScreenTest : ScreenTest() {
 
     /** Where each line of the text ends, to tell whether a word or an amount was broken. */
     private fun assertNothingBroken(shown: String) {
+        // With text this large, a card can start below the fold, where the list has not made it yet
+        scrollTo(shown)
         val layouts = mutableListOf<TextLayoutResult>()
         compose.onNode(hasText(shown), useUnmergedTree = true).fetchSemanticsNode()
             .config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
