@@ -182,7 +182,7 @@ class ExportImportImportOperations(
             try {
                 transactionAiEnrichmentDao.insert(enrichmentExport.toEntity(mappings))
             } catch (e: Exception) {
-                Log.w(IMPORT_TAG, "Skipping invalid AI enrichment ${enrichmentExport.id}", e)
+                Log.w(IMPORT_TAG, "Skipping invalid AI enrichment ${enrichmentExport.id}", e.forLog())
             }
         }
     }

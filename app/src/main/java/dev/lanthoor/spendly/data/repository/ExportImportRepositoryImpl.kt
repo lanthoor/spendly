@@ -137,11 +137,11 @@ class ExportImportRepositoryImpl @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Export failed", e)
+            Log.e(TAG, "Export failed", e.forLog())
             val problem = if (e.isOutOfSpace()) BackupProblem.NO_SPACE else BackupProblem.OTHER
             ExportResult.Failure(e.message ?: "Unknown error", problem)
         } catch (e: OutOfMemoryError) {
-            Log.e(TAG, "Export failed", e)
+            Log.e(TAG, "Export failed", e.forLog())
             ExportResult.Failure("Not enough memory to export", BackupProblem.NOT_ENOUGH_MEMORY)
         }
     }
@@ -172,7 +172,7 @@ class ExportImportRepositoryImpl @Inject constructor(
                 stillWanted()
                 onProgress(ExportProgress.ProcessingReceipts(index + 1, size))
                 val receipt = receipts[index]
-                return receipt.toExport(readReceipt(receipt.filePath))
+                return receipt.toExport(readReceipt(receipt.id, receipt.filePath))
             }
         }
 
@@ -212,7 +212,7 @@ class ExportImportRepositoryImpl @Inject constructor(
         try {
             leftoverReceipts.clean()
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to remove unused receipt files", e)
+            Log.e(TAG, "Failed to remove unused receipt files", e.forLog())
         }
     }
 
@@ -243,16 +243,16 @@ class ExportImportRepositoryImpl @Inject constructor(
     }
 
     /** The file as Base64, or empty when it is missing or can't be read. */
-    private fun readReceipt(filePath: String): String = try {
+    private fun readReceipt(id: Long, filePath: String): String = try {
         val file = FileUtils.getReceiptFile(context, filePath)
         if (file.exists()) {
             Base64.getEncoder().encodeToString(file.readBytes())
         } else {
-            Log.w(TAG, "Receipt file not found: $filePath")
+            Log.w(TAG, "No file for receipt $id")
             ""
         }
     } catch (e: Exception) {
-        Log.e(TAG, "Error reading receipt file: $filePath", e)
+        Log.e(TAG, "Couldn't read the file of receipt $id", e.forLog())
         ""
     }
 
@@ -309,7 +309,7 @@ class ExportImportRepositoryImpl @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Import failed", e)
+            Log.e(TAG, "Import failed", e.forLog())
             val problem = (e as? BackupReadException)?.problem ?: BackupProblem.OTHER
             ImportResult.Failure(e.message ?: "Unknown error", problem)
         } finally {
@@ -373,7 +373,7 @@ class ExportImportRepositoryImpl @Inject constructor(
         try {
             leftoverReceipts.removeUnused()
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to remove unused receipt files", e)
+            Log.e(TAG, "Failed to remove unused receipt files", e.forLog())
         }
     }
 
@@ -387,7 +387,7 @@ class ExportImportRepositoryImpl @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Restored, but the step after it failed", e)
+            Log.w(TAG, "Restored, but the step after it failed", e.forLog())
         }
     }
 
