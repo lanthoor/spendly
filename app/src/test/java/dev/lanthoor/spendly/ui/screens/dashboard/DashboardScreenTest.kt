@@ -99,6 +99,7 @@ class DashboardScreenTest : ScreenTest() {
     @Config(qualifiers = "w800dp-h360dp")
     fun onAWideCard_theRaceStopsGrowing() {
         open(FakeExpenses(expense(1, 400)))
+        sees(text(R.string.cd_race_expenses_ahead, "₹0", "₹400"))
         compose.onAllNodesWithContentDescription(text(R.string.cd_race_expenses_ahead, "₹0", "₹400"), useUnmergedTree = true)
             .onFirst()
             .assertWidthIsEqualTo(420.dp)
