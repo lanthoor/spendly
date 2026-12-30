@@ -21,6 +21,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -205,6 +208,7 @@ fun AmountField(
     val scheme = MaterialTheme.colorScheme
     val symbol = stringResource(R.string.label_currency_symbol)
     val focus = remember { FocusRequester() }
+    val state = rememberFieldState(value, onValueChange)
     Column(modifier) {
         Column(
             modifier = Modifier
@@ -219,23 +223,23 @@ fun AmountField(
         ) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val style = fittedStyle(
-                    text = "$symbol$value,,,,",
+                    text = "$symbol${state.text},,,,",
                     style = MaterialTheme.typography.displayMedium,
                     maxWidth = maxWidth
                 ).copy(color = scheme.onSurface, textAlign = TextAlign.Center)
                 BasicTextField(
-                    value = value,
-                    onValueChange = { if (isAmountInput(it)) onValueChange(it) },
-                    singleLine = true,
+                    state = state,
+                    inputTransformation = AmountsOnly,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     textStyle = style,
                     cursorBrush = SolidColor(scheme.primary),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    visualTransformation = RupeeAmountTransformation(symbol),
+                    outputTransformation = remember(symbol) { RupeeOutputTransformation(symbol) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focus)
                         .semantics { if (errorText != null) error(errorText) },
-                    decorationBox = { innerField ->
+                    decorator = { innerField ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(label, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                             innerField()
@@ -246,6 +250,17 @@ fun AmountField(
         }
         FieldError(errorText)
     }
+}
+
+/**
+ * Turns down anything typed or pasted that would leave something other than an amount. Commas and
+ * the rupee sign are dropped first: what is copied from the field comes with its commas.
+ */
+private val AmountsOnly = InputTransformation {
+    for (place in length - 1 downTo 0) {
+        if (charAt(place) == ',' || charAt(place) == '₹') delete(place, place + 1)
+    }
+    if (!isAmountInput(asCharSequence().toString())) revertAllChanges()
 }
 
 /** The largest version of [style], down to a readable limit, in which [text] fits on one line. */
