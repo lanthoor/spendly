@@ -306,25 +306,21 @@ fun <T> SegmentedControl(
     onSelect: (T) -> Unit,
     label: @Composable (T) -> String,
     modifier: Modifier = Modifier,
-    surface: FieldSurface = FieldSurface.PAGE
+    surface: FieldSurface = FieldSurface.PAGE,
+    isStacked: Boolean = false
 ) {
     val colors = MaterialTheme.spendlyColors
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .background(
-                if (surface == FieldSurface.SHEET) colors.segmentTrackInSheet else colors.segmentTrack,
-                FieldShape
-            )
-            .selectableGroup()
-    ) {
-        options.forEach { option ->
+    val track = modifier
+        .fillMaxWidth()
+        .background(
+            if (surface == FieldSurface.SHEET) colors.segmentTrackInSheet else colors.segmentTrack,
+            FieldShape
+        )
+        .selectableGroup()
+    val segment: @Composable (T, Modifier) -> Unit = { option, place ->
             val isSelected = option == selected
             Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
+                modifier = place
                     .clip(FieldShape)
                     .selectable(
                         selected = isSelected,
@@ -347,8 +343,26 @@ fun <T> SegmentedControl(
                     smallest = SMALLEST_LABEL
                 )
             }
-        }
     }
+    if (isStacked) {
+        Column(track) { options.forEach { segment(it, Modifier.fillMaxWidth().heightIn(min = 48.dp)) } }
+    } else {
+        Row(track.height(48.dp)) { options.forEach { segment(it, Modifier.weight(1f).fillMaxHeight()) } }
+    }
+}
+
+/** How much wider than its room a segment's name may be, and shrink to fit, before segments are stacked. */
+private const val MOST_SHRINKING = 1.35f
+private val SegmentPadding = 20.dp
+
+/** Whether [labels] can sit side by side in [width] and still be close to their full size. */
+@Composable
+fun segmentsFitBeside(labels: List<String>, width: Dp): Boolean {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.titleSmall
+    val density = LocalDensity.current
+    val room = with(density) { (width / labels.size - SegmentPadding).toPx() }
+    return labels.all { measurer.measure(it, style, softWrap = false).size.width <= room * MOST_SHRINKING }
 }
 
 /**

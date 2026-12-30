@@ -50,7 +50,7 @@ import dev.lanthoor.spendly.R
 
 private val BarHeight = 58.dp
 private val BarShape = RoundedCornerShape(29.dp)
-private val LabelGap = 7.dp
+private val LabelGap = 5.dp
 private const val FADE_SOLID_FROM = 0.62f
 
 /** The four main screens, in bar order. */
@@ -102,8 +102,8 @@ fun FloatingNavigationBar(
             modifier = Modifier
                 .widthIn(max = 480.dp)
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier
@@ -111,7 +111,7 @@ fun FloatingNavigationBar(
                     .height(BarHeight)
                     .shadow(8.dp, BarShape, clip = false)
                     .background(scheme.surface, BarShape)
-                    .padding(horizontal = 5.dp)
+                    .padding(horizontal = 3.dp)
                     .selectableGroup(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -165,14 +165,15 @@ private fun BarItem(
             .selectable(selected = isCurrent, role = Role.Tab, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = label }
             .heightIn(min = 48.dp)
-            .padding(horizontal = 2.dp),
+            // The others are this much wider than their 44dp pill, to make 48dp
+            .padding(horizontal = if (isCurrent) 0.dp else 2.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
             modifier = Modifier
                 .height(44.dp)
                 .background(background, RoundedCornerShape(22.dp))
-                .padding(horizontal = if (isCurrent) 13.dp else 11.dp),
+                .padding(horizontal = if (isCurrent) 10.dp else 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(

@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -35,7 +36,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.core.ui.format.formatDate
@@ -257,7 +260,7 @@ fun MonthCalendar(
     var month by rememberSaveable { mutableStateOf(YearMonth.from(end ?: start ?: AppClock.today())) }
     val locale = LocalConfiguration.current.locales[0]
     val firstWeekday = remember(locale) { WeekFields.of(locale).firstDayOfWeek }
-    Column(modifier) {
+    Column(modifier.intoTheMargins(CalendarBleed)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -299,6 +302,15 @@ fun MonthCalendar(
             }
         }
     }
+}
+
+/** How far the calendar reaches into the sheet's side margins, so that a day is 48dp wide. */
+private val CalendarBleed = 12.dp
+
+private fun Modifier.intoTheMargins(by: Dp) = layout { measurable, constraints ->
+    val extra = by.roundToPx()
+    val placeable = measurable.measure(constraints.offset(horizontal = extra * 2))
+    layout(placeable.width - extra * 2, placeable.height) { placeable.place(-extra, 0) }
 }
 
 @Composable

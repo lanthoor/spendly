@@ -18,7 +18,6 @@ import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -94,8 +93,6 @@ fun BudgetMeterRow(name: String, category: Category?, left: Long, percentUsed: F
                         fontSize = MaterialTheme.typography.bodyMedium.fontSize
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(end = 8.dp)
                 )
                 FittedText(text = leftOrOver(left), style = MaterialTheme.typography.titleSmall, color = color)

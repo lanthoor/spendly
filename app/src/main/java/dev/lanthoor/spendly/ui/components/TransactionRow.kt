@@ -18,6 +18,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,7 +70,8 @@ fun TransactionRow(
                         text = title,
                         style = MaterialTheme.typography.bodyLarge,
                         color = scheme.onSurface,
-                        maxLines = 1,
+                        // With large text the whole name shows, however many lines it takes
+                        maxLines = if (LocalDensity.current.fontScale > 1f) Int.MAX_VALUE else 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
