@@ -125,6 +125,23 @@ object FileTypeValidator {
     }
 
     /**
+     * Whether [bytes] can be kept as a receipt of [fileType]. A PDF has to be one. A picture may be of any
+     * of the supported kinds, because the app has saved pictures as JPEG under their old extension.
+     */
+    fun isReceiptContent(bytes: ByteArray, fileType: String): Boolean = when (fileType.lowercase()) {
+        "pdf" -> bytes.startsWith("pdf")
+        "jpg", "jpeg", "png", "webp" -> bytes.startsWith("jpg") || bytes.startsWith("png") || bytes.isWebP()
+        else -> false
+    } && bytes.size <= FileUtils.MAX_FILE_SIZE_BYTES
+
+    private fun ByteArray.startsWith(extension: String): Boolean = MAGIC_NUMBERS.getValue(extension).any { magic ->
+        size >= magic.size && copyOfRange(0, magic.size).contentEquals(magic)
+    }
+
+    private fun ByteArray.isWebP(): Boolean =
+        size >= 12 && startsWith("webp") && copyOfRange(8, 12).contentEquals("WEBP".toByteArray())
+
+    /**
      * Result of file validation.
      */
     sealed class ValidationResult {

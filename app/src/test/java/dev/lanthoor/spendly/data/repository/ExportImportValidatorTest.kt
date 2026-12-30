@@ -5,6 +5,7 @@ import dev.lanthoor.spendly.data.exportimport.CategoryExport
 import dev.lanthoor.spendly.data.exportimport.ExpenseExport
 import dev.lanthoor.spendly.data.exportimport.ExportMetadata
 import dev.lanthoor.spendly.data.exportimport.IncomeExport
+import dev.lanthoor.spendly.data.exportimport.ReceiptExport
 import dev.lanthoor.spendly.data.exportimport.SpendlyExport
 import dev.lanthoor.spendly.data.exportimport.TransactionAiEnrichmentExport
 import dev.lanthoor.spendly.domain.repository.ImportValidation
@@ -88,6 +89,16 @@ class ExportImportValidatorTest {
                     income = listOf(income.copy(categoryId = 8, accountId = 9, linkedExpenseId = 7))
                 )
             )
+        )
+    }
+
+    @Test
+    fun `a receipt must belong to an expense in the backup`() {
+        val receipt = ReceiptExport(6, 3, "receipts/a.pdf", "PDF", 4, false, 1, "")
+        assertEquals(emptyList<String>(), errors(backup.copy(receipts = listOf(receipt))))
+        assertEquals(
+            listOf("Receipt 6 references missing expense 9"),
+            errors(backup.copy(receipts = listOf(receipt.copy(expenseId = 9))))
         )
     }
 

@@ -22,6 +22,25 @@ class FileTypeValidatorTest {
         FileTypeValidator.validateReceiptFile(file(name, content), maxSizeBytes = 20)
 
     @Test
+    fun `a receipt's content has to suit its type`() {
+        val pdf = "%PDF-1.4".toByteArray()
+        val webp = "RIFF1234WEBPVP8 ".toByteArray()
+        for (picture in listOf(jpg, png, webp)) {
+            for (type in listOf("JPG", "jpeg", "PNG", "WEBP")) {
+                assertTrue(FileTypeValidator.isReceiptContent(picture, type))
+            }
+            assertFalse(FileTypeValidator.isReceiptContent(picture, "PDF"))
+        }
+        assertTrue(FileTypeValidator.isReceiptContent(pdf, "PDF"))
+        assertFalse(FileTypeValidator.isReceiptContent(pdf, "JPG"))
+        assertFalse(FileTypeValidator.isReceiptContent("RIFF1234WAVE".toByteArray(), "WEBP"))
+        assertFalse(FileTypeValidator.isReceiptContent("RIFF".toByteArray(), "WEBP"))
+        assertFalse(FileTypeValidator.isReceiptContent(byteArrayOf(), "JPG"))
+        assertFalse(FileTypeValidator.isReceiptContent(jpg, "GIF"))
+        assertFalse(FileTypeValidator.isReceiptContent(jpg.copyOf(5 * 1024 * 1024 + 1), "JPG"))
+    }
+
+    @Test
     fun `photos and PDFs are accepted`() {
         assertEquals(ValidationResult.Valid, check("a.jpg", jpg))
         assertEquals(ValidationResult.Valid, check("a.JPEG", jpg))
