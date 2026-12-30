@@ -9,6 +9,10 @@ permissions: {}
 
 env:
   NDK_VERSION: "30.0.14904198"
+  # The archive of that version and Google's checksum for it, from
+  # https://dl.google.com/android/repository/repository2-3.xml. Change all three together.
+  NDK_ARCHIVE: "android-ndk-r30-beta1"
+  NDK_SHA1: "26b746e5a1e7ac3371f2a862a2f52a7c0740aa8a"
   INTEGRITY_BACKEND_URL: ${{ secrets.INTEGRITY_BACKEND_URL }}
   CLOUD_PROJECT_NUMBER: ${{ secrets.CLOUD_PROJECT_NUMBER }}
 
@@ -84,9 +88,16 @@ jobs:
 
       - name: Install Android NDK
         run: |
-          android --no-metrics --sdk="$ANDROID_HOME" sdk install "ndk/${NDK_VERSION}"
-          # Stop here, not halfway through the build, if the NDK is not where it is expected
-          test -d "$ANDROID_HOME/ndk/${NDK_VERSION}"
+          # Downloaded and checked here: the SDK tools that could do it either are deprecated or
+          # fetch their newest version each time, and this job runs beside the signing keys
+          zip="$RUNNER_TEMP/ndk.zip"
+          curl --fail --silent --show-error --location --retry 3 --output "$zip" "https://dl.google.com/android/repository/${NDK_ARCHIVE}-linux.zip"
+          echo "${NDK_SHA1}  $zip" | sha1sum --check
+          unzip -q "$zip" -d "$RUNNER_TEMP"
+          mkdir -p "$ANDROID_HOME/ndk"
+          rm -rf "$ANDROID_HOME/ndk/${NDK_VERSION}"
+          mv "$RUNNER_TEMP/${NDK_ARCHIVE}" "$ANDROID_HOME/ndk/${NDK_VERSION}"
+          rm "$zip"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
 
