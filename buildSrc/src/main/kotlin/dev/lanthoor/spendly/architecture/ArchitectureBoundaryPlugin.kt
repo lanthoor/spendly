@@ -18,6 +18,7 @@ class ArchitectureBoundaryPlugin : Plugin<Project> {
             group = "verification"
             description = "Generates architecture boundary baseline entries from current source state"
 
+            rootDirectory.set(project.layout.projectDirectory)
             sourceRoot.set("app/src/main/java")
             packagePrefix.set("dev.lanthoor.spendly")
             featureRootPackage.set("dev.lanthoor.spendly.ui.screens")
@@ -31,6 +32,7 @@ class ArchitectureBoundaryPlugin : Plugin<Project> {
             group = "verification"
             description = "Checks architecture boundaries against baseline and fails on new violations"
 
+            rootDirectory.set(project.layout.projectDirectory)
             sourceRoot.set("app/src/main/java")
             packagePrefix.set("dev.lanthoor.spendly")
             featureRootPackage.set("dev.lanthoor.spendly.ui.screens")
