@@ -6,10 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
@@ -23,6 +21,7 @@ import dev.lanthoor.spendly.testing.ScreenTest
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
@@ -62,14 +61,13 @@ class PickersTest : ScreenTest() {
     @Test
     fun aScrollingArea_isMarkedAtItsFoot_untilTheEndIsReached() {
         val scroll = ScrollState(0)
-        var line = Color.Unspecified
         show {
-            line = MaterialTheme.colorScheme.outline
             Column(
                 Modifier
                     .size(100.dp)
                     .testTag("area")
-                    .moreBelowHint(scroll, Color.White)
+                    // Red where the app fades to the popup's colour, to tell it from the white content
+                    .moreBelowHint(scroll, Color.Red)
                     .verticalScroll(scroll)
             ) {
                 Box(
@@ -79,14 +77,15 @@ class PickersTest : ScreenTest() {
                 )
             }
         }
-        fun foot(): Color {
+        // A little above the foot, clear of the line and well into the fade
+        fun isMarked(): Boolean {
             compose.waitForIdle()
             val pixels = compose.onNodeWithTag("area").captureToImage().toPixelMap()
-            return pixels[pixels.width / 2, pixels.height - 1]
+            return pixels[pixels.width / 2, pixels.height * 95 / 100].green < 0.5f
         }
-        assertEquals(line.toArgb(), foot().toArgb())
+        assertTrue(isMarked())
 
         compose.runOnIdle { runBlocking { scroll.scrollTo(scroll.maxValue) } }
-        assertEquals(Color.White.toArgb(), foot().toArgb())
+        assertFalse(isMarked())
     }
 }
