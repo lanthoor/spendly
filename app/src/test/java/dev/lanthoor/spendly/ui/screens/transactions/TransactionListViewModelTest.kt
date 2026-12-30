@@ -61,27 +61,59 @@ class TransactionListViewModelTest {
         viewModel.transactionListState.await { it is TransactionListUiState.Success && matches(it) }
             as TransactionListUiState.Success
 
+    private fun review() = success().review as SmsReviewState.Waiting
+
+    private fun reviewWith(vararg ids: Long) =
+        success { state -> (state.review as? SmsReviewState.Waiting)?.transactions?.map { it.id } == ids.toList() }
+            .review as SmsReviewState.Waiting
+
+    private fun reviewedIds() = expenses.table.all.filter { it.isFromSms && it.smsReviewed }.map { it.id }.toSet()
+
     @Test
-    fun `SMS transactions are checked one by one, newest first, and the last can be undone`() {
-        val first = success().review as SmsReviewState.Waiting
-        assertEquals(listOf(2L, 1, 2), listOf(first.transaction.id, first.position.toLong(), first.total.toLong()))
+    fun `SMS transactions are listed newest first, checked one by one, and the last can be undone`() {
+        val first = review()
+        assertEquals(listOf(2L, 3L), first.transactions.map { it.id })
 
-        viewModel.confirmReview(first.transaction)
-        val second = success { (it.review as? SmsReviewState.Waiting)?.position == 2 }.review as SmsReviewState.Waiting
-        assertEquals(3L, second.transaction.id)
-        assertEquals(2, second.total)
-        assertTrue(expenses.table.all.first { it.id == 2L }.smsReviewed)
+        viewModel.confirmReviews(first.transactions.take(1))
+        reviewWith(3)
+        assertEquals(setOf(2L), reviewedIds())
 
-        viewModel.confirmReview(second.transaction)
-        success { it.review == SmsReviewState.Finished }
+        viewModel.confirmReviews(first.transactions.drop(1))
+        success { it.review == SmsReviewState.Finished(skipped = 0) }
 
         viewModel.undoLastReview()
-        success { (it.review as? SmsReviewState.Waiting)?.transaction?.id == 3L }
-        assertFalse(expenses.table.all.first { it.id == 3L }.smsReviewed)
+        reviewWith(3)
+        assertEquals(setOf(2L), reviewedIds())
     }
 
     @Test
-    fun `the queue moves on and counts once while the check is still being saved`() {
+    fun `all of them can be checked at once, and undone at once`() {
+        viewModel.confirmReviews(review().transactions)
+        success { it.review == SmsReviewState.Finished(skipped = 0) }
+        assertEquals(setOf(2L, 3L), reviewedIds())
+
+        viewModel.undoLastReview()
+        reviewWith(2, 3)
+        assertEquals(emptySet<Long>(), reviewedIds())
+    }
+
+    @Test
+    fun `a skipped one stays unchecked and can be brought back`() {
+        val first = review()
+        viewModel.skipReview(first.transactions[0])
+        assertEquals(1, reviewWith(3).skipped)
+        viewModel.skipReview(first.transactions[1])
+        success { it.review == SmsReviewState.Finished(skipped = 2) }
+        assertEquals(emptySet<Long>(), reviewedIds())
+
+        viewModel.undoLastReview()
+        reviewWith(3)
+        viewModel.reviewSkipped()
+        reviewWith(2, 3)
+    }
+
+    @Test
+    fun `the list moves on and counts once while the check is still being saved`() {
         val gate = CompletableDeferred<Unit>()
         val slow = object : ExpenseRepository by expenses {
             override suspend fun setSmsReviewed(id: Long, reviewed: Boolean) {
@@ -90,31 +122,29 @@ class TransactionListViewModelTest {
             }
         }
         val viewModel = viewModel(slow)
-        fun review(matches: (SmsReviewState.Waiting) -> Boolean) = viewModel.transactionListState.await {
+        fun waiting(matches: (List<Long>) -> Boolean) = viewModel.transactionListState.await {
             val review = (it as? TransactionListUiState.Success)?.review
-            review is SmsReviewState.Waiting && matches(review)
+            review is SmsReviewState.Waiting && matches(review.transactions.map { row -> row.id })
         }.let { (it as TransactionListUiState.Success).review as SmsReviewState.Waiting }
-        val seen = mutableListOf<Triple<Long, Int, Int>>()
+        val seen = mutableListOf<List<Long>>()
         val listener = CoroutineScope(Dispatchers.Unconfined)
-        val first = review { true }
+        val first = waiting { true }
         listener.launch {
             viewModel.transactionListState.collect {
                 val shown = (it as? TransactionListUiState.Success)?.review as? SmsReviewState.Waiting
-                if (shown != null) seen += Triple(shown.transaction.id, shown.position, shown.total)
+                if (shown != null) seen += shown.transactions.map { row -> row.id }
             }
         }
 
-        viewModel.confirmReview(first.transaction)
-        viewModel.confirmReview(first.transaction)
-        val second = review { it.transaction.id == 3L }
-        assertEquals(2, second.position)
-        assertEquals(2, second.total)
+        viewModel.confirmReviews(first.transactions.take(1))
+        viewModel.confirmReviews(first.transactions.take(1))
+        waiting { it == listOf(3L) }
 
         gate.complete(Unit)
         viewModel.setQuery("after")
         viewModel.transactionListState.await { it is TransactionListUiState.Success && it.transactions.isEmpty() }
         listener.cancel()
-        assertEquals(listOf(Triple(2L, 1, 2), Triple(3L, 2, 2)), seen.distinct())
+        assertEquals(listOf(listOf(2L, 3L), listOf(3L)), seen.distinct())
     }
 
     @Test
@@ -180,7 +210,7 @@ class TransactionListViewModelTest {
     fun `income from an SMS is checked the same way`() {
         val salary = income(8, 100).copy(smsBody = "Rs.100 credited", smsTimestamp = today, smsReviewed = false)
         incomes.table.add(salary)
-        viewModel.confirmReview(RecentTransaction.IncomeTransaction(salary))
+        viewModel.confirmReviews(listOf(RecentTransaction.IncomeTransaction(salary)))
         assertTrue(incomes.table.all.first { it.id == 8L }.smsReviewed)
     }
 
