@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.lanthoor.spendly.core.model.preferences.LockTimeout
 import dev.lanthoor.spendly.domain.repository.PreferencesRepository
 import dev.lanthoor.spendly.domain.repository.ScreenLockRepository
+import dev.lanthoor.spendly.utils.BootClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,7 +22,8 @@ import javax.inject.Inject
 @HiltViewModel
 class AppLockViewModel @Inject constructor(
     private val preferencesRepository: PreferencesRepository,
-    private val screenLock: ScreenLockRepository
+    private val screenLock: ScreenLockRepository,
+    private val clock: BootClock
 ) : ViewModel() {
 
     /**
@@ -49,7 +51,7 @@ class AppLockViewModel @Inject constructor(
     private val _shouldLock = MutableStateFlow(true)
 
     /**
-     * Timestamp of when the app went to background (in milliseconds).
+     * When the app went to the background, in time since the phone started.
      */
     private val _lastBackgroundTime = MutableStateFlow(0L)
 
@@ -99,24 +101,20 @@ class AppLockViewModel @Inject constructor(
 
     /**
      * Called when app goes to background (onPause).
-     * Records the current timestamp for timeout calculation.
-     *
-     * @param time Current time in milliseconds (from System.currentTimeMillis())
+     * Records when, for the timeout calculation.
      */
-    fun onBackground(time: Long) {
+    fun onBackground() {
         val enabled = _isLockEnabled.value ?: false
         if (enabled) {
-            _lastBackgroundTime.value = time
+            _lastBackgroundTime.value = clock.millis()
         }
     }
 
     /**
      * Called when app comes to foreground (onResume).
      * Checks if lock should be triggered based on timeout duration.
-     *
-     * @param time Current time in milliseconds (from System.currentTimeMillis())
      */
-    fun onForeground(time: Long) {
+    fun onForeground() {
         _hasScreenLock.value = screenLock.hasScreenLock()
         val enabled = _isLockEnabled.value
 
@@ -140,11 +138,12 @@ class AppLockViewModel @Inject constructor(
         }
 
         // Calculate time elapsed since background
-        val elapsedTime = time - lastBackgroundTime
+        val elapsedTime = clock.millis() - lastBackgroundTime
         val timeoutMillis = _lockTimeout.value.milliseconds
 
-        // Lock if timeout exceeded. A locked app stays locked however short the time was: only unlock() opens it
-        if (elapsedTime >= timeoutMillis) {
+        // Lock if timeout exceeded, or the phone has restarted since. A locked app stays locked however
+        // short the time was: only unlock() opens it
+        if (elapsedTime >= timeoutMillis || elapsedTime < 0) {
             _shouldLock.value = true
         }
     }
