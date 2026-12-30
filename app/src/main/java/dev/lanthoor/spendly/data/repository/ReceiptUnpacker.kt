@@ -48,7 +48,7 @@ internal class ReceiptUnpacker(
         return try {
             Base64.getDecoder().decode(base64Data)
         } catch (e: IllegalArgumentException) {
-            Log.e("ReceiptUnpacker", "Failed to import receipt $id", e)
+            Log.e("ReceiptUnpacker", "Failed to import receipt $id", e.forLog())
             null
         }
     }
