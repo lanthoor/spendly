@@ -141,7 +141,7 @@ fun SpendlySheet(
                             Modifier
                         }
                     ),
-                content = content
+                content = { WithoutFloatingBar { content() } }
             )
             ToastHost(modifier = Modifier.padding(top = 12.dp), isInSheet = true)
             if (buttons != null) {
@@ -312,7 +312,7 @@ fun SpendlyDialog(
                         modifier = Modifier.padding(top = 8.dp)
                     )
                 }
-                content()
+                WithoutFloatingBar { content() }
             }
             FlowRow(
                 modifier = Modifier
