@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.domain.usecase.dashboard.BuildDashboardSummaryUseCase
 import dev.lanthoor.spendly.domain.usecase.dashboard.DashboardSummaryInput
 import dev.lanthoor.spendly.domain.model.Account
@@ -28,7 +29,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
-import java.util.Calendar
 import javax.inject.Inject
 
 /**
@@ -47,8 +47,8 @@ class DashboardViewModel @Inject constructor(
 ) : ViewModel() {
 
     // Selected month state (default to current month)
-    private val _selectedMonth = MutableStateFlow(Calendar.getInstance().get(Calendar.MONTH) + 1)
-    private val _selectedYear = MutableStateFlow(Calendar.getInstance().get(Calendar.YEAR))
+    private val _selectedMonth = MutableStateFlow(AppClock.thisMonth().monthValue)
+    private val _selectedYear = MutableStateFlow(AppClock.thisMonth().year)
 
     private val refreshCount = MutableStateFlow(0)
 

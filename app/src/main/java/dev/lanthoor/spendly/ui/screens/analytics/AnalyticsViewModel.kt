@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.domain.repository.BudgetRepository
 import dev.lanthoor.spendly.domain.repository.CategoryRepository
@@ -13,7 +14,9 @@ import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsPeriod
 import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsStateInput
 import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsStateResult
 import dev.lanthoor.spendly.domain.usecase.analytics.BuildAnalyticsStateUseCase
+import java.time.LocalDate
 import java.time.YearMonth
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,8 +29,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import java.time.LocalDate
-import javax.inject.Inject
 
 sealed interface AnalyticsUiState {
     data object Loading : AnalyticsUiState
@@ -61,7 +62,7 @@ class AnalyticsViewModel @Inject constructor(
                 budgetRepository.getAllBudgets(),
                 combine(_period, month, ::Pair)
             ) { expenses, incomes, categories, budgets, (period, chosen) ->
-                val today = LocalDate.now()
+                val today = AppClock.today()
                 val input = AnalyticsStateInput(
                     expenses, incomes, categories, budgets, period, today, chosen ?: YearMonth.from(today)
                 )
@@ -80,7 +81,7 @@ class AnalyticsViewModel @Inject constructor(
 
     /** Months still to come can't be shown. */
     fun selectMonth(selected: YearMonth) {
-        month.value = selected.takeIf { it < YearMonth.now() }
+        month.value = selected.takeIf { it < AppClock.thisMonth() }
     }
 
     fun retry() = attempt.update { it + 1 }

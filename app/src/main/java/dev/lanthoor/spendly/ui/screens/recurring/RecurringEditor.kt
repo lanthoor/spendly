@@ -15,10 +15,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.finance.RecurringFrequency
 import dev.lanthoor.spendly.core.model.finance.TransactionType
+import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.core.ui.format.formatDayMonth
 import dev.lanthoor.spendly.core.ui.format.toLocalDate
-import dev.lanthoor.spendly.domain.model.RecurringTransaction
 import dev.lanthoor.spendly.domain.model.Category
+import dev.lanthoor.spendly.domain.model.RecurringTransaction
 import dev.lanthoor.spendly.ui.components.AccountSheet
 import dev.lanthoor.spendly.ui.components.AmountField
 import dev.lanthoor.spendly.ui.components.CategorySheet
@@ -50,7 +51,7 @@ internal fun RecurringEditor(viewModel: RecurringTransactionViewModel, state: Re
     val isNew = form.original == null
     var picker by rememberSaveable { mutableStateOf<RecurringPicker?>(null) }
 
-    val guard = rememberDiscardGuard(form.isChanged(LocalDate.now()), viewModel::close)
+    val guard = rememberDiscardGuard(form.isChanged(AppClock.today()), viewModel::close)
 
     SpendlySheet(
         title = stringResource(if (isNew) R.string.title_add_recurring else R.string.title_edit_recurring),
@@ -170,7 +171,7 @@ private fun RecurringFields(
             surface = FieldSurface.SHEET
         )
         DatePickerField(
-            timestamp = form.nextDate(LocalDate.now()),
+            timestamp = form.nextDate(AppClock.today()),
             onChange = { date -> onEdit { it.copy(pickedDate = date) } },
             label = stringResource(R.string.label_next_on),
             surface = FieldSurface.SHEET

@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.core.ui.format
 
+import dev.lanthoor.spendly.core.time.AppClock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -43,7 +44,7 @@ fun formatDayMonth(date: LocalDate): String = date.format(formatter("d MMM"))
 fun formatWeekdayDate(date: LocalDate): String = date.format(formatter("EEE d MMM"))
 
 /** "Sunday 20 December", with the year when it isn't this one. */
-fun formatLongDay(date: LocalDate, today: LocalDate = LocalDate.now()): String =
+fun formatLongDay(date: LocalDate, today: LocalDate = AppClock.today()): String =
     date.format(formatter(if (date.year == today.year) "EEEE d MMMM" else "EEEE d MMMM yyyy"))
 
 /** "Wed, 23 December" */

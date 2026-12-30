@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.finance.RecurringFrequency
 import dev.lanthoor.spendly.core.model.finance.TransactionType
+import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.core.ui.format.formatMonthName
 import dev.lanthoor.spendly.core.ui.format.formatMonthYear
 import dev.lanthoor.spendly.core.ui.format.formatWeekdayDate
@@ -100,7 +101,7 @@ fun RecurringTransactionListScreen(
 
 @Composable
 private fun Months(state: RecurringListState.Success, onOpen: (RecurringTransaction) -> Unit) {
-    val thisMonth = YearMonth.now()
+    val thisMonth = AppClock.thisMonth()
     LazyColumn(
         contentPadding = PaddingValues(
             start = 16.dp,

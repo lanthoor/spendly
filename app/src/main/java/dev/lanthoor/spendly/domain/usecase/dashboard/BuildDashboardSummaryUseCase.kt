@@ -2,6 +2,7 @@ package dev.lanthoor.spendly.domain.usecase.dashboard
 
 import dev.lanthoor.spendly.core.model.finance.BudgetWithProgress
 import dev.lanthoor.spendly.core.model.finance.RecentTransaction
+import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.domain.model.Expense
@@ -17,7 +18,7 @@ data class DashboardSummaryInput(
     val allBudgets: List<Budget>,
     val selectedMonth: Int,
     val selectedYear: Int,
-    val today: LocalDate = LocalDate.now()
+    val today: LocalDate = AppClock.today()
 )
 
 data class DashboardSummaryResult(

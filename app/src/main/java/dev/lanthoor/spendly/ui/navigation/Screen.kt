@@ -2,6 +2,7 @@ package dev.lanthoor.spendly.ui.navigation
 
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
+import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.ui.screens.editor.TransactionEditorViewModel
 import java.time.LocalDate
 import java.time.YearMonth
@@ -41,7 +42,7 @@ sealed class Screen(val route: String) {
          * Adding from a month that is over starts on its last day, so that the new entry shows in the
          * month on screen. Otherwise it starts today.
          */
-        fun createRoute(viewed: YearMonth? = null, today: LocalDate = LocalDate.now()): String =
+        fun createRoute(viewed: YearMonth? = null, today: LocalDate = AppClock.today()): String =
             if (viewed == null || viewed >= YearMonth.from(today)) {
                 "transactions/add"
             } else {

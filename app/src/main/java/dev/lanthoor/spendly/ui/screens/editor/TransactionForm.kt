@@ -3,6 +3,7 @@ package dev.lanthoor.spendly.ui.screens.editor
 import androidx.lifecycle.SavedStateHandle
 import dev.lanthoor.spendly.core.model.finance.IncomeSource
 import dev.lanthoor.spendly.core.model.finance.TransactionType
+import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.core.ui.format.amountInputText
 import dev.lanthoor.spendly.core.ui.format.isSameAmount
 import dev.lanthoor.spendly.core.ui.format.parseAmountInput
@@ -32,7 +33,7 @@ data class TransactionForm(
     val amount: String = "",
     val categoryId: Long? = Category.defaultIdFor(type),
     val accountId: Long = Account.DEFAULT_ACCOUNT_ID,
-    val date: Long = System.currentTimeMillis(),
+    val date: Long = AppClock.millis(),
     val note: String = "",
     val refundForId: Long? = null,
     val smsBody: String? = null
