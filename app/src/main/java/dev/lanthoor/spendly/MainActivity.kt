@@ -113,12 +113,12 @@ class MainActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
-        appLockViewModel.onForeground(System.currentTimeMillis())
+        appLockViewModel.onForeground()
     }
 
     override fun onPause() {
         super.onPause()
-        appLockViewModel.onBackground(System.currentTimeMillis())
+        appLockViewModel.onBackground()
     }
 }
 

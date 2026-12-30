@@ -5,6 +5,7 @@ import dev.lanthoor.spendly.domain.repository.PreferencesRepository
 import dev.lanthoor.spendly.testing.FakePreferences
 import dev.lanthoor.spendly.testing.FakeScreenLock
 import dev.lanthoor.spendly.testing.MainThreadRule
+import dev.lanthoor.spendly.utils.BootClock
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -22,19 +23,25 @@ class AppLockViewModelTest {
 
     private val preferences = FakePreferences().apply { isLockOn.value = true }
     private val screenLock = FakeScreenLock()
-    private val viewModel by lazy { AppLockViewModel(preferences, screenLock) }
+    private var now = 0L
+    private val clock = object : BootClock() {
+        override fun millis() = now
+    }
+
+    private fun AppLockViewModel.at(millis: Long) = apply { now = millis }
+    private val viewModel by lazy { AppLockViewModel(preferences, screenLock, clock) }
 
     private fun comeBackAfter(millis: Long): Boolean {
         viewModel.unlock()
-        viewModel.onBackground(LEFT_AT)
-        viewModel.onForeground(LEFT_AT + millis)
+        viewModel.at(LEFT_AT).onBackground()
+        viewModel.at(LEFT_AT + millis).onForeground()
         return viewModel.isLocked.value
     }
 
     @Test
     fun `the app starts locked and opens once unlocked`() {
         assertTrue(viewModel.isLocked.value)
-        viewModel.onForeground(LEFT_AT)
+        viewModel.at(LEFT_AT).onForeground()
         assertTrue(viewModel.isLocked.value)
         viewModel.unlock()
         assertFalse(viewModel.isLocked.value)
@@ -51,6 +58,12 @@ class AppLockViewModelTest {
     }
 
     @Test
+    fun `a time before the app was left, as after a restart of the phone, locks it`() {
+        preferences.timeout.value = LockTimeout.FIFTEEN_MINUTES
+        assertTrue(comeBackAfter(-LEFT_AT + 1))
+    }
+
+    @Test
     fun `without the lock the app is never locked`() {
         preferences.isLockOn.value = false
         assertFalse(viewModel.isLocked.value)
@@ -62,9 +75,9 @@ class AppLockViewModelTest {
         val slow = object : PreferencesRepository by preferences {
             override fun getAppLockEnabled(): Flow<Boolean> = flow { awaitCancellation() }
         }
-        val waiting = AppLockViewModel(slow, screenLock)
-        waiting.onBackground(LEFT_AT)
-        waiting.onForeground(LEFT_AT + 1)
+        val waiting = AppLockViewModel(slow, screenLock, clock)
+        waiting.at(LEFT_AT).onBackground()
+        waiting.at(LEFT_AT + 1).onForeground()
         assertTrue(waiting.isLocked.value)
     }
 
@@ -72,7 +85,7 @@ class AppLockViewModelTest {
     fun `without a screen lock on the phone the app opens and keeps the setting`() {
         screenLock.isSet = false
         assertFalse(viewModel.isLocked.value)
-        viewModel.onForeground(LEFT_AT)
+        viewModel.at(LEFT_AT).onForeground()
         assertFalse(viewModel.isLocked.value)
         assertFalse(comeBackAfter(60 * MINUTE))
         assertTrue(preferences.isLockOn.value)
@@ -84,25 +97,25 @@ class AppLockViewModelTest {
         val slow = object : PreferencesRepository by preferences {
             override fun getAppLockEnabled(): Flow<Boolean> = flow { awaitCancellation() }
         }
-        assertFalse(AppLockViewModel(slow, screenLock).isLocked.value)
+        assertFalse(AppLockViewModel(slow, screenLock, clock).isLocked.value)
     }
 
     @Test
     fun `removing the screen lock while away opens a locked app`() {
         assertTrue(viewModel.isLocked.value)
-        viewModel.onBackground(LEFT_AT)
+        viewModel.at(LEFT_AT).onBackground()
         screenLock.isSet = false
-        viewModel.onForeground(LEFT_AT + MINUTE)
+        viewModel.at(LEFT_AT + MINUTE).onForeground()
         assertFalse(viewModel.isLocked.value)
     }
 
     @Test
     fun `adding the screen lock again brings the app lock back`() {
         screenLock.isSet = false
-        viewModel.onForeground(LEFT_AT)
-        viewModel.onBackground(LEFT_AT)
+        viewModel.at(LEFT_AT).onForeground()
+        viewModel.at(LEFT_AT).onBackground()
         screenLock.isSet = true
-        viewModel.onForeground(LEFT_AT + MINUTE)
+        viewModel.at(LEFT_AT + MINUTE).onForeground()
         assertTrue(viewModel.isLocked.value)
     }
 
@@ -118,14 +131,14 @@ class AppLockViewModelTest {
     @Test
     fun `leaving a locked app and coming back in time doesn't open it`() {
         preferences.timeout.value = LockTimeout.FIVE_MINUTES
-        viewModel.onForeground(LEFT_AT)
-        viewModel.onBackground(LEFT_AT)
-        viewModel.onForeground(LEFT_AT + 1)
+        viewModel.at(LEFT_AT).onForeground()
+        viewModel.at(LEFT_AT).onBackground()
+        viewModel.at(LEFT_AT + 1).onForeground()
         assertTrue("never unlocked since the start", viewModel.isLocked.value)
 
         assertTrue(comeBackAfter(5 * MINUTE))
-        viewModel.onBackground(LEFT_AT + 5 * MINUTE)
-        viewModel.onForeground(LEFT_AT + 5 * MINUTE + 1)
+        viewModel.at(LEFT_AT + 5 * MINUTE).onBackground()
+        viewModel.at(LEFT_AT + 5 * MINUTE + 1).onForeground()
         assertTrue("locked again while away", viewModel.isLocked.value)
         viewModel.unlock()
         assertFalse(viewModel.isLocked.value)
@@ -143,10 +156,10 @@ class AppLockViewModelTest {
         assertTrue("turned on again", viewModel.hidesContent.value)
 
         screenLock.isSet = false
-        viewModel.onForeground(LEFT_AT)
+        viewModel.at(LEFT_AT).onForeground()
         assertFalse("no screen lock on the phone", viewModel.hidesContent.value)
         screenLock.isSet = true
-        viewModel.onForeground(LEFT_AT)
+        viewModel.at(LEFT_AT).onForeground()
         assertTrue("screen lock added again", viewModel.hidesContent.value)
     }
 
@@ -155,8 +168,8 @@ class AppLockViewModelTest {
         val slow = object : PreferencesRepository by preferences {
             override fun getAppLockEnabled(): Flow<Boolean> = flow { awaitCancellation() }
         }
-        assertTrue(AppLockViewModel(slow, screenLock).hidesContent.value)
+        assertTrue(AppLockViewModel(slow, screenLock, clock).hidesContent.value)
         screenLock.isSet = false
-        assertFalse(AppLockViewModel(slow, screenLock).hidesContent.value)
+        assertFalse(AppLockViewModel(slow, screenLock, clock).hidesContent.value)
     }
 }
