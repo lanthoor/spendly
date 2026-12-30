@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.core.ui.format.formatMonthName
 import dev.lanthoor.spendly.core.ui.format.formatMonthYear
 import dev.lanthoor.spendly.core.ui.format.formatRupees
@@ -141,7 +142,7 @@ private fun Inset(content: @Composable () -> Unit) = Box(Modifier.padding(horizo
 @Composable
 private fun MonthChoice(result: AnalyticsStateResult, onChange: (YearMonth) -> Unit) {
     val month = shownMonth(result) ?: return
-    MonthBar(month, onChange, latest = YearMonth.now())
+    MonthBar(month, onChange, latest = AppClock.thisMonth())
 }
 
 /** The month on screen, or null when a whole year is. */

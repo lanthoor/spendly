@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.lanthoor.spendly.core.model.finance.TransactionType
+import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.core.ui.format.toLocalDate
 import dev.lanthoor.spendly.di.ApplicationScope
 import dev.lanthoor.spendly.domain.model.Account
@@ -26,6 +27,11 @@ import dev.lanthoor.spendly.ui.components.forget
 import dev.lanthoor.spendly.ui.components.keep
 import dev.lanthoor.spendly.utils.BudgetNotificationService
 import dev.lanthoor.spendly.utils.ReceiptStore
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,11 +50,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Instant
-import java.time.LocalDate
-import java.time.YearMonth
-import java.time.ZoneId
-import javax.inject.Inject
 
 /** The lists the pickers choose from. */
 data class EditorChoices(
@@ -175,7 +176,7 @@ class TransactionEditorViewModel @Inject constructor(
      * day it was opened for if there is one.
      */
     private fun openedAt(): Long = savedState.get<Long>(KEY_OPENED)
-        ?: System.currentTimeMillis().onAskedDay().also { savedState[KEY_OPENED] = it }
+        ?: AppClock.millis().onAskedDay().also { savedState[KEY_OPENED] = it }
 
     private fun Long.onAskedDay(): Long {
         val day = savedState.get<Long>(ARG_DAY)?.takeIf { it >= 0 } ?: return this

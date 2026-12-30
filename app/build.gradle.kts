@@ -63,6 +63,13 @@ configure<ApplicationExtension> {
         unitTests.isReturnDefaultValues = true
         // Robolectric draws screens in unit tests, with the app's own strings and themes
         unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            // Screens are compared with the pictures in src/test/screenshots. See ScreenshotTest.
+            val mode = if (project.hasProperty("recordScreenshots")) "record" else "verify"
+            it.systemProperty("roborazzi.test.$mode", "true")
+            it.systemProperty("roborazzi.output.dir", "build/outputs/roborazzi")
+            it.inputs.dir("src/test/screenshots").withPathSensitivity(PathSensitivity.RELATIVE).optional()
+        }
     }
 
     signingConfigs {
@@ -194,6 +201,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
     testImplementation(libs.androidx.junit)
     testImplementation(libs.androidx.espresso.core)
     testImplementation(platform(libs.androidx.compose.bom))

@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.core.ui.format.formatMonthYear
 import dev.lanthoor.spendly.core.ui.format.formatRupees
 import dev.lanthoor.spendly.domain.usecase.dashboard.DashboardOverview
@@ -61,7 +62,7 @@ fun HeroCarousel(overview: DashboardOverview, month: YearMonth, modifier: Modifi
     val cards = listOf(
         HeroCard(
             title = formatMonthYear(month),
-            subtitle = if (month == YearMonth.now()) {
+            subtitle = if (month == AppClock.thisMonth()) {
                 stringResource(R.string.label_this_month)
             } else {
                 stringResource(R.string.label_month)

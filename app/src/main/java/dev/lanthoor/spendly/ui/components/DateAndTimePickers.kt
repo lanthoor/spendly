@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.core.ui.format.formatDate
 import dev.lanthoor.spendly.core.ui.format.formatLongDay
 import dev.lanthoor.spendly.core.ui.format.formatMonthYear
@@ -253,7 +254,7 @@ fun MonthCalendar(
     modifier: Modifier = Modifier,
     describe: (LocalDate, String) -> String = { _, date -> date }
 ) {
-    var month by rememberSaveable { mutableStateOf(YearMonth.from(end ?: start ?: LocalDate.now())) }
+    var month by rememberSaveable { mutableStateOf(YearMonth.from(end ?: start ?: AppClock.today())) }
     val locale = LocalConfiguration.current.locales[0]
     val firstWeekday = remember(locale) { WeekFields.of(locale).firstDayOfWeek }
     Column(modifier) {

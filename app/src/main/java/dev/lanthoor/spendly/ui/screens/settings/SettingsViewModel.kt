@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.lanthoor.spendly.core.model.preferences.AppColorScheme
 import dev.lanthoor.spendly.core.model.preferences.AppTheme
 import dev.lanthoor.spendly.core.model.preferences.LockTimeout
+import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.domain.repository.AccountRepository
 import dev.lanthoor.spendly.domain.repository.BudgetRepository
 import dev.lanthoor.spendly.domain.repository.ExpenseRepository
@@ -15,6 +16,8 @@ import dev.lanthoor.spendly.domain.repository.ScreenLockRepository
 import dev.lanthoor.spendly.domain.repository.SmsScanner
 import dev.lanthoor.spendly.domain.usecase.budgets.BudgetListStateInput
 import dev.lanthoor.spendly.domain.usecase.budgets.BuildBudgetListStateUseCase
+import java.time.YearMonth
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,8 +29,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.YearMonth
-import javax.inject.Inject
 
 private const val STOP_AFTER_MILLIS = 5_000L
 
@@ -74,7 +75,7 @@ class SettingsViewModel @Inject constructor(
         expenseRepository.getAllExpenses(),
         recurringRepository.getAllRecurringTransactions()
     ) { accounts, allBudgets, expenses, recurring ->
-        val month = YearMonth.now()
+        val month = AppClock.thisMonth()
         val budgets = buildBudgetList.execute(
             BudgetListStateInput(allBudgets, expenses, emptyList(), month.monthValue, month.year)
         ).budgets

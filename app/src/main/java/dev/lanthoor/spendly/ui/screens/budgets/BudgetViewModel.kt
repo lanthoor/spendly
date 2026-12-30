@@ -5,8 +5,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.core.model.finance.BudgetWithProgress
+import dev.lanthoor.spendly.core.time.AppClock
+import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.domain.repository.BudgetRepository
 import dev.lanthoor.spendly.domain.repository.CategoryRepository
@@ -17,6 +18,9 @@ import dev.lanthoor.spendly.domain.usecase.dashboard.BudgetPace
 import dev.lanthoor.spendly.domain.usecase.dashboard.DashboardOverviewCalculator
 import dev.lanthoor.spendly.ui.components.FormEvent
 import dev.lanthoor.spendly.ui.components.restoreSheet
+import java.time.LocalDate
+import java.time.YearMonth
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,9 +38,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.YearMonth
-import javax.inject.Inject
 
 private const val TAG = "Budgets"
 private const val STOP_AFTER_MILLIS = 5_000L
@@ -74,7 +75,7 @@ class BudgetViewModel @Inject constructor(
             expenseRepository.getAllExpenses(),
             categoryRepository.getAllCategories()
         ) { budgets, expenses, categories ->
-            val today = LocalDate.now()
+            val today = AppClock.today()
             val month = YearMonth.from(today)
             val list = buildBudgetList.execute(
                 BudgetListStateInput(budgets, expenses, categories, month.monthValue, month.year)
@@ -139,7 +140,7 @@ class BudgetViewModel @Inject constructor(
 
     fun save() {
         val form = _form.value ?: return
-        val budget = form.toBudget(YearMonth.now()) ?: return
+        val budget = form.toBudget(AppClock.thisMonth()) ?: return
         val isNew = form.original == null
         run(if (isNew) FormEvent.ADDED else FormEvent.SAVED, FormEvent.SAVE_FAILED) {
             if (isNew) budgetRepository.insertBudget(budget) else budgetRepository.updateBudget(budget)
