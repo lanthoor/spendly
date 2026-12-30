@@ -6,6 +6,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.lifecycle.SavedStateHandle
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
 import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.core.ui.format.startMillis
 import dev.lanthoor.spendly.domain.model.Budget
@@ -116,10 +117,19 @@ abstract class ScreenshotTest(private val size: String) : ScreenTest() {
         Locale.setDefault(locale)
     }
 
-    /** Takes the picture once [ready] is on the screen. */
-    private fun picture(name: String, ready: String, screen: @Composable () -> Unit) {
+    /**
+     * Takes the picture once everything in [ready] is on the screen. Name something from each thing
+     * the screen loads, or the picture can be taken before it is all there.
+     */
+    private fun picture(
+        name: String,
+        vararg ready: String,
+        arrived: () -> Boolean = { true },
+        screen: @Composable () -> Unit
+    ) {
         show { screen() }
-        seesPart(ready)
+        ready.forEach { seesPart(it) }
+        compose.waitUntil(timeoutMillis = 30_000) { arrived() }
         compose.waitForIdle()
         compose.onNode(isRoot()).captureRoboImage("src/test/screenshots/${name}_$size.png")
     }
@@ -142,7 +152,9 @@ abstract class ScreenshotTest(private val size: String) : ScreenTest() {
                 categories, expenses, incomes, preferences, details, FakeAi(), AiEnrichmentEngine()
             )
         )
-        picture("transactions", "Metro") {
+        // Whether the phone has its own AI arrives later, and changes the button for it
+        val arrived = { viewModel.aiSettings.value.availability != AiModelAvailability.UNKNOWN }
+        picture("transactions", "Metro", arrived = arrived) {
             TransactionListScreen(onAddTransaction = {}, onOpenTransaction = {}, viewModel = viewModel)
         }
     }
@@ -168,7 +180,7 @@ abstract class ScreenshotTest(private val size: String) : ScreenTest() {
             accountRepository = accounts,
             budgetRepository = budgets
         )
-        picture("add", "Travel") { AddTransactionScreen({}, viewModel) }
+        picture("add", "Travel", "My Account") { AddTransactionScreen({}, viewModel) }
     }
 
     @Test
@@ -177,7 +189,12 @@ abstract class ScreenshotTest(private val size: String) : ScreenTest() {
             preferences, accounts, budgets, expenses, FakeRecurring(), BuildBudgetListStateUseCase(),
             FakeScreenLock(), FakeSmsScanner()
         )
-        picture("settings", text(R.string.title_accounts)) {
+        picture(
+            "settings",
+            plural(R.plurals.account_count, 1, 1),
+            text(R.string.budget_left_this_month, "₹19,170"),
+            text(R.string.none_yet)
+        ) {
             SettingsScreen(SettingsLinks({}, {}, {}, {}, {}), viewModel)
         }
     }
