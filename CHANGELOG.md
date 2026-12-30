@@ -4,6 +4,33 @@ All notable changes to Spendly will be documented in this file.
 
 ---
 
+## [1.3.0] - 2026-12-30
+
+### Added
+- Tablets and foldables have their own layout (#196)
+- Bank SMS transactions can be reviewed as a list (#195)
+- Analytics opens past months (#162)
+- Search finds transactions by category and account (#174), and says how many it found (#175)
+- Budgets warn earlier, in words as well as colour (#170, #171)
+- A new transaction shows which category it will go under (#173)
+- A receipt file can be chosen from the camera screen (#167)
+- Empty pages say what they are for and what to do, with a small drawing (#177, #179, #180)
+
+### Changed
+- Analytics shows each category's share as a list instead of a donut chart (#164)
+
+### Fixed
+- Large text, narrow phones and landscape: titles, tabs, calendars, pickers, search results and budget names fit and stay reachable (#176, #194, #201, #202, #203)
+- Turning or unfolding the phone keeps open pickers and filter choices (#198)
+- A row reached with the keyboard or a screen reader is no longer hidden behind the floating bar (#204)
+- Screen readers hear loading, errors, the type filters, date ranges and the chosen category filter (#166, #168, #169)
+- Analytics always shows the total spent, and the month by month chart lines up (#160, #163)
+- The next bank SMS transaction appears at once (#165)
+- Adding from an empty past month uses a date in that month (#172)
+- The clock and battery icons show on the lock screen (#181)
+
+---
+
 ## [1.2.0] - 2026-12-27
 
 ### Changed
