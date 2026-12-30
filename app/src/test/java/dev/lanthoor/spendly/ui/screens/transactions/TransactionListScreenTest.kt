@@ -1,5 +1,9 @@
 package dev.lanthoor.spendly.ui.screens.transactions
 
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -42,7 +46,9 @@ import dev.lanthoor.spendly.testing.expense
 import dev.lanthoor.spendly.testing.income
 import dev.lanthoor.spendly.testing.smsExpense
 import dev.lanthoor.spendly.testing.today
-import dev.lanthoor.spendly.ui.screens.transactions.components.SmsReviewCard
+import dev.lanthoor.spendly.ui.components.PrimaryButton
+import dev.lanthoor.spendly.ui.screens.transactions.components.SmsReviewRow
+import dev.lanthoor.spendly.ui.screens.transactions.components.rememberTapGuard
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -285,63 +291,128 @@ class TransactionListScreenTest : ScreenTest() {
         sees(text(R.string.label_any_date))
     }
 
-    @Test
-    fun smsTransactions_areCheckedOneByOne() {
-        val expenses = FakeExpenses(
-            smsExpense(4, date = today + 1).copy(description = "Swiggy"),
-            smsExpense(5).copy(description = "Zomato")
-        )
-        open(expenses)
-        sees(text(R.string.title_new_from_sms), text(R.string.position_of_total, 1, 2))
-        tap(text(R.string.button_change))
-        assertEquals(listOf(4L), opened)
+    private fun smsOnTwoDays() = FakeExpenses(
+        smsExpense(4, date = today + 1).copy(description = "Swiggy"),
+        smsExpense(5).copy(description = "Zomato")
+    )
 
-        tap(text(R.string.button_looks_right))
-        sees(text(R.string.position_of_total, 2, 2))
+    private fun choiceOf(button: Int, title: String) =
+        hasContentDescription(text(R.string.cd_sms_row, title, "₹10")) and hasText(text(button))
+
+    private fun toCheck(count: Int) = plural(R.plurals.sms_to_check, count, count)
+
+    private fun skipped(count: Int) = plural(R.plurals.sms_skipped, count, count)
+
+    private fun next(title: String, left: Int) = text(R.string.sms_next_to_check, title, "₹10", toCheck(left))
+
+    // A tap right after the list changed does not count, so a test waits as a person does
+    private fun choose(words: String) {
         compose.mainClock.advanceTimeBy(A_MOMENT)
-        tap(text(R.string.button_looks_right))
+        tap(words)
+    }
+
+    private fun choose(button: Int, title: String) {
+        compose.mainClock.advanceTimeBy(A_MOMENT)
+        scrollTo(text(button))
+        compose.onNode(choiceOf(button, title)).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun smsTransactions_areListed_andTheNextIsSaidAfterEachChoice() {
+        val expenses = smsOnTwoDays()
+        open(expenses)
+        sees(text(R.string.title_new_from_sms), toCheck(2))
+        compose.onNode(choiceOf(R.string.button_looks_right, "Swiggy")).assertExists()
+        compose.onNode(choiceOf(R.string.button_looks_right, "Zomato")).assertExists()
+        choose(R.string.button_change, "Zomato")
+        assertEquals(listOf(5L), opened)
+
+        choose(R.string.button_looks_right, "Swiggy")
+        sees(next("Zomato", 1), toCheck(1))
+        choose(R.string.button_looks_right, "Zomato")
         sees(text(R.string.msg_all_sms_checked))
         assertTrue(expenses.table.all.all { it.smsReviewed })
 
         tap(text(R.string.button_undo))
-        sees(text(R.string.position_of_total, 2, 2))
+        sees(toCheck(1), next("Zomato", 1))
+        compose.onNode(choiceOf(R.string.button_looks_right, "Zomato")).assertExists()
         assertFalse(expenses.table.all.first { it.id == 5L }.smsReviewed)
     }
 
     @Test
-    fun aSecondQuickTap_doesNotReachTheNextSmsTransaction() {
-        var id by mutableStateOf("EXPENSE:1")
-        var confirmed = 0
-        var changed = 0
+    fun allSmsTransactions_canBeCheckedAtOnce() {
+        val expenses = smsOnTwoDays()
+        open(expenses)
+        choose(text(R.string.button_all_look_right))
+
+        sees(text(R.string.msg_all_sms_checked))
+        assertTrue(expenses.table.all.all { it.smsReviewed })
+        tap(text(R.string.button_undo))
+        sees(toCheck(2))
+    }
+
+    @Test
+    fun aSkippedSmsTransaction_staysUncheckedAndCanBeBroughtBack() {
+        val expenses = smsOnTwoDays()
+        open(expenses)
+
+        choose(R.string.button_skip, "Zomato")
+        sees(next("Swiggy", 1))
+        choose(R.string.button_skip, "Swiggy")
+        sees(skipped(2))
+        assertFalse(expenses.table.all.any { it.smsReviewed })
+
+        tap(text(R.string.button_review_skipped))
+        sees(toCheck(2), next("Swiggy", 2))
+        choose(R.string.button_skip, "Swiggy")
+        sees(next("Zomato", 1))
+        choose(text(R.string.button_looks_right))
+        sees(skipped(1))
+    }
+
+    @Test
+    fun checkingAllAfterASkip_saysWhatIsStillSkipped() {
+        val expenses = FakeExpenses(smsExpense(4), smsExpense(5), smsExpense(6))
+        open(expenses)
+        choose(R.string.button_skip, "Expense 4")
+        sees(toCheck(2))
+
+        choose(text(R.string.button_all_look_right))
+
+        sees(skipped(1))
+        assertEquals(2, expenses.table.all.count { it.smsReviewed })
+    }
+
+    @Test
+    fun aSecondQuickTap_doesNotReachTheRowThatMovesUp() {
+        var rows by mutableStateOf(listOf(1, 2))
+        var counted = 0
         show {
-            SmsReviewCard(
-                id = id, title = "Dinner", amount = 420_00, isIncome = false, details = "Food, My Account",
-                position = 1, total = 2, onConfirm = { confirmed++ }, onChange = { changed++ }
-            )
+            val mayTap = rememberTapGuard(rows)
+            PrimaryButton("Row ${rows.first()}", { if (mayTap()) counted++ })
         }
-        tap(text(R.string.button_looks_right))
+        tap("Row 1")
 
         compose.mainClock.autoAdvance = false
-        compose.runOnUiThread { id = "EXPENSE:2" }
+        compose.runOnUiThread { rows = listOf(2) }
+        compose.waitForIdle()
         compose.mainClock.advanceTimeByFrame()
-        tap(text(R.string.button_looks_right))
-        tap(text(R.string.button_change))
-        compose.mainClock.advanceTimeByFrame()
-        assertEquals(1 to 0, confirmed to changed)
+        tap("Row 2")
+        assertEquals(1, counted)
 
         compose.mainClock.advanceTimeBy(A_MOMENT)
         compose.mainClock.autoAdvance = true
-        tap(text(R.string.button_looks_right))
-        tap(text(R.string.button_change))
-        assertEquals(2 to 1, confirmed to changed)
+        tap("Row 2")
+        assertEquals(2, counted)
     }
 
     @Test
     fun anSmsIncome_isShownAsReceived() {
         show {
-            SmsReviewCard(
-                id = "INCOME:1", title = "Refund", amount = 799_00, isIncome = true, details = "Refund, My Account",
-                position = 1, total = 1, onConfirm = {}, onChange = {}
+            SmsReviewRow(
+                title = "Refund", amount = 799_00, isIncome = true, details = "Refund, My Account",
+                onConfirm = {}, onChange = {}, onSkip = {}
             )
         }
         sees(text(R.string.amount_received, "₹799"), "Refund, My Account")

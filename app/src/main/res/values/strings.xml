@@ -455,7 +455,19 @@
     <string name="day_spent">%1$s spent</string>
     <string name="day_received">%1$s received</string>
     <string name="title_new_from_sms">New from SMS</string>
-    <string name="position_of_total">%1$d of %2$d</string>
+    <string name="button_all_look_right">All look right</string>
+    <string name="button_skip">Skip</string>
+    <string name="button_review_skipped">Check skipped</string>
+    <string name="sms_next_to_check">Next: %1$s, %2$s. %3$s</string>
+    <string name="cd_sms_row">%1$s, %2$s</string>
+    <plurals name="sms_to_check">
+        <item quantity="one">%d to check</item>
+        <item quantity="other">%d to check</item>
+    </plurals>
+    <plurals name="sms_skipped">
+        <item quantity="one">%d skipped for now</item>
+        <item quantity="other">%d skipped for now</item>
+    </plurals>
     <string name="button_looks_right">Looks right</string>
     <string name="msg_all_sms_checked">All SMS transactions checked</string>
     <string name="msg_ai_enrichment_result">%1$d improved, %2$d failed, %3$d skipped</string>

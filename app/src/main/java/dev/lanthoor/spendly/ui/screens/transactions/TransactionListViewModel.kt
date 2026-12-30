@@ -104,19 +104,31 @@ class TransactionListViewModel @Inject constructor(
         val enrichments: Map<String, TransactionAiEnrichment>
     )
 
+    /** One thing someone did in the review, which Undo takes back as a whole. */
+    private data class Choice(val transactions: List<RecentTransaction>, val isSkip: Boolean)
+
     /**
-     * What has been checked since the screen was opened, so the last one can be undone.
-     * The queue follows this at once, ahead of the database.
+     * What has been chosen since the screen was opened, so the last choice can be undone.
+     * The list follows this at once, ahead of the database.
      */
     private data class Reviews(
-        val confirmed: List<RecentTransaction> = emptyList(),
-        /** Keys that are back in the queue as soon as the database says so. */
+        val choices: List<Choice> = emptyList(),
+        /** Keys that are back in the list as soon as the database says so. */
         val undone: Set<String> = emptySet()
     ) {
-        /** Those in [confirmed] that still count as checked, given what is saved now. */
-        fun checked(transactions: List<RecentTransaction>): List<RecentTransaction> {
+        /** Those that still count as checked, given what is saved now. */
+        fun checked(transactions: List<RecentTransaction>): Set<String> {
             val restored = transactions.filter { it.key in undone && it.needsReview }.map { it.key }.toSet()
-            return confirmed.filterNot { it.key in restored }
+            return keysOf(isSkip = false) - restored
+        }
+
+        fun keysOf(isSkip: Boolean): Set<String> =
+            choices.filter { it.isSkip == isSkip }.flatMap { it.transactions }.map { it.key }.toSet()
+
+        fun adding(choice: Choice): Reviews {
+            val keys = choice.transactions.map { it.key }.toSet()
+            val earlier = choices.map { old -> old.copy(transactions = old.transactions.filterNot { it.key in keys }) }
+            return Reviews(earlier.filter { it.transactions.isNotEmpty() } + choice, undone - keys)
         }
     }
 
@@ -154,7 +166,7 @@ class TransactionListViewModel @Inject constructor(
                 allCategories = current.categories,
                 allAccounts = current.accounts,
                 titles = titles,
-                review = reviewState(current.transactions, reviewed.checked(current.transactions))
+                review = reviewState(current.transactions, reviewed)
             ) as TransactionListUiState
         }.catch { error ->
             Log.e(TAG, "Couldn't load the transactions", error)
@@ -167,20 +179,15 @@ class TransactionListViewModel @Inject constructor(
         .mapNotNull { (key, details) -> details.displayDescription?.let { key to it } }
         .toMap()
 
-    private fun reviewState(
-        transactions: List<RecentTransaction>,
-        done: List<RecentTransaction>
-    ): SmsReviewState {
-        val doneKeys = done.map { it.key }.toSet()
-        val waiting = transactions.filter { it.needsReview && it.key !in doneKeys }
+    private fun reviewState(transactions: List<RecentTransaction>, reviews: Reviews): SmsReviewState {
+        val checked = reviews.checked(transactions)
+        val skipped = reviews.keysOf(isSkip = true)
+        val unchecked = transactions.filter { it.needsReview && it.key !in checked }
+        val waiting = unchecked.filterNot { it.key in skipped }
+        val left = unchecked.size - waiting.size
         return when {
-            waiting.isNotEmpty() -> SmsReviewState.Waiting(
-                transaction = waiting.first(),
-                position = done.size + 1,
-                total = done.size + waiting.size
-            )
-
-            done.isNotEmpty() -> SmsReviewState.Finished
+            waiting.isNotEmpty() -> SmsReviewState.Waiting(waiting, skipped = left)
+            checked.isNotEmpty() || left > 0 -> SmsReviewState.Finished(skipped = left)
             else -> SmsReviewState.None
         }
     }
@@ -204,24 +211,33 @@ class TransactionListViewModel @Inject constructor(
         refreshCount.value++
     }
 
-    /** Someone looked at an SMS transaction and it was right. */
-    fun confirmReview(transaction: RecentTransaction) {
-        // Before saving, so the card never shows this one again while the database catches up
-        reviews.update { current ->
-            Reviews(
-                confirmed = current.confirmed.filterNot { it.key == transaction.key } + transaction,
-                undone = current.undone - transaction.key
-            )
-        }
-        viewModelScope.launch { setReviewed(transaction, reviewed = true) }
+    /** Someone looked at these SMS transactions and they were right. */
+    fun confirmReviews(transactions: List<RecentTransaction>) {
+        // Before saving, so the list never shows these again while the database catches up
+        reviews.update { it.adding(Choice(transactions, isSkip = false)) }
+        viewModelScope.launch { transactions.forEach { setReviewed(it, reviewed = true) } }
     }
 
-    /** Puts the transaction that was confirmed last back in the queue. */
+    /** Leaves one for later: it stays unchecked, but out of the way. */
+    fun skipReview(transaction: RecentTransaction) =
+        reviews.update { it.adding(Choice(listOf(transaction), isSkip = true)) }
+
+    fun reviewSkipped() =
+        reviews.update { current -> current.copy(choices = current.choices.filterNot { it.isSkip }) }
+
+    /** Takes back the last choice. */
     fun undoLastReview() {
-        val last = reviews.value.confirmed.lastOrNull { it.key !in reviews.value.undone } ?: return
+        val current = reviews.value
+        val last = current.choices.lastOrNull { choice ->
+            choice.transactions.any { it.key !in current.undone }
+        } ?: return
+        if (last.isSkip) {
+            reviews.update { it.copy(choices = it.choices - last) }
+            return
+        }
         viewModelScope.launch {
-            setReviewed(last, reviewed = false)
-            reviews.update { it.copy(undone = it.undone + last.key) }
+            last.transactions.forEach { setReviewed(it, reviewed = false) }
+            reviews.update { state -> state.copy(undone = state.undone + last.transactions.map { it.key }) }
         }
     }
 
@@ -262,16 +278,15 @@ class TransactionListViewModel @Inject constructor(
 fun AiEnrichmentSettings.isRateLimited(): Boolean =
     lastErrorCode == "QUOTA_EXCEEDED" || lastErrorCode == "RATE_LIMIT_EXCEEDED"
 
-/** What the "New from SMS" card shows. */
+/** What the "New from SMS" list shows. */
 sealed interface SmsReviewState {
     data object None : SmsReviewState
-    data class Waiting(
-        val transaction: RecentTransaction,
-        val position: Int,
-        val total: Int
-    ) : SmsReviewState
 
-    data object Finished : SmsReviewState
+    /** Those still to check, newest first, and how many were left for later. */
+    data class Waiting(val transactions: List<RecentTransaction>, val skipped: Int) : SmsReviewState
+
+    /** Nothing is left to check but the [skipped] ones. */
+    data class Finished(val skipped: Int) : SmsReviewState
 }
 
 sealed interface TransactionListUiState {

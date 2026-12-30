@@ -66,6 +66,7 @@ import dev.lanthoor.spendly.core.model.finance.RecentTransaction
 import dev.lanthoor.spendly.core.model.preferences.AiEnrichmentSettings
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
 import dev.lanthoor.spendly.core.ui.format.formatRupees
+import dev.lanthoor.spendly.core.ui.format.toLocalDate
 import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.ui.components.ChoiceChip
 import dev.lanthoor.spendly.ui.components.EmptyState
@@ -82,11 +83,14 @@ import dev.lanthoor.spendly.ui.components.TransactionRow
 import dev.lanthoor.spendly.ui.components.dayHeading
 import dev.lanthoor.spendly.ui.components.fieldName
 import dev.lanthoor.spendly.ui.components.floatingBarPadding
+import dev.lanthoor.spendly.ui.components.shortDay
 import dev.lanthoor.spendly.ui.screens.transactions.components.CategoryFilterSheet
 import dev.lanthoor.spendly.ui.screens.transactions.components.FilterSheet
-import dev.lanthoor.spendly.ui.screens.transactions.components.SmsReviewCard
+import dev.lanthoor.spendly.ui.screens.transactions.components.SmsReviewHeader
+import dev.lanthoor.spendly.ui.screens.transactions.components.SmsReviewRow
 import dev.lanthoor.spendly.ui.screens.transactions.components.SmsReviewFinishedCard
 import dev.lanthoor.spendly.ui.screens.transactions.components.label
+import dev.lanthoor.spendly.ui.screens.transactions.components.rememberTapGuard
 import kotlinx.coroutines.delay
 
 private const val FOUND_PAUSE_MILLIS = 1_000L
@@ -250,6 +254,56 @@ private fun TransactionList(
         return stringResource(R.string.two_details, category, account)
     }
 
+    val review = state.review.takeUnless { filters.isActive }
+    val waiting = (review as? SmsReviewState.Waiting)?.transactions.orEmpty()
+    val skippedSoFar = (review as? SmsReviewState.Waiting)?.skipped ?: 0
+    val mayTap = rememberTapGuard(waiting.map { it.key })
+    // What TalkBack says after a choice: the row that had its attention is gone by then
+    var spoken by remember { mutableStateOf("") }
+    val resources = LocalResources.current
+
+    fun titleOf(transaction: RecentTransaction) = state.titles[transaction.key] ?: transaction.note
+
+    fun nextWords(next: RecentTransaction, left: Int): String {
+        val amount = formatRupees(next.amount)
+        return resources.getString(
+            R.string.sms_next_to_check,
+            titleOf(next),
+            if (next.isIncome) resources.getString(R.string.amount_received, amount) else amount,
+            resources.getQuantityString(R.plurals.sms_to_check, left, left)
+        )
+    }
+
+    // Undo and Check skipped bring rows back, which are only known once they are here
+    var sayFirst by remember { mutableStateOf(false) }
+    LaunchedEffect(waiting) {
+        if (sayFirst && waiting.isNotEmpty()) {
+            spoken = nextWords(waiting.first(), waiting.size)
+            sayFirst = false
+        }
+    }
+
+    fun sayWhatFollows(chosen: RecentTransaction, skippedNow: Int) {
+        val index = waiting.indexOfFirst { it.key == chosen.key }
+        val rest = waiting.filterNot { it.key == chosen.key }
+        val next = rest.getOrNull(index) ?: rest.lastOrNull()
+        val skipped = skippedSoFar + skippedNow
+        spoken = when {
+            next != null -> nextWords(next, rest.size)
+
+            skipped > 0 -> resources.getQuantityString(R.plurals.sms_skipped, skipped, skipped)
+            else -> resources.getString(R.string.msg_all_sms_checked)
+        }
+    }
+
+    // Outside the list, so that it is there however far down the choice was made
+    Box(
+        Modifier.size(1.dp).semantics {
+            contentDescription = spoken
+            liveRegion = LiveRegionMode.Polite
+        }
+    )
+
     LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = floatingBarPadding()) {
         // One item whatever it holds, so that the list never keeps what is new at its top out of sight
         item(key = "top") {
@@ -260,24 +314,64 @@ private fun TransactionList(
                 FoundCount(state.transactions.size)
             } else {
                 val cardModifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp)
-                when (val review = state.review) {
-                    is SmsReviewState.Waiting -> SmsReviewCard(
-                        id = review.transaction.key,
-                        title = state.titles[review.transaction.key] ?: review.transaction.note,
-                        amount = review.transaction.amount,
-                        isIncome = review.transaction.isIncome,
-                        details = details(review.transaction),
-                        position = review.position,
-                        total = review.total,
-                        onConfirm = { viewModel.confirmReview(review.transaction) },
-                        onChange = { onOpenTransaction(review.transaction) },
+                when (review) {
+                    is SmsReviewState.Waiting -> SmsReviewHeader(
+                        count = waiting.size,
+                        onConfirmAll = {
+                            if (mayTap()) {
+                                spoken = if (skippedSoFar > 0) {
+                                    resources.getQuantityString(R.plurals.sms_skipped, skippedSoFar, skippedSoFar)
+                                } else {
+                                    resources.getString(R.string.msg_all_sms_checked)
+                                }
+                                viewModel.confirmReviews(waiting)
+                            }
+                        },
                         modifier = cardModifier
                     )
 
-                    SmsReviewState.Finished -> SmsReviewFinishedCard(viewModel::undoLastReview, cardModifier)
-                    SmsReviewState.None -> Unit
+                    is SmsReviewState.Finished -> SmsReviewFinishedCard(
+                        skipped = review.skipped,
+                        onUndo = {
+                            sayFirst = true
+                            viewModel.undoLastReview()
+                        },
+                        onReviewSkipped = {
+                            sayFirst = true
+                            viewModel.reviewSkipped()
+                        },
+                        modifier = cardModifier
+                    )
+
+                    else -> Unit
                 }
             }
+        }
+        items(waiting, key = { "review:${it.key}" }, contentType = { "review" }) { transaction ->
+            SmsReviewRow(
+                title = titleOf(transaction),
+                amount = transaction.amount,
+                isIncome = transaction.isIncome,
+                details = stringResource(
+                    R.string.two_details,
+                    shortDay(transaction.date.toLocalDate()),
+                    details(transaction)
+                ),
+                onConfirm = {
+                    if (mayTap()) {
+                        sayWhatFollows(transaction, skippedNow = 0)
+                        viewModel.confirmReviews(listOf(transaction))
+                    }
+                },
+                onChange = { if (mayTap()) onOpenTransaction(transaction) },
+                onSkip = {
+                    if (mayTap()) {
+                        sayWhatFollows(transaction, skippedNow = 1)
+                        viewModel.skipReview(transaction)
+                    }
+                },
+                modifier = Modifier.animateItem().padding(start = 16.dp, end = 16.dp, top = 8.dp)
+            )
         }
         state.days.forEach { day ->
             item(key = day.date.toString(), contentType = "day") { DayHeader(day) }
