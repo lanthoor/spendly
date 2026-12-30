@@ -33,6 +33,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 # Generate test coverage report (unit tests only)
 ./gradlew jacocoTestReport
+
+# After changing a plugin or library version, write the download checksums again (both lines).
+# If CI then reports a file that is missing, run them again with GRADLE_USER_HOME set to an empty folder.
+./gradlew --write-verification-metadata sha256 -x validateSigningRelease checkArchitectureBoundaries testDebugUnitTest lint assembleDebug assembleDebugAndroidTest jacocoTestReport assembleRelease bundleRelease
+./gradlew --write-verification-metadata sha256 -I gradle/other-systems.gradle :app:resolveOtherSystems
 ```
 
 **Note:** Instrumented tests run with orchestrator disabled on CI. Test animations are disabled for consistency.
