@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,6 +44,9 @@ import java.time.YearMonth
 import kotlinx.coroutines.launch
 
 private const val YEARS_IN_CENTURY = 100
+
+/** The race grows with the card up to here, which is wider than a phone held upright gives it. */
+private val RACE_MAX_WIDTH = 420.dp
 
 private data class HeroCard(val title: String, val subtitle: String, val totals: PeriodTotals)
 
@@ -181,7 +185,10 @@ private fun HeroCardView(card: HeroCard, isActive: Boolean) {
             income = card.totals.income,
             expenses = card.totals.expenses,
             isActive = isActive,
-            modifier = Modifier.padding(top = 10.dp)
+            modifier = Modifier
+                .padding(top = 10.dp)
+                .widthIn(max = RACE_MAX_WIDTH)
+                .align(Alignment.CenterHorizontally)
         )
     }
 }
