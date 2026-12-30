@@ -90,10 +90,12 @@ class DataManagementScreenTest : ScreenTest() {
             FilesOnly(),
             CoroutineScope(SupervisorJob())
         )
-        val viewModel = DataManagementViewModel(runner)
+        // As in the app, where the screen and the popups above it each have their own
+        val screen = DataManagementViewModel(runner)
+        val popups = DataManagementViewModel(runner)
         show {
-            DataManagementScreen({}, viewModel)
-            BackupDialogHost(viewModel)
+            DataManagementScreen({}, screen)
+            BackupDialogHost(popups)
         }
     }
 
@@ -228,6 +230,24 @@ class DataManagementScreenTest : ScreenTest() {
         tap(text(R.string.button_replace))
         sees(text(R.string.title_import_success))
         assertEquals(1, restores)
+    }
+
+    @Test
+    fun theRestorePassword_isGoneOnceTheQuestionIs() {
+        backup.writeText("locked:secret")
+        open()
+
+        for (answer in listOf(R.string.button_cancel, R.string.button_replace)) {
+            tap(text(R.string.button_import_json))
+            button(text(R.string.button_replace)).assertIsNotEnabled()
+            type(text(R.string.label_backup_password), "secret")
+            tap(text(answer))
+        }
+        sees(text(R.string.title_import_success))
+        tap(text(R.string.button_ok))
+
+        tap(text(R.string.button_import_json))
+        button(text(R.string.button_replace)).assertIsNotEnabled()
     }
 
     @Test

@@ -43,17 +43,11 @@ class DataManagementViewModel @Inject constructor(
 
     val restoreToConfirm = runner.restoreToConfirm
 
-    fun askToImport(uri: String) {
-        importPassword.clearText()
-        runner.askToImport(uri)
-    }
+    fun askToImport(uri: String) = runner.askToImport(uri)
 
     fun confirmImport() = runner.confirmImport(importPassword.text.takeIf { it.isNotEmpty() }?.toChars())
 
-    fun dismissImport() {
-        importPassword.clearText()
-        runner.dismissImport()
-    }
+    fun dismissImport() = runner.dismissImport()
 
     fun cancel() = runner.cancel()
 

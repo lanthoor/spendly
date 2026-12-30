@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -38,6 +40,9 @@ fun BackupDialogHost(viewModel: DataManagementViewModel) {
     val importing by viewModel.importProgress.collectAsStateWithLifecycle()
     val toConfirm by viewModel.restoreToConfirm.collectAsStateWithLifecycle()
     val pickers = rememberBackupPickers(viewModel)
+
+    // Nothing typed stays behind once the question is gone, whichever screen asked for the file
+    LaunchedEffect(toConfirm == null) { if (toConfirm == null) viewModel.importPassword.clearText() }
 
     toConfirm?.let {
         ConfirmRestoreDialog(it, viewModel.importPassword, viewModel::confirmImport, viewModel::dismissImport)
