@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -47,8 +48,8 @@ fun FilterSheet(
     onClear: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    var draft by remember { mutableStateOf(filters) }
-    var isRangeOpen by remember { mutableStateOf(false) }
+    var draft by rememberSaveable { mutableStateOf(filters) }
+    var isRangeOpen by rememberSaveable { mutableStateOf(false) }
     val count = countMatching(draft)
 
     SpendlySheet(
@@ -114,7 +115,7 @@ fun CategoryFilterSheet(
     onApply: (Set<Long>) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var draft by remember { mutableStateOf(selected) }
+    var draft by rememberSaveable { mutableStateOf(selected) }
     SpendlySheet(
         title = stringResource(R.string.label_categories),
         onDismiss = onDismiss,

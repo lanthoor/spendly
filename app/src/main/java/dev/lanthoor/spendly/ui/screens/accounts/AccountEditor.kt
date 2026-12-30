@@ -56,7 +56,7 @@ internal fun AccountEditor(viewModel: AccountViewModel, accounts: List<AccountSu
     val open by viewModel.form.collectAsStateWithLifecycle()
     val form = open ?: return
     var isChoosingType by rememberSaveable { mutableStateOf(false) }
-    var isDeleting by remember { mutableStateOf(false) }
+    var isDeleting by rememberSaveable { mutableStateOf(false) }
 
     val guard = rememberDiscardGuard(form.isChanged, viewModel::close)
 
@@ -192,7 +192,7 @@ private fun DeleteAccountDialog(
     var replacement by remember {
         mutableStateOf(others.find { it.id == Account.DEFAULT_ACCOUNT_ID } ?: others.firstOrNull())
     }
-    var isChoosing by remember { mutableStateOf(false) }
+    var isChoosing by rememberSaveable { mutableStateOf(false) }
     DeleteDialog(
         title = stringResource(R.string.title_delete_named, summary.account.name),
         message = deleteMessage(summary),

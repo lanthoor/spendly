@@ -3,6 +3,7 @@ package dev.lanthoor.spendly.ui.screens.dashboard
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
@@ -103,6 +104,22 @@ class DashboardScreenTest : ScreenTest() {
         compose.onAllNodesWithContentDescription(text(R.string.cd_race_expenses_ahead, "₹0", "₹400"), useUnmergedTree = true)
             .onFirst()
             .assertWidthIsEqualTo(420.dp)
+    }
+
+    @Test
+    fun theMonthPicker_staysOpenAfterTheScreenIsRebuilt() {
+        val restoration = StateRestorationTester(compose)
+        val viewModel = DashboardViewModel(
+            FakeExpenses(expense(1, 400)), FakeIncomes(), FakeCategories(), FakeAccounts(), FakeBudgets(),
+            BuildDashboardSummaryUseCase()
+        )
+        show(setContent = restoration::setContent) { DashboardScreen({}, {}, {}, {}, viewModel = viewModel) }
+        tap(text(R.string.cd_choose_month, formatMonthYear(month)))
+        sees(text(R.string.button_ok))
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        sees(text(R.string.button_ok))
     }
 
     @Test

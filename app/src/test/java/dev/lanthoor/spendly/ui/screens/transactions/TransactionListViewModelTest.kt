@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.ui.screens.transactions
 
+import androidx.lifecycle.SavedStateHandle
 import dev.lanthoor.spendly.core.model.finance.AiEnrichmentStatus
 import dev.lanthoor.spendly.core.model.finance.CounterpartyIdentifierType
 import dev.lanthoor.spendly.core.model.finance.CounterpartyRole
@@ -50,7 +51,11 @@ class TransactionListViewModelTest {
     private val ai = FakeAi()
     private val viewModel by lazy { viewModel(expenses) }
 
-    private fun viewModel(expenseRepository: ExpenseRepository) = TransactionListViewModel(
+    private fun viewModel(
+        expenseRepository: ExpenseRepository,
+        savedState: SavedStateHandle = SavedStateHandle()
+    ) = TransactionListViewModel(
+        savedState,
         expenseRepository, incomes, FakeCategories(), FakeAccounts(), preferences, enrichments,
         EnrichSmsTransactionsUseCase(
             unused(), expenses, incomes, preferences, enrichments, ai, AiEnrichmentEngine()
@@ -68,6 +73,22 @@ class TransactionListViewModelTest {
             .review as SmsReviewState.Waiting
 
     private fun reviewedIds() = expenses.table.all.filter { it.isFromSms && it.smsReviewed }.map { it.id }.toSet()
+
+    @Test
+    fun `filters and search are still there after Android closes the app`() {
+        val savedState = SavedStateHandle()
+        val before = viewModel(expenses, savedState)
+        before.setQuery("din")
+        before.setTransactionType(TransactionType.EXPENSE)
+        before.setCategories(setOf(1))
+
+        val after = viewModel(expenses, savedState)
+
+        assertEquals(before.filters.value, after.filters.value)
+        assertEquals("din", after.filters.value.query)
+        after.clearAllFilters()
+        assertEquals(TransactionFilters(), after.filters.value)
+    }
 
     @Test
     fun `SMS transactions are listed newest first, checked one by one, and the last can be undone`() {

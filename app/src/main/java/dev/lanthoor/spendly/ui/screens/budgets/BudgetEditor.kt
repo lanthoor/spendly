@@ -37,7 +37,7 @@ internal fun BudgetEditor(viewModel: BudgetViewModel, state: BudgetListState.Suc
     val isNew = form.original == null
     val category = state.categories.find { it.id == form.categoryId }
     var isChoosing by rememberSaveable { mutableStateOf(false) }
-    var isDeleting by remember { mutableStateOf(false) }
+    var isDeleting by rememberSaveable { mutableStateOf(false) }
 
     val guard = rememberDiscardGuard(form.isChanged, viewModel::close)
 
