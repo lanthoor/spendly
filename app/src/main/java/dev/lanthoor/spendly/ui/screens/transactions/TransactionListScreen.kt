@@ -37,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,9 +87,9 @@ import dev.lanthoor.spendly.ui.components.floatingBarPadding
 import dev.lanthoor.spendly.ui.components.shortDay
 import dev.lanthoor.spendly.ui.screens.transactions.components.CategoryFilterSheet
 import dev.lanthoor.spendly.ui.screens.transactions.components.FilterSheet
+import dev.lanthoor.spendly.ui.screens.transactions.components.SmsReviewFinishedCard
 import dev.lanthoor.spendly.ui.screens.transactions.components.SmsReviewHeader
 import dev.lanthoor.spendly.ui.screens.transactions.components.SmsReviewRow
-import dev.lanthoor.spendly.ui.screens.transactions.components.SmsReviewFinishedCard
 import dev.lanthoor.spendly.ui.screens.transactions.components.label
 import dev.lanthoor.spendly.ui.screens.transactions.components.rememberTapGuard
 import kotlinx.coroutines.delay
@@ -112,7 +113,7 @@ fun TransactionListScreen(
     val filters by viewModel.filters.collectAsStateWithLifecycle()
     val aiSettings by viewModel.aiSettings.collectAsStateWithLifecycle()
     val isEnriching by viewModel.isEnrichmentRunning.collectAsStateWithLifecycle()
-    var openSheet by remember { mutableStateOf<OpenSheet?>(null) }
+    var openSheet by rememberSaveable { mutableStateOf<OpenSheet?>(null) }
     val success = state as? TransactionListUiState.Success
 
     EnrichmentToasts(viewModel)

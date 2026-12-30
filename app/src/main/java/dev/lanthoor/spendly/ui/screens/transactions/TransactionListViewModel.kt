@@ -1,6 +1,7 @@
 package dev.lanthoor.spendly.ui.screens.transactions
 
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -20,6 +21,7 @@ import dev.lanthoor.spendly.domain.repository.PreferencesRepository
 import dev.lanthoor.spendly.domain.repository.TransactionAiEnrichmentRepository
 import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsResult
 import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -37,15 +39,16 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 private const val TAG = "TransactionListViewModel"
 private const val STOP_TIMEOUT_MILLIS = 5_000L
 private const val DEFAULT_AI_BATCH_SIZE = 20
+private const val KEY_FILTERS = "filters"
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TransactionListViewModel @Inject constructor(
+    private val savedState: SavedStateHandle,
     private val expenseRepository: ExpenseRepository,
     private val incomeRepository: IncomeRepository,
     private val categoryRepository: CategoryRepository,
@@ -55,8 +58,8 @@ class TransactionListViewModel @Inject constructor(
     private val enrichSmsTransactionsUseCase: EnrichSmsTransactionsUseCase
 ) : ViewModel() {
     private val refreshCount = MutableStateFlow(0)
-    private val _filters = MutableStateFlow(TransactionFilters())
-    val filters: StateFlow<TransactionFilters> = _filters.asStateFlow()
+    /** Saved, so the list stays narrowed when Android closes the app in the background. */
+    val filters: StateFlow<TransactionFilters> = savedState.getStateFlow(KEY_FILTERS, TransactionFilters())
 
     private val reviews = MutableStateFlow(Reviews())
 
@@ -151,7 +154,7 @@ class TransactionListViewModel @Inject constructor(
             )
         }.distinctUntilChanged()
 
-        return combine(data, _filters, reviews) { current, filters, reviewed ->
+        return combine(data, filters, reviews) { current, filters, reviewed ->
             val titles = titlesByKey(current)
             val shown = TransactionFiltering.filter(
                 transactions = current.transactions,
@@ -192,18 +195,19 @@ class TransactionListViewModel @Inject constructor(
         }
     }
 
-    fun setQuery(query: String) = _filters.update { it.copy(query = query) }
+    fun setQuery(query: String) = changeFilters { it.copy(query = query) }
 
-    fun setTransactionType(type: TransactionType) = _filters.update { it.copy(type = type) }
+    fun setTransactionType(type: TransactionType) = changeFilters { it.copy(type = type) }
 
-    fun setCategories(categories: Set<Long>) = _filters.update { it.copy(categories = categories) }
+    fun setCategories(categories: Set<Long>) = changeFilters { it.copy(categories = categories) }
 
     /** Applies the filter sheet. The search text stays as it is. */
-    fun applyFilters(filters: TransactionFilters) =
-        _filters.update { filters.copy(query = it.query) }
+    fun applyFilters(filters: TransactionFilters) = changeFilters { filters.copy(query = it.query) }
 
-    fun clearAllFilters() {
-        _filters.value = TransactionFilters()
+    fun clearAllFilters() = changeFilters { TransactionFilters() }
+
+    private fun changeFilters(change: (TransactionFilters) -> TransactionFilters) {
+        savedState[KEY_FILTERS] = change(filters.value)
     }
 
     /** Loads everything again after a failure. */

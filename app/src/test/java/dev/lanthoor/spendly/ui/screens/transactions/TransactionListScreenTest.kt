@@ -1,9 +1,5 @@
 package dev.lanthoor.spendly.ui.screens.transactions
 
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -17,14 +13,20 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.SavedStateHandle
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
 import dev.lanthoor.spendly.core.ui.format.formatDate
@@ -49,6 +51,7 @@ import dev.lanthoor.spendly.testing.today
 import dev.lanthoor.spendly.ui.components.PrimaryButton
 import dev.lanthoor.spendly.ui.screens.transactions.components.SmsReviewRow
 import dev.lanthoor.spendly.ui.screens.transactions.components.rememberTapGuard
+import java.time.LocalDate
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -56,7 +59,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
 
 private const val DAY = 86_400_000L
 private const val A_MOMENT = 1_000L
@@ -73,6 +75,7 @@ class TransactionListScreenTest : ScreenTest() {
     private fun viewModel(expenses: ExpenseRepository, incomes: FakeIncomes): TransactionListViewModel {
         val details = FakeAiDetails()
         return TransactionListViewModel(
+            SavedStateHandle(),
             expenses, incomes, FakeCategories(), FakeAccounts(), preferences, details,
             EnrichSmsTransactionsUseCase(
                 FakeCategories(), expenses, incomes, preferences, details, ai, AiEnrichmentEngine()
@@ -112,6 +115,29 @@ class TransactionListScreenTest : ScreenTest() {
         tap(text(R.string.label_received))
         sees("Salary")
         doesNotSee("Dinner")
+    }
+
+    @Test
+    fun aHalfMadeFilter_isStillThereAfterTheScreenIsRebuilt() {
+        val restoration = StateRestorationTester(compose)
+        val viewModel = viewModel(FakeExpenses(dinner, metro), FakeIncomes(salary))
+        show(setContent = restoration::setContent) {
+            TransactionListScreen(onAddTransaction = {}, onOpenTransaction = {}, viewModel = viewModel)
+        }
+        sees("Dinner")
+        tap(text(R.string.label_filter))
+        tap(text(R.string.label_any_date))
+        val day = formatLongDay(LocalDate.now())
+        tap(day)
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        // The day sheet is still in front, with the day that was picked
+        sees(text(R.string.cd_day_start, day))
+        tap(text(R.string.button_apply))
+        sees(text(R.string.date_span, formatDate(LocalDate.now()), formatDate(LocalDate.now())))
+        restoration.emulateSavedInstanceStateRestore()
+        sees(text(R.string.date_span, formatDate(LocalDate.now()), formatDate(LocalDate.now())))
     }
 
     @Test

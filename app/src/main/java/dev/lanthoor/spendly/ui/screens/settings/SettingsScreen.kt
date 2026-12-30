@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -70,7 +71,7 @@ fun SettingsScreen(links: SettingsLinks, viewModel: SettingsViewModel = hiltView
     val context = LocalContext.current
     val theme by viewModel.theme.collectAsStateWithLifecycle()
     val colorScheme by viewModel.colorScheme.collectAsStateWithLifecycle()
-    var popup by remember { mutableStateOf<SettingsPopup?>(null) }
+    var popup by rememberSaveable { mutableStateOf<SettingsPopup?>(null) }
 
     Column(Modifier.fillMaxSize()) {
         MainTitleBar(stringResource(R.string.title_settings))

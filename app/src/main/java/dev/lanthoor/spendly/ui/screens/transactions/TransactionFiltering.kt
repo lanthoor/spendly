@@ -5,6 +5,7 @@ import dev.lanthoor.spendly.core.ui.format.amountInputText
 import dev.lanthoor.spendly.core.ui.format.toLocalDate
 import dev.lanthoor.spendly.domain.model.Account
 import dev.lanthoor.spendly.domain.model.Category
+import java.io.Serializable
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -15,7 +16,7 @@ data class TransactionFilters(
     val endDate: LocalDate? = null,
     val type: TransactionType = TransactionType.ALL,
     val categories: Set<Long> = emptySet()
-) {
+) : Serializable {
     /** True when the filter sheet, rather than the search box, hides something. */
     val hasSheetFilters: Boolean
         get() = startDate != null || endDate != null || type != TransactionType.ALL || categories.isNotEmpty()

@@ -181,7 +181,7 @@ fun DateRangeSheet(
     onClear: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    var range by remember { mutableStateOf(PickedRange(start, end)) }
+    var range by rememberSaveable { mutableStateOf(PickedRange(start, end)) }
     val (from, to) = range
     val notSet = stringResource(R.string.label_not_set)
     val startDay = stringResource(R.string.cd_day_start)
@@ -253,7 +253,7 @@ fun MonthCalendar(
     modifier: Modifier = Modifier,
     describe: (LocalDate, String) -> String = { _, date -> date }
 ) {
-    var month by remember { mutableStateOf(YearMonth.from(end ?: start ?: LocalDate.now())) }
+    var month by rememberSaveable { mutableStateOf(YearMonth.from(end ?: start ?: LocalDate.now())) }
     val locale = LocalConfiguration.current.locales[0]
     val firstWeekday = remember(locale) { WeekFields.of(locale).firstDayOfWeek }
     Column(modifier) {

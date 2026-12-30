@@ -146,7 +146,7 @@ fun MonthBar(
     /** The newest month that can be shown, when there is a limit. */
     latest: YearMonth? = null
 ) {
-    var isPickerOpen by remember { mutableStateOf(false) }
+    var isPickerOpen by rememberSaveable { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     val name = formatMonthYear(month)
     val spoken = stringResource(R.string.cd_choose_month, name)

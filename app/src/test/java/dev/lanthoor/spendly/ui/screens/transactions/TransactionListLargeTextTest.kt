@@ -9,6 +9,7 @@ import androidx.compose.ui.test.then
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.SavedStateHandle
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.ui.format.formatRupees
 import dev.lanthoor.spendly.domain.usecase.transactions.AiEnrichmentEngine
@@ -37,6 +38,7 @@ class TransactionListLargeTextTest : ScreenTest() {
         val preferences = FakePreferences()
         val details = FakeAiDetails()
         val viewModel = TransactionListViewModel(
+            SavedStateHandle(),
             expenses, incomes, FakeCategories(), FakeAccounts(), preferences, details,
             EnrichSmsTransactionsUseCase(
                 FakeCategories(), expenses, incomes, preferences, details, FakeAi(), AiEnrichmentEngine()

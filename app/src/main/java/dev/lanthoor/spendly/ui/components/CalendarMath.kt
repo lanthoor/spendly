@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.ui.components
 
+import java.io.Serializable
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -19,7 +20,7 @@ internal fun weeksOf(month: YearMonth, firstWeekday: DayOfWeek): List<List<Local
 }
 
 /** Days being picked for a filter. [to] stays null until the second tap. */
-internal data class PickedRange(val from: LocalDate?, val to: LocalDate?) {
+internal data class PickedRange(val from: LocalDate?, val to: LocalDate?) : Serializable {
     /** The first tap starts a range and the second ends it. A day before the start begins again. */
     fun tap(day: LocalDate): PickedRange =
         if (from == null || to != null || day < from) PickedRange(day, null) else copy(to = day)
