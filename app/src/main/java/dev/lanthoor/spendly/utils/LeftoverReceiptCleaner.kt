@@ -19,6 +19,16 @@ class LeftoverReceiptCleaner @Inject constructor(
         removeUnused()
     }
 
+    /**
+     * Removes the camera photos and the copies of receipts left in the cache. Only for a fresh start of the
+     * app: a form brought back after Android closed the app may still be waiting to attach its photo.
+     */
+    suspend fun removeCachedPhotos() = receiptFilesLock.withLock {
+        context.cacheDir.listFiles().orEmpty()
+            .filter { it.isFile && it.name.startsWith(CAMERA_PHOTO_PREFIX) }
+            .forEach { if (!it.delete()) Log.w("LeftoverReceiptCleaner", "Couldn't remove ${it.name}") }
+    }
+
     /** [clean] for a caller that already holds [receiptFilesLock]. */
     suspend fun removeUnused() {
         if (receiptFilesKept) return

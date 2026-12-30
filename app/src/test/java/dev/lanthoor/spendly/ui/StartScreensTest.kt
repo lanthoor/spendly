@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.ui
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -94,7 +95,8 @@ class StartScreensTest {
         val viewModel = InitializationViewModel(
             starts,
             RecurringTransactionProcessor(FakeRecurring(), FakeExpenses(), FakeIncomes()),
-            LeftoverReceiptCleaner(ApplicationProvider.getApplicationContext(), unused())
+            LeftoverReceiptCleaner(ApplicationProvider.getApplicationContext(), unused()),
+            SavedStateHandle()
         )
         compose.setContent {
             val state by viewModel.initializationState.collectAsState()

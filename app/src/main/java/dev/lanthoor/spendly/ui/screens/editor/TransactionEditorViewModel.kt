@@ -250,6 +250,11 @@ class TransactionEditorViewModel @Inject constructor(
         appScope.launch { receiptStore.discardPhotos(removed) }
     }
 
+    /** The form is being closed unsaved. While it is being saved, its photos are still being attached. */
+    fun discard() {
+        if (!_isSaving.value) clearPendingReceipts()
+    }
+
     fun deleteReceipt(receipt: Receipt) {
         viewModelScope.launch {
             if (receiptStore.deleteReceipt(receipt).isFailure) _events.send(EditorEvent.RECEIPT_DELETE_FAILED)

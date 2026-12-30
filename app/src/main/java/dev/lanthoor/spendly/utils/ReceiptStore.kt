@@ -30,8 +30,15 @@ class ReceiptStore @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val receiptRepository: ReceiptRepository
 ) {
-    suspend fun addReceipt(expenseId: Long, sourceUri: Uri): Result<Receipt> =
+    /**
+     * A photo this app's camera took is removed afterwards, whether or not it could be attached: nothing
+     * leads back to it. Picked files are left alone.
+     */
+    suspend fun addReceipt(expenseId: Long, sourceUri: Uri): Result<Receipt> = try {
         receiptFilesLock.withLock { copyAndRecord(expenseId, sourceUri) }
+    } finally {
+        withContext(NonCancellable) { discardPhotos(listOf(sourceUri)) }
+    }
 
     private suspend fun copyAndRecord(expenseId: Long, sourceUri: Uri): Result<Receipt> = withContext(Dispatchers.IO) {
         var tempFile: File? = null

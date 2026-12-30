@@ -444,6 +444,85 @@ class TransactionEditorScreensTest : ScreenTest() {
         compose.waitUntil(5_000) { !photo.exists() }
     }
 
+    /** A photo as the camera leaves it: in the cache, waiting to be attached. */
+    private fun cameraPhoto() = File(phone.cacheDir, "receipt_camera_test.jpg").apply {
+        parentFile?.mkdirs()
+        outputStream().use {
+            Bitmap.createBitmap(40, 60, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it)
+        }
+        phone.pickedFile = Uri.fromFile(this)
+    }
+
+    private fun chooseReceipt() {
+        tap(text(R.string.label_receipt))
+        tap(text(R.string.choose_from_files))
+    }
+
+    @Test
+    fun aCameraPhoto_isDeletedOnceItsExpenseIsSaved() {
+        val photo = cameraPhoto()
+        openNew()
+        chooseReceipt()
+        tap("6")
+        tap(text(R.string.button_save_amount, "₹6"))
+        sees(text(R.string.notification_expense_added))
+
+        compose.waitUntil(5_000) { !photo.exists() }
+        assertTrue(File(phone.filesDir, receipts.table.all.last().filePath).exists())
+    }
+
+    @Test
+    fun aCameraPhoto_addedToASavedExpense_isDeletedOnceAttached() {
+        val photo = cameraPhoto()
+        openExpense(3)
+        tap(text(R.string.button_add))
+        tap(text(R.string.choose_from_files))
+        sees(text(R.string.cd_open_receipt, 1, 1))
+
+        compose.waitUntil(5_000) { !photo.exists() }
+    }
+
+    @Test
+    fun aCameraPhotoThatCannotBeAttached_isNotLeftBehind() {
+        val photo = cameraPhoto().apply { writeText("not a picture") }
+        openExpense(3)
+        tap(text(R.string.button_add))
+        tap(text(R.string.choose_from_files))
+        sees(text(R.string.error_add_receipt))
+
+        compose.waitUntil(5_000) { !photo.exists() }
+    }
+
+    @Test
+    fun aDiscardedExpense_takesItsCameraPhotoWithIt() {
+        val photo = cameraPhoto()
+        openNew()
+        chooseReceipt()
+        sees(plural(R.plurals.receipt_count, 1, 1))
+        tap(text(R.string.cd_close))
+        tap(text(R.string.button_keep_editing))
+        assertTrue(photo.exists())
+
+        tap(text(R.string.cd_close))
+        tap(text(R.string.button_discard))
+
+        assertEquals(1, closed)
+        compose.waitUntil(5_000) { !photo.exists() }
+    }
+
+    @Test
+    fun aCameraPhoto_isKeptWhileItsExpenseCannotBeSaved() {
+        val photo = cameraPhoto()
+        openNew()
+        chooseReceipt()
+        tap("6")
+        expenses.table.isBroken = true
+        tap(text(R.string.button_save_amount, "₹6"))
+        sees(text(R.string.error_save_changes))
+
+        assertTrue(photo.exists())
+    }
+
     private fun picture(file: File) = file.apply {
         parentFile?.mkdirs()
         outputStream().use {
