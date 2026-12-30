@@ -11,8 +11,8 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -45,7 +45,9 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.robolectric.annotation.Config
 
 class AnalyticsScreenTest : ScreenTest() {
     private val month = YearMonth.now()
@@ -58,6 +60,17 @@ class AnalyticsScreenTest : ScreenTest() {
             expenses, incomes, FakeCategories(), FakeBudgets(), BuildAnalyticsStateUseCase()
         )
         show { AnalyticsScreen({ added += it }, viewModel) }
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp")
+    fun aLargeScreen_putsTheCategoriesBesideTheRunningTotal() {
+        open(FakeExpenses(expense(1, 400)))
+        sees(text(R.string.title_where_it_went), text(R.string.button_show_as_list))
+        val list = compose.onNodeWithText(text(R.string.button_show_as_list), useUnmergedTree = true).fetchSemanticsNode()
+        val categories = compose.onNodeWithText(text(R.string.title_where_it_went), useUnmergedTree = true)
+            .fetchSemanticsNode()
+        assertTrue(categories.positionInRoot.x > list.positionInRoot.x + list.size.width)
     }
 
     @Test

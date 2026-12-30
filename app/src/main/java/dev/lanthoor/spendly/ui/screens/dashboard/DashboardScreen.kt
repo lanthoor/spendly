@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridScope
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -85,7 +87,7 @@ private fun DashboardContent(
     onOpenTransaction: (RecentTransaction) -> Unit
 ) {
     val sidePadding = Modifier.padding(horizontal = 16.dp)
-    val recent: LazyListScope.() -> Unit = {
+    fun LazyStaggeredGridScope.recent() {
         item(key = "recent") {
             RecentCard(
                 transactions = state.recentTransactions.take(RECENT_SHOWN),
@@ -99,10 +101,12 @@ private fun DashboardContent(
             )
         }
     }
-    LazyColumn(
+    // Two columns on a large screen, where the cards sit beside each other
+    LazyVerticalStaggeredGrid(
+        columns = StaggeredGridCells.Fixed(integerResource(R.integer.card_columns)),
         modifier = Modifier.fillMaxSize(),
         contentPadding = floatingBarPadding(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalItemSpacing = 12.dp
     ) {
         item(key = "hero") { HeroCarousel(state.overview, month) }
         // With nothing to list, the way to add comes first, beside the picture of an empty month

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The widest a screen gets. A phone uses all the room it has, also on its side. -->
+    <dimen name="page_width">10000dp</dimen>
+    <dimen name="page_width_two_columns">10000dp</dimen>
+
+    <!-- How many cards sit beside each other on the Dashboard and Analytics -->
+    <integer name="card_columns">1</integer>
+</resources>

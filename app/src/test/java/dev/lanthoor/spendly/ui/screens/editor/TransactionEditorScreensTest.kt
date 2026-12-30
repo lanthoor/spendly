@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
@@ -166,6 +168,15 @@ class TransactionEditorScreensTest : ScreenTest() {
             ) { AddTransactionScreen({ closed++ }, viewModel) }
         }
         waitForCategories()
+    }
+
+    @Test
+    fun inSplitScreen_theHeaderGoesAcrossBothHalves() {
+        openNewIn(width = 411, height = 390, fontScale = 1f)
+        // Both halves of the screen are under the header, so it is wider than one of them
+        val header = compose.onNodeWithText(text(R.string.label_received), useUnmergedTree = true).fetchSemanticsNode()
+        assertTrue(header.positionInRoot.x > compose.onRoot().fetchSemanticsNode().size.width / 2)
+        addAnExpense()
     }
 
     private fun addAnExpense() {

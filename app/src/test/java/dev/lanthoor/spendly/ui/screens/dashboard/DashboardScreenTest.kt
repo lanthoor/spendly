@@ -2,6 +2,7 @@ package dev.lanthoor.spendly.ui.screens.dashboard
 
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onNodeWithText
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.finance.RecentTransaction
 import dev.lanthoor.spendly.core.ui.format.formatMonthYear
@@ -22,13 +23,15 @@ import dev.lanthoor.spendly.testing.ScreenTest
 import dev.lanthoor.spendly.testing.expense
 import dev.lanthoor.spendly.testing.income
 import dev.lanthoor.spendly.testing.smsExpense
+import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
-import java.time.YearMonth
+import org.robolectric.annotation.Config
 
 class DashboardScreenTest : ScreenTest() {
     private val today = LocalDate.now()
@@ -61,6 +64,32 @@ class DashboardScreenTest : ScreenTest() {
 
     private fun budget(id: Long, categoryId: Long?, rupees: Long) =
         Budget(id, categoryId, rupees * 100, month.monthValue, month.year)
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp")
+    fun aLargeScreen_putsTheCardsBesideEachOther() {
+        open(FakeExpenses(expense(1, 400)), budgets = FakeBudgets(budget(1, null, 10_000)))
+        sees(text(R.string.label_this_month), text(R.string.title_budgets))
+        val balance = compose.onNodeWithText(text(R.string.label_this_month), useUnmergedTree = true).fetchSemanticsNode()
+        val budgets = compose.onNodeWithText(text(R.string.title_budgets), useUnmergedTree = true).fetchSemanticsNode()
+        assertTrue(budgets.positionInRoot.x > balance.positionInRoot.x + balance.size.width)
+    }
+
+    @Test
+    fun whatIsAdded_takesItsPlaceUnderTheCards() {
+        val expenses = FakeExpenses()
+        open(expenses)
+
+        expenses.table.add(expense(1, 400))
+        sees("Expense 1")
+        expenses.table.add(expense(2, 100))
+        sees("Expense 2")
+
+        tap(text(R.string.cd_previous_month))
+        doesNotSee("Expense 1")
+        tap(text(R.string.cd_next_month))
+        sees("Expense 1", "Expense 2")
+    }
 
     @Test
     fun theCards_showBalanceForMonthAndYears() {

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A tablet or an unfolded phone: rows, fields and buttons are not stretched across it -->
+    <dimen name="page_width">640dp</dimen>
+    <dimen name="page_width_two_columns">960dp</dimen>
+</resources>

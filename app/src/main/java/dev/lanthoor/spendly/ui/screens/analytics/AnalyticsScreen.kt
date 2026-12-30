@@ -6,12 +6,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -96,14 +99,16 @@ fun AnalyticsScreen(onAddTransaction: (YearMonth?) -> Unit, viewModel: Analytics
 @Composable
 private fun Comparison(state: AnalyticsUiState.Success, onMonthChange: (YearMonth) -> Unit) {
     val result = state.result
-    LazyColumn(
+    LazyVerticalStaggeredGrid(
+        // Two columns on a large screen, under a headline that goes across both
+        columns = StaggeredGridCells.Fixed(integerResource(R.integer.card_columns)),
         // The month control takes the rest of the width, as on the Dashboard, so its name has room
         modifier = Modifier.padding(horizontal = SIDE_SPACE),
         contentPadding = floatingBarPadding(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalItemSpacing = 14.dp
     ) {
         // Scrolls away with the rest, which leaves room when text is large
-        item(key = "headline") {
+        item(key = "headline", span = StaggeredGridItemSpan.FullLine) {
             Column {
                 MonthChoice(result, onMonthChange)
                 Headline(result, Modifier.padding(horizontal = SIDE_SPACE))

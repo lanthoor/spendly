@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -118,6 +119,7 @@ fun AddTransactionScreen(onClose: () -> Unit, viewModel: TransactionEditorViewMo
         // Chosen without the phone's keyboard, so that typing a note doesn't rearrange the screen
         val layout = addLayout(maxWidth.value, maxHeight.value, LocalDensity.current.fontScale)
         val isBeside = layout == AddLayout.SIDE_BY_SIDE
+        val isNarrow = maxWidth.value < NARROW_HALVES_DP
         val header = @Composable {
             AddHeader(form.type, { type -> viewModel.update { it.withType(type) } }, guard::leave, isBeside)
         }
@@ -190,34 +192,40 @@ fun AddTransactionScreen(onClose: () -> Unit, viewModel: TransactionEditorViewMo
                     Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp)) { save() }
                 }
 
-                AddLayout.SIDE_BY_SIDE -> Row {
-                    // Read one side and then the other, not line by line across both
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .semantics { isTraversalGroup = true }
-                    ) {
-                        // Above a keyboard there is room for little more than the note being typed
-                        if (!isTypingNote) header()
-                        Scrolling(Modifier.weight(1f)) {
-                            amount()
-                            categories(false)
-                            details()
-                        }
-                    }
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 16.dp, top = 2.dp, bottom = 2.dp)
-                            .semantics { isTraversalGroup = true },
-                        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Bottom)
-                    ) {
+                AddLayout.SIDE_BY_SIDE -> Column {
+                    // In split screen a half is too narrow for the header
+                    if (isNarrow && !isTypingNote) header()
+                    Row(Modifier.weight(1f)) {
+                        // Read one side and then the other, not line by line across both
                         Column(
                             Modifier
-                                .weight(1f, fill = false)
-                                .verticalScroll(rememberScrollState())
-                        ) { keypad() }
-                        save()
+                                .weight(1f)
+                                .semantics { isTraversalGroup = true }
+                        ) {
+                            // Above a keyboard there is room for little more than the note being typed
+                            if (!isTypingNote && !isNarrow) header()
+                            Scrolling(Modifier.weight(1f)) {
+                                amount()
+                                categories(false)
+                                details()
+                            }
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                // So that the keypad is at the bottom, near the thumb, when there is height to spare
+                                .fillMaxHeight()
+                                .padding(end = 16.dp, top = 2.dp, bottom = 2.dp)
+                                .semantics { isTraversalGroup = true },
+                            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Bottom)
+                        ) {
+                            Column(
+                                Modifier
+                                    .weight(1f, fill = false)
+                                    .verticalScroll(rememberScrollState())
+                            ) { keypad() }
+                            save()
+                        }
                     }
                 }
             }
