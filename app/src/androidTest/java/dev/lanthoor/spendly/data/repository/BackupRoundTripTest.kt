@@ -33,6 +33,8 @@ import java.io.File
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
+private const val PICTURE = "%PDF picture"
+
 /** Saves and restores a backup. Uses its own database and folder, because importing replaces everything. */
 @RunWith(AndroidJUnit4::class)
 class BackupRoundTripTest {
@@ -86,7 +88,7 @@ class BackupRoundTripTest {
         assertFalse("Still waits to be checked", expense.smsReviewed)
         val receipt = database.receiptDao().getAllSnapshot().single()
         assertEquals(expense.id, receipt.expenseId)
-        assertEquals("picture", File(context.filesDir, receipt.filePath).readText())
+        assertEquals(PICTURE, File(context.filesDir, receipt.filePath).readText())
     }
 
     /** A scan after a restore must know the messages, also those whose transaction was deleted. */
@@ -123,7 +125,7 @@ class BackupRoundTripTest {
         assertTrue(import(export()) is ImportResult.Success)
 
         val restored = database.receiptDao().getAllSnapshot().single()
-        assertEquals("picture", File(context.filesDir, restored.filePath).readText())
+        assertEquals(PICTURE, File(context.filesDir, restored.filePath).readText())
     }
 
     @Test
@@ -158,7 +160,7 @@ class BackupRoundTripTest {
                 assertEquals(expense, database.expenseDao().getAllSnapshot().single())
                 assertEquals(receipt, database.receiptDao().getAllSnapshot().single())
                 assertEquals(listOf("one.jpg"), receiptFiles())
-                assertEquals("picture", File(context.filesDir, receipt.filePath).readText())
+                assertEquals(PICTURE, File(context.filesDir, receipt.filePath).readText())
             }
         }
     }
@@ -211,7 +213,7 @@ class BackupRoundTripTest {
         assertEquals(emptyList<String>(), receiptFiles())
         assertTrue(import(out.toString("UTF-8")) is ImportResult.Success)
         val restored = database.receiptDao().getAllSnapshot().single()
-        assertEquals("picture", File(context.filesDir, restored.filePath).readText())
+        assertEquals(PICTURE, File(context.filesDir, restored.filePath).readText())
     }
 
     private fun receiptFiles() = File(context.filesDir, "receipts").list().orEmpty().sorted()
@@ -222,9 +224,10 @@ class BackupRoundTripTest {
                 .copy(smsReviewed = false)
         )
         File(context.filesDir, "receipts").mkdirs()
-        File(context.filesDir, "receipts/one.jpg").writeText("picture")
+        File(context.filesDir, "receipts/one.jpg").writeText(PICTURE)
         database.receiptDao().insert(
-            TestDataBuilders.createTestReceiptEntity(expenseId = id, filePath = "receipts/one.jpg", fileSizeBytes = 7)
+            TestDataBuilders.createTestReceiptEntity(expenseId = id, filePath = "receipts/one.jpg", fileSizeBytes = 12)
+                .copy(fileType = "PDF")
         )
     }
 

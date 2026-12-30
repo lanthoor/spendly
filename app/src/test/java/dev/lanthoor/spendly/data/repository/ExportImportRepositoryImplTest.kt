@@ -59,6 +59,7 @@ class ExportImportRepositoryImplTest {
         createdAt = 1
     )
     private var problem: Throwable? = null
+    private var receipts = listOf(receipt)
 
     private val repository by lazy {
         ExportImportRepositoryImpl(
@@ -75,7 +76,7 @@ class ExportImportRepositoryImplTest {
                 override suspend fun getAllSnapshot() = emptyList<IncomeEntity>()
             },
             receiptDao = object : ReceiptDao by unused() {
-                override suspend fun getAllSnapshot() = listOf(receipt)
+                override suspend fun getAllSnapshot() = receipts
             },
             budgetDao = object : BudgetDao by unused() {
                 override suspend fun getAllSnapshot() = emptyList<BudgetEntity>()
@@ -188,6 +189,8 @@ class ExportImportRepositoryImplTest {
 
     @Test
     fun `a file that is no backup is refused before anything is cleared`() {
+        // The fixture has no expense for its receipt, which a backup cannot do without
+        receipts = emptyList()
         assertEquals(ImportResult.Failure("Invalid JSON format", BackupProblem.NOT_A_BACKUP), import("holiday photos"))
         val file = ByteArrayOutputStream()
         export(file)

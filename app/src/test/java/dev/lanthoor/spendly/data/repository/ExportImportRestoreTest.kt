@@ -31,6 +31,7 @@ import dev.lanthoor.spendly.testing.unused
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.util.Base64
 import java.util.concurrent.Executor
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -44,6 +45,8 @@ import org.junit.rules.TemporaryFolder
  * by BackupRoundTripTest on the emulator.
  */
 class ExportImportRestoreTest {
+    private val picture = "%PDF picture"
+
     @get:Rule
     val folder = TemporaryFolder()
 
@@ -68,7 +71,7 @@ class ExportImportRestoreTest {
         modifiedAt = 1
     )
     private val bill = ReceiptEntity(
-        id = 4, expenseId = 3, filePath = "receipts/old.jpg", fileType = "JPG", fileSizeBytes = 7, compressed = false,
+        id = 4, expenseId = 3, filePath = "receipts/old.jpg", fileType = "PDF", fileSizeBytes = 7, compressed = false,
         createdAt = 1
     )
 
@@ -143,7 +146,7 @@ class ExportImportRestoreTest {
 
     private fun oldFile() = File(folder.root, "receipts/old.jpg").apply {
         parentFile?.mkdirs()
-        writeText("picture")
+        writeText(picture)
     }
 
     private fun backupOfNothing(): ByteArray {
@@ -164,7 +167,7 @@ class ExportImportRestoreTest {
 
         assertTrue(restore(backup) is ImportResult.Failure)
 
-        assertEquals("picture", old.readText())
+        assertEquals(picture, old.readText())
     }
 
     @Test
@@ -200,7 +203,7 @@ class ExportImportRestoreTest {
         val result = restore(backup) as ImportResult.Success
 
         assertEquals(0 to 1, result.receiptsNotRestored to result.recordCounts["receipts"])
-        assertEquals(listOf("picture"), receiptTexts())
+        assertEquals(listOf(picture), receiptTexts())
         assertTrue(receiptsAfter.single().filePath != bill.filePath)
     }
 
@@ -224,6 +227,60 @@ class ExportImportRestoreTest {
         assertEquals(0, result.recordCounts["receipts"])
     }
 
+    /** A backup whose receipt claims to be [type] and holds [content]. */
+    private fun backupHolding(type: String, content: ByteArray): ByteArray {
+        val encoded = Base64.getEncoder().encodeToString(content)
+        return String(backupWithAReceipt())
+            .replace(Regex(""""base64Data": "[^"]+""""), """"base64Data": "$encoded"""")
+            .replace(""""fileType": "PDF"""", """"fileType": "$type"""")
+            .toByteArray()
+    }
+
+    private val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 1, 2)
+
+    private fun assertLeftOut(backup: ByteArray) {
+        receiptsAfter = emptyList()
+        val result = restore(backup) as ImportResult.Success
+
+        assertEquals(1 to 0, result.receiptsNotRestored to result.recordCounts["receipts"])
+        assertEquals(emptyList<String>(), receiptTexts())
+    }
+
+    @Test
+    fun `a file that is no picture or PDF is left out, whatever it claims to be`() {
+        assertLeftOut(backupHolding("JPG", "<html></html>".toByteArray()))
+    }
+
+    @Test
+    fun `a picture that claims to be a PDF is left out`() {
+        assertLeftOut(backupHolding("PDF", jpeg))
+    }
+
+    @Test
+    fun `a file of a type the app does not keep is left out`() {
+        assertLeftOut(backupHolding("../x".repeat(100), jpeg))
+    }
+
+    @Test
+    fun `a file larger than the app saves is left out`() {
+        assertLeftOut(backupHolding("JPG", jpeg.copyOf(5 * 1024 * 1024 + 1)))
+    }
+
+    @Test
+    fun `a file far too large is not even decoded`() {
+        assertLeftOut(backupHolding("JPG", jpeg.copyOf(6 * 1024 * 1024)))
+    }
+
+    @Test
+    fun `a picture saved as JPEG under its old type is kept, with its real size`() {
+        val result = restore(backupHolding("PNG", jpeg)) as ImportResult.Success
+
+        assertEquals(0, result.receiptsNotRestored)
+        val receipt = receiptsAfter.single()
+        assertTrue(receipt.filePath.endsWith(".png"))
+        assertEquals(jpeg.size.toLong(), receipt.fileSizeBytes)
+    }
+
     @Test
     fun `receipt pictures read from a backup do not stay behind`() {
         val backup = backupWithAReceipt()
@@ -235,7 +292,7 @@ class ExportImportRestoreTest {
         assertTrue(restore(backup) is ImportResult.Failure)
 
         assertTrue(!unpacked.exists())
-        assertEquals(listOf("picture"), receiptTexts())
+        assertEquals(listOf(picture), receiptTexts())
     }
 
     @Test
@@ -245,7 +302,7 @@ class ExportImportRestoreTest {
 
         assertTrue(restore(backup) is ImportResult.Failure)
 
-        assertEquals(listOf("picture"), receiptTexts())
+        assertEquals(listOf(picture), receiptTexts())
     }
 
     @Test

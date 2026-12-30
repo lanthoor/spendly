@@ -51,6 +51,12 @@ class ExportImportValidator {
             }
         }
 
+        export.receipts.forEach { receipt ->
+            if (receipt.expenseId !in expenseIds) {
+                errors.add("Receipt ${receipt.id} references missing expense ${receipt.expenseId}")
+            }
+        }
+
         val allowedStatuses = setOf("PENDING", "ENRICHED", "FAILED")
         val incomeIds = export.income.map { it.id }.toSet()
         export.aiEnrichments.forEach { enrichment ->
