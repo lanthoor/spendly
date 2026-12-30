@@ -22,6 +22,8 @@ object FileUtils {
 
     /** Where, in the cache, a backup is put together before it is copied to the chosen file. */
     const val BACKUP_DRAFT = "backup-draft.json"
+    /** Where a protected backup is copied to while it is restored. */
+    const val RESTORE_DRAFT = "restoring-backup"
 
     const val MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024L // 5MB
 

@@ -54,23 +54,30 @@ class BackupRunner @Inject constructor(
         recover()
     }
 
-    /** Writes all data to the file at [uri]. Does nothing while a backup or restore is running. */
+    /**
+     * Writes all data to the file at [uri], protected by [password] when there is one. Does nothing
+     * while a backup or restore is running. The password is wiped afterwards, never written down.
+     */
     @Synchronized
-    fun export(uri: String) = start(BackupNote(isExport = true, isRunning = true, uri = uri)) { run ->
+    fun export(uri: String, password: CharArray? = null) =
+        start(BackupNote(isExport = true, isRunning = true, uri = uri)) { run ->
         phone.keepAccess(uri)
         val result = try {
             phone.openOutput(uri)?.use { stream ->
-                repository.exportAllData(stream) { progress ->
+                val onProgress = { progress: ExportProgress ->
                     if (progress !is ExportProgress.Success && progress !is ExportProgress.Error) {
                         ifCurrent(run) { _exportProgress.value = progress }
                     }
                 }
+                repository.exportAllData(stream, password, onProgress)
             } ?: ExportResult.Failure("No file to write to", BackupProblem.CANNOT_OPEN)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Export failed", e)
             ExportResult.Failure(e.message.orEmpty(), BackupProblem.CANNOT_OPEN)
+        } finally {
+            password?.fill('\u0000')
         }
         val note = when (result) {
             is ExportResult.Success ->
@@ -89,14 +96,61 @@ class BackupRunner @Inject constructor(
     /** Holds the chosen file until [confirmImport] or [dismissImport]. Nothing is read or changed. */
     fun askToImport(uri: String) {
         if (_isRunning.value) return
-        scope.launch(Dispatchers.IO) { _restoreToConfirm.value = PendingRestore(uri, phone.fileName(uri)) }
+        scope.launch(Dispatchers.IO) {
+            _restoreToConfirm.value = PendingRestore(uri, phone.fileName(uri), isProtected(uri))
+        }
+    }
+
+    /**
+     * Restores the chosen backup. A protected one is only started once [password] is found to open
+     * it, so that a wrong password can be typed again with nothing touched.
+     */
+    @Synchronized
+    fun confirmImport(password: CharArray? = null) {
+        val chosen = _restoreToConfirm.value ?: return
+        if (!chosen.isProtected) {
+            _restoreToConfirm.value = null
+            import(chosen.uri, null)
+            return
+        }
+        if (password == null || password.isEmpty() || chosen.isChecking) return
+        val checking = chosen.copy(isChecking = true, isWrongPassword = false)
+        _restoreToConfirm.value = checking
+        scope.launch(Dispatchers.IO) { startIfOpened(checking, password, opens(chosen.uri, password)) }
     }
 
     @Synchronized
-    fun confirmImport() {
-        val chosen = _restoreToConfirm.value ?: return
-        _restoreToConfirm.value = null
-        import(chosen.uri)
+    private fun startIfOpened(checking: PendingRestore, password: CharArray, opens: Boolean) {
+        // Cancelled, or another file chosen, while the password was being tried
+        if (_restoreToConfirm.value !== checking) {
+            password.fill('\u0000')
+        } else if (opens) {
+            _restoreToConfirm.value = null
+            import(checking.uri, password)
+        } else {
+            password.fill('\u0000')
+            _restoreToConfirm.value = checking.copy(isChecking = false, isWrongPassword = true)
+        }
+    }
+
+    private suspend fun isProtected(uri: String): Boolean = try {
+        phone.openInput(uri)?.let { repository.isProtected(it) } ?: false
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // The restore itself then says what is wrong with the file
+        Log.w(TAG, "Couldn't look at the chosen file: ${e.javaClass.name}")
+        false
+    }
+
+    private suspend fun opens(uri: String, password: CharArray): Boolean = try {
+        phone.openInput(uri)?.let { repository.opensWith(it, password) } ?: true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // The same here: a file that cannot be read is not a matter of the password
+        Log.w(TAG, "Couldn't try the password: ${e.javaClass.name}")
+        true
     }
 
     fun dismissImport() {
@@ -105,7 +159,7 @@ class BackupRunner @Inject constructor(
 
     /** Replaces all data with what is in the file at [uri]. Does nothing while another run is going. */
     @Synchronized
-    private fun import(uri: String) = start(BackupNote(isExport = false, isRunning = true)) { run ->
+    private fun import(uri: String, password: CharArray?) = start(BackupNote(isExport = false, isRunning = true)) { run ->
         val result = try {
             phone.openInput(uri)?.use { stream ->
                 repository.importAllData(
@@ -115,6 +169,7 @@ class BackupRunner @Inject constructor(
                             ifCurrent(run) { _importProgress.value = progress }
                         }
                     },
+                    password = password,
                     onAfterImport = {
                         enrichSmsTransactionsUseCase.markImportedPendingIfMissing()
                         readDetailsLater()
@@ -126,6 +181,8 @@ class BackupRunner @Inject constructor(
         } catch (e: Exception) {
             Log.e(TAG, "Import failed", e)
             ImportResult.Failure(e.message.orEmpty(), BackupProblem.CANNOT_OPEN)
+        } finally {
+            password?.fill('\u0000')
         }
         val note = when (result) {
             is ImportResult.Success -> BackupNote(
@@ -137,6 +194,11 @@ class BackupRunner @Inject constructor(
             is ImportResult.Failure -> BackupNote(isExport = false, problem = result.problem)
         }
         finish(run, note)
+    }
+
+    /** Removes a file that was chosen for a backup that will not be made. */
+    fun discard(uri: String) {
+        scope.launch(Dispatchers.IO) { phone.delete(uri) }
     }
 
     @Synchronized

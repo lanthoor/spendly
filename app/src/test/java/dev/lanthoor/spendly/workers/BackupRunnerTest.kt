@@ -30,8 +30,11 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private const val FILE = "content://backup"
@@ -45,6 +48,7 @@ class BackupRunnerTest {
         val announced = mutableListOf<BackupNote>()
         var keptRunning = 0
         val dropped = CompletableDeferred<String>()
+        val removed = CompletableDeferred<String>()
         override fun openOutput(uri: String) = output()
         override fun openInput(uri: String) = input()
         var name: String? = "march.json"
@@ -55,6 +59,7 @@ class BackupRunnerTest {
         }
         override fun delete(uri: String) {
             deleted += uri
+            removed.complete(uri)
         }
         var draftDiscarded = false
         override fun discardDraft() {
@@ -142,6 +147,7 @@ class BackupRunnerTest {
         val runner = runner(object : ExportImportRepository by unused() {
             override suspend fun exportAllData(
                 outputStream: OutputStream?,
+                password: CharArray?,
                 onProgress: (ExportProgress) -> Unit
             ): ExportResult {
                 runs++
@@ -220,9 +226,12 @@ class BackupRunnerTest {
         }
         val runner = BackupRunner(
             object : ExportImportRepository by unused() {
+                override suspend fun isProtected(inputStream: InputStream) = false
+
                 override suspend fun importAllData(
                     inputStream: InputStream,
                     onProgress: (ImportProgress) -> Unit,
+                    password: CharArray?,
                     onAfterImport: (suspend () -> Unit)?
                 ): ImportResult {
                     onAfterImport?.invoke()
@@ -246,9 +255,12 @@ class BackupRunnerTest {
     @Test
     fun `a cancelled restore stops and shows nothing`() {
         val runner = runner(object : ExportImportRepository by unused() {
+            override suspend fun isProtected(inputStream: InputStream) = false
+
             override suspend fun importAllData(
                 inputStream: InputStream,
                 onProgress: (ImportProgress) -> Unit,
+                password: CharArray?,
                 onAfterImport: (suspend () -> Unit)?
             ): ImportResult {
                 onProgress(ImportProgress.ClearingData())
@@ -271,9 +283,12 @@ class BackupRunnerTest {
     fun `message details that cannot be read do not fail the restore`() {
         val runner = BackupRunner(
             object : ExportImportRepository by unused() {
+                override suspend fun isProtected(inputStream: InputStream) = false
+
                 override suspend fun importAllData(
                     inputStream: InputStream,
                     onProgress: (ImportProgress) -> Unit,
+                    password: CharArray?,
                     onAfterImport: (suspend () -> Unit)?
                 ): ImportResult {
                     onAfterImport?.invoke()
@@ -312,7 +327,7 @@ class BackupRunnerTest {
 
         assertEquals(null, runner.restoreToConfirm.value)
         assertEquals(ImportProgress.Idle, runner.importProgress.value)
-        assertEquals(0, opened)
+        assertEquals("Only looked at, to see whether it needs a password", 1, opened)
     }
 
     @Test
@@ -334,7 +349,7 @@ class BackupRunnerTest {
     fun `the screens see and steer the same run`() {
         val viewModel = DataManagementViewModel(runner(exporting { ExportResult.Success(1, 2) }))
 
-        viewModel.exportData(FILE)
+        viewModel.exportData(FILE, isProtected = false)
         viewModel.exportProgress.await { it is ExportProgress.Success }
         viewModel.cancel()
         viewModel.close()
@@ -351,6 +366,98 @@ class BackupRunnerTest {
         restoring.restoreToConfirm.await { it != null }
         restoring.confirmImport()
         restoring.importProgress.await { it is ImportProgress.Success }
+    }
+
+    @Test
+    fun `a protected backup is restored once its password is right, and not before`() {
+        phone.input = { "locked".byteInputStream() }
+        var used: String? = null
+        var given: CharArray? = null
+        val runner = runner(locked { password -> given = password; used = String(password) })
+        runner.askToImport(FILE)
+        assertTrue(runner.restoreToConfirm.await { it != null }!!.isProtected)
+
+        runner.confirmImport()
+        runner.confirmImport(CharArray(0))
+        assertEquals(false, runner.restoreToConfirm.value?.isChecking)
+
+        val wrong = "wrong".toCharArray()
+        runner.confirmImport(wrong)
+        runner.restoreToConfirm.await { it?.isWrongPassword == true }
+        assertEquals(0, phone.keptRunning)
+        assertArrayEquals(CharArray(5), wrong)
+
+        runner.confirmImport("secret".toCharArray())
+        runner.importProgress.await { it is ImportProgress.Success }
+        runner.isRunning.await { !it }
+
+        assertEquals("secret", used)
+        assertArrayEquals("The password is wiped", CharArray(6), given)
+        assertNull(runner.restoreToConfirm.value)
+    }
+
+    @Test
+    fun `a file that fails while the password is tried is left to the restore to explain`() {
+        var reads = 0
+        phone.input = { if (++reads == 1) "locked".byteInputStream() else throw IOException("Gone") }
+        val runner = runner(locked { })
+        runner.askToImport(FILE)
+        runner.restoreToConfirm.await { it != null }
+
+        runner.confirmImport("secret".toCharArray())
+
+        val failed = runner.importProgress.await { it is ImportProgress.Error } as ImportProgress.Error
+        assertEquals(BackupProblem.CANNOT_OPEN, failed.problem)
+    }
+
+    @Test
+    fun `a password is passed to the backup and wiped, and never written down`() {
+        var used: String? = null
+        val runner = runner(object : ExportImportRepository by unused() {
+            override suspend fun exportAllData(
+                outputStream: OutputStream?,
+                password: CharArray?,
+                onProgress: (ExportProgress) -> Unit
+            ): ExportResult {
+                used = password?.let { String(it) }
+                return ExportResult.Success(1, 2)
+            }
+        })
+        val password = "secret".toCharArray()
+
+        runner.export(FILE, password)
+        runner.exportProgress.await { it is ExportProgress.Success }
+
+        assertEquals("secret", used)
+        assertArrayEquals(CharArray(6), password)
+        assertFalse(phone.note.toString().contains("secret"))
+    }
+
+    @Test
+    fun `no open backup is made where a password was asked for and is gone`() {
+        val viewModel = DataManagementViewModel(runner(unused()))
+
+        assertFalse(viewModel.exportData(FILE, isProtected = true))
+
+        assertEquals(FILE, runBlocking { withTimeout(5_000) { phone.removed.await() } })
+        assertEquals(ExportProgress.Idle, viewModel.exportProgress.value)
+    }
+
+    private fun locked(onRestore: (CharArray) -> Unit) = object : ExportImportRepository by unused() {
+        override suspend fun isProtected(inputStream: InputStream) = true
+
+        override suspend fun opensWith(inputStream: InputStream, password: CharArray) =
+            String(password) == "secret"
+
+        override suspend fun importAllData(
+            inputStream: InputStream,
+            onProgress: (ImportProgress) -> Unit,
+            password: CharArray?,
+            onAfterImport: (suspend () -> Unit)?
+        ): ImportResult {
+            onRestore(password!!)
+            return ImportResult.Success(emptyMap())
+        }
     }
 
     private fun BackupRunner.restore(uri: String = FILE) {
@@ -371,6 +478,7 @@ class BackupRunnerTest {
     private fun exporting(result: () -> ExportResult) = object : ExportImportRepository by unused() {
         override suspend fun exportAllData(
             outputStream: OutputStream?,
+            password: CharArray?,
             onProgress: (ExportProgress) -> Unit
         ): ExportResult {
             onProgress(ExportProgress.Writing())
@@ -382,9 +490,12 @@ class BackupRunnerTest {
     }
 
     private fun importing(result: () -> ImportResult) = object : ExportImportRepository by unused() {
+        override suspend fun isProtected(inputStream: InputStream) = false
+
         override suspend fun importAllData(
             inputStream: InputStream,
             onProgress: (ImportProgress) -> Unit,
+            password: CharArray?,
             onAfterImport: (suspend () -> Unit)?
         ): ImportResult {
             onProgress(ImportProgress.Parsing())

@@ -181,6 +181,7 @@ Custom Canvas-based charts (no external chart library for analytics):
 ### Import/Export
 
 - Complete JSON backup/restore functionality
+- An export can have a password (`BackupCipher`): AES-CTR with HMAC, keys from PBKDF2, never saved or logged
 - Exports all data: transactions, receipts (Base64), budgets, categories, accounts
 - 500MB file size limit
 - Validation and progress tracking during import

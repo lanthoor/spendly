@@ -63,6 +63,7 @@ class AndroidBackupPhone @Inject constructor(
 
     override fun discardDraft() = quietly("remove the draft") {
         File(context.cacheDir, FileUtils.BACKUP_DRAFT).delete()
+        File(context.cacheDir, FileUtils.RESTORE_DRAFT).delete()
     }
 
     /** Kept out of phone backups: it says nothing about another phone. */

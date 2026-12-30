@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.ui.screens.datamanagement
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -12,11 +13,16 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -28,7 +34,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.ui.components.IconTile
 import dev.lanthoor.spendly.ui.components.NoticeCard
+import dev.lanthoor.spendly.ui.components.PasswordField
 import dev.lanthoor.spendly.ui.components.PrimaryButton
+import dev.lanthoor.spendly.ui.components.QuietButton
+import dev.lanthoor.spendly.ui.components.SpendlyDialog
 import dev.lanthoor.spendly.ui.components.SecondaryButton
 import dev.lanthoor.spendly.ui.components.SpendlyCard
 import dev.lanthoor.spendly.ui.components.SpendlyIcons
@@ -36,22 +45,100 @@ import dev.lanthoor.spendly.ui.components.SpendlyTopAppBar
 import dev.lanthoor.spendly.ui.theme.spendlyColors
 
 private const val JSON = "application/json"
+private const val PROTECTED = "application/octet-stream"
+private const val ANY = "*/*"
 
 /** Chooses the file to back up to or restore from, and hands it to the view model. */
 internal class BackupPickers(val export: () -> Unit, val import: () -> Unit)
 
 @Composable
 internal fun rememberBackupPickers(viewModel: DataManagementViewModel): BackupPickers {
-    val chooseTarget = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(JSON)) { uri ->
-        if (uri != null) viewModel.exportData(uri.toString())
+    var isAsking by rememberSaveable { mutableStateOf(false) }
+    // Saved, unlike the password itself: it says that one was asked for
+    var isProtected by rememberSaveable { mutableStateOf(false) }
+    val onTarget: (Uri?) -> Unit = { uri ->
+        if (uri == null) {
+            viewModel.forgetExportPassword()
+        } else if (!viewModel.exportData(uri.toString(), isProtected)) {
+            isAsking = true
+        }
     }
+    val chooseTarget = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(JSON), onTarget)
+    val chooseProtectedTarget =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PROTECTED), onTarget)
     val chooseBackup = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) viewModel.askToImport(uri.toString())
     }
+
+    if (isAsking) {
+        ExportOptionsDialog(
+            password = viewModel.exportPassword,
+            repeated = viewModel.repeatedPassword,
+            onChoose = {
+                isAsking = false
+                isProtected = viewModel.exportPassword.text.isNotEmpty()
+                val name = "spendly_backup_${System.currentTimeMillis()}"
+                if (isProtected) {
+                    chooseProtectedTarget.launch("$name.spendly")
+                } else {
+                    chooseTarget.launch("$name.json")
+                }
+            },
+            onDismiss = {
+                isAsking = false
+                viewModel.forgetExportPassword()
+            }
+        )
+    }
+
     return BackupPickers(
-        export = { chooseTarget.launch("spendly_backup_${System.currentTimeMillis()}.json") },
-        import = { chooseBackup.launch(JSON) }
+        export = {
+            viewModel.forgetExportPassword()
+            isAsking = true
+        },
+        // A protected backup is not JSON, so no kind of file can be ruled out here
+        import = { chooseBackup.launch(ANY) }
     )
+}
+
+/** Offers a password before the backup is made. */
+@Composable
+private fun ExportOptionsDialog(
+    password: TextFieldState,
+    repeated: TextFieldState,
+    onChoose: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val matches = password.text.toString() == repeated.text.toString()
+    SpendlyDialog(
+        title = stringResource(R.string.title_export_options),
+        message = stringResource(R.string.msg_export_password),
+        icon = SpendlyIcons.Lock,
+        avoidsKeyboard = true,
+        onDismiss = onDismiss,
+        buttons = {
+            QuietButton(stringResource(R.string.button_cancel), onDismiss)
+            PrimaryButton(stringResource(R.string.button_choose_file), onChoose, enabled = matches)
+        }
+    ) {
+        PasswordField(
+            label = stringResource(R.string.label_password_optional),
+            state = password,
+            modifier = Modifier.padding(top = 14.dp)
+        )
+        if (password.text.isNotEmpty()) {
+            PasswordField(
+                label = stringResource(R.string.label_repeat_password),
+                state = repeated,
+                errorText = if (repeated.text.isNotEmpty() && !matches) {
+                    stringResource(R.string.error_passwords_differ)
+                } else {
+                    null
+                },
+                modifier = Modifier.padding(top = 10.dp)
+            )
+        }
+    }
 }
 
 /** Progress and results are shown by [BackupDialogHost], above every screen. */

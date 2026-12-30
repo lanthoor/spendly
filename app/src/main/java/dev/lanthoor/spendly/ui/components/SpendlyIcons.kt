@@ -4,6 +4,8 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.ArrowLeft
 import com.adamglin.phosphoricons.regular.Backspace
+import com.adamglin.phosphoricons.regular.Eye
+import com.adamglin.phosphoricons.regular.EyeSlash
 import com.adamglin.phosphoricons.regular.Bank
 import com.adamglin.phosphoricons.regular.CalendarBlank
 import com.adamglin.phosphoricons.regular.Camera
@@ -80,6 +82,8 @@ object SpendlyIcons {
     val Website get() = PhosphorIcons.Regular.Globe
     val Email get() = PhosphorIcons.Regular.EnvelopeSimple
     val Lock get() = PhosphorIcons.Regular.LockSimple
+    val Show get() = PhosphorIcons.Regular.Eye
+    val Hide get() = PhosphorIcons.Regular.EyeSlash
     val Scan get() = PhosphorIcons.Regular.Scan
     val SecurityFailed get() = PhosphorIcons.Regular.ShieldWarning
     val Recurring get() = PhosphorIcons.Regular.Repeat

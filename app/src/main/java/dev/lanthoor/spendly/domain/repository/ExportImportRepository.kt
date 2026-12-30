@@ -12,10 +12,12 @@ interface ExportImportRepository {
      *
      * @param outputStream The stream to write JSON data to
      * @param onProgress Callback for progress updates
+     * @param password Protects the backup, when there is one. Neither kept nor logged.
      * @return Result of the export operation
      */
     suspend fun exportAllData(
         outputStream: OutputStream?,
+        password: CharArray? = null,
         onProgress: (ExportProgress) -> Unit
     ): ExportResult
 
@@ -29,8 +31,15 @@ interface ExportImportRepository {
     suspend fun importAllData(
         inputStream: InputStream,
         onProgress: (ImportProgress) -> Unit,
+        password: CharArray? = null,
         onAfterImport: (suspend () -> Unit)? = null
     ): ImportResult
+
+    /** Whether the backup read from [inputStream] needs a password. Closes the stream. */
+    suspend fun isProtected(inputStream: InputStream): Boolean
+
+    /** Whether [password] is the one the backup was protected with. Closes the stream. */
+    suspend fun opensWith(inputStream: InputStream, password: CharArray): Boolean
 
     /**
      * Validate import data without actually importing
@@ -42,7 +51,7 @@ interface ExportImportRepository {
 }
 
 /** Why a backup could not be saved or restored, as far as that can be explained. */
-enum class BackupProblem { TOO_LARGE, NOT_ENOUGH_MEMORY, NO_SPACE, NOT_A_BACKUP, CANNOT_OPEN, INTERRUPTED, OTHER }
+enum class BackupProblem { TOO_LARGE, NOT_ENOUGH_MEMORY, NO_SPACE, NOT_A_BACKUP, CANNOT_OPEN, INTERRUPTED, WRONG_PASSWORD, OTHER }
 
 /**
  * Progress states for export operation
