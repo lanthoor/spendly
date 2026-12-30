@@ -50,6 +50,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
@@ -226,22 +227,24 @@ private val HintHeight = 28.dp
  * a popup that ends between two rows looks as if that were all.
  */
 @Composable
-internal fun Modifier.moreBelowHint(scroll: ScrollState, background: Color): Modifier {
+private fun Modifier.moreBelowHint(scroll: ScrollState, background: Color): Modifier {
     val line = MaterialTheme.colorScheme.outline
     return drawWithContent {
         drawContent()
-        if (scroll.canScrollForward) {
-            val top = size.height - HintHeight.toPx()
-            drawRect(
-                Brush.verticalGradient(listOf(background.copy(alpha = 0f), background), top, size.height),
-                Offset(0f, top),
-                Size(size.width, HintHeight.toPx())
-            )
-            // Wholly inside the area, or half of it would be clipped away
-            val y = size.height - 1.dp.toPx() / 2
-            drawLine(line, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
-        }
+        if (scroll.canScrollForward) drawMoreBelow(background, line)
     }
+}
+
+internal fun DrawScope.drawMoreBelow(background: Color, line: Color) {
+    val top = size.height - HintHeight.toPx()
+    drawRect(
+        Brush.verticalGradient(listOf(background.copy(alpha = 0f), background), top, size.height),
+        Offset(0f, top),
+        Size(size.width, HintHeight.toPx())
+    )
+    // Wholly inside the area, or half of it would be clipped away
+    val y = size.height - 1.dp.toPx() / 2
+    drawLine(line, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
 }
 
 /** Centred popup. Every dialog in the app uses this, so they all look the same. */

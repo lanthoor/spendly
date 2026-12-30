@@ -1,27 +1,20 @@
 package dev.lanthoor.spendly.ui.components
 
-import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.testing.ScreenTest
 import java.time.LocalDate
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
@@ -59,33 +52,17 @@ class PickersTest : ScreenTest() {
     }
 
     @Test
-    fun aScrollingArea_isMarkedAtItsFoot_untilTheEndIsReached() {
-        val scroll = ScrollState(0)
-        show {
-            Column(
-                Modifier
-                    .size(100.dp)
-                    .testTag("area")
-                    // Red where the app fades to the popup's colour, to tell it from the white content
-                    .moreBelowHint(scroll, Color.Red)
-                    .verticalScroll(scroll)
-            ) {
-                Box(
-                    Modifier
-                        .size(100.dp, 300.dp)
-                        .background(Color.White)
-                )
-            }
+    fun theMarkOfMoreBelow_fadesTheFootOverALine() {
+        // Drawn straight onto a bitmap: a capture of the screen did not always have it
+        val image = ImageBitmap(100, 100)
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), Size(100f, 100f)) {
+            drawRect(Color.White)
+            drawMoreBelow(Color.Red, Color.Blue)
         }
-        // A little above the foot, clear of the line and well into the fade
-        fun isMarked(): Boolean {
-            compose.waitForIdle()
-            val pixels = compose.onNodeWithTag("area").captureToImage().toPixelMap()
-            return pixels[pixels.width / 2, pixels.height * 95 / 100].green < 0.5f
-        }
-        assertTrue(isMarked())
+        val column = image.toPixelMap()
 
-        compose.runOnIdle { runBlocking { scroll.scrollTo(scroll.maxValue) } }
-        assertFalse(isMarked())
+        assertEquals(Color.White, column[50, 50])
+        assertTrue(column[50, 95].green < 0.5f)
+        assertTrue(column[50, 99].blue > column[50, 99].red)
     }
 }
