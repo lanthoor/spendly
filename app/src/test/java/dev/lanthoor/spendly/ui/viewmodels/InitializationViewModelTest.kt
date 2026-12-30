@@ -1,6 +1,7 @@
 package dev.lanthoor.spendly.ui.viewmodels
 
 import android.content.ContextWrapper
+import androidx.lifecycle.SavedStateHandle
 import dev.lanthoor.spendly.data.local.dao.ReceiptDao
 import dev.lanthoor.spendly.data.local.entities.ReceiptEntity
 import dev.lanthoor.spendly.domain.repository.InitializationRepository
@@ -9,6 +10,7 @@ import dev.lanthoor.spendly.testing.FakeExpenses
 import dev.lanthoor.spendly.testing.FakeIncomes
 import dev.lanthoor.spendly.testing.FakeRecurring
 import dev.lanthoor.spendly.testing.MainThreadRule
+import dev.lanthoor.spendly.testing.afterRestart
 import dev.lanthoor.spendly.testing.await
 import dev.lanthoor.spendly.testing.recurring
 import dev.lanthoor.spendly.testing.unused
@@ -51,13 +53,17 @@ class InitializationViewModelTest {
         override suspend fun isInitialized() = false
     }
 
-    private fun viewModel(starts: Starts) = InitializationViewModel(
-        starts, RecurringTransactionProcessor(FakeRecurring(recurring(1)), expenses, FakeIncomes()), cleaner()
+    private fun viewModel(starts: Starts, saved: SavedStateHandle = SavedStateHandle()) = InitializationViewModel(
+        starts,
+        RecurringTransactionProcessor(FakeRecurring(recurring(1)), expenses, FakeIncomes()),
+        cleaner(),
+        saved
     )
 
     private fun cleaner(records: () -> List<ReceiptEntity> = { emptyList() }) = LeftoverReceiptCleaner(
         object : ContextWrapper(null) {
             override fun getFilesDir(): File = folder.root
+            override fun getCacheDir(): File = File(folder.root, "cache")
         },
         object : ReceiptDao by unused() {
             override suspend fun getAllSnapshot() = records()
@@ -73,13 +79,47 @@ class InitializationViewModelTest {
         assertFalse(leftover.exists())
     }
 
+    private fun cachedPhoto() = File(File(folder.root, "cache").apply { mkdirs() }, "receipt_1.jpg")
+        .apply { writeText("bill") }
+
+    private fun waitFor(condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!condition() && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        assertTrue(condition())
+    }
+
+    @Test
+    fun `photos left in the cache are removed when the app is started afresh`() {
+        val photo = cachedPhoto()
+        viewModel(Starts(CompletableDeferred(ready)))
+        waitFor { !photo.exists() }
+    }
+
+    @Test
+    fun `an app that Android brings back keeps its photos for the form that waits for them`() {
+        val saved = SavedStateHandle()
+        val earlier = cachedPhoto()
+        viewModel(Starts(CompletableDeferred(ready)), saved)
+        waitFor { !earlier.exists() }
+        val photo = cachedPhoto()
+        val leftover = File(File(folder.root, "receipts").apply { mkdirs() }, "old.pdf").apply { writeText("bill") }
+
+        viewModel(Starts(CompletableDeferred(ready)), saved.afterRestart())
+
+        // The rest of the cleaning has run by the time the record-less file has gone
+        waitFor { !leftover.exists() }
+        Thread.sleep(200)
+        assertTrue(photo.exists())
+    }
+
     @Test
     fun `the app still opens when leftover files cannot be checked`() {
         val checked = CountDownLatch(1)
         val viewModel = InitializationViewModel(
             Starts(CompletableDeferred(ready)),
             RecurringTransactionProcessor(FakeRecurring(), expenses, FakeIncomes()),
-            cleaner { checked.countDown(); throw IOException("Disk error") }
+            cleaner { checked.countDown(); throw IOException("Disk error") },
+            SavedStateHandle()
         )
         assertTrue(checked.await(5, TimeUnit.SECONDS))
         assertEquals(ready, viewModel.initializationState.value)

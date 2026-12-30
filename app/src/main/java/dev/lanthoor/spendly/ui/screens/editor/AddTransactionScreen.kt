@@ -109,7 +109,10 @@ fun AddTransactionScreen(onClose: () -> Unit, viewModel: TransactionEditorViewMo
     val category = choices.categories.find { it.id == form.categoryId }
 
     EditorEvents(viewModel, isNew = true, onClose)
-    val guard = rememberDiscardGuard(!isSaving && viewModel.hasChanges(form, pendingReceipts.size), onClose)
+    val guard = rememberDiscardGuard(!isSaving && viewModel.hasChanges(form, pendingReceipts.size)) {
+        viewModel.discard()
+        onClose()
+    }
     AskBeforeDiscarding(guard)
 
     BoxWithConstraints(

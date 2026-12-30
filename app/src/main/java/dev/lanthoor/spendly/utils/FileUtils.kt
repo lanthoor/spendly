@@ -224,8 +224,9 @@ object FileUtils {
      * @return Temporary File, or null if copy failed
      */
     fun copyUriToTempFile(context: Context, sourceUri: Uri, extension: String): File? {
+        var tempFile: File? = null
         return try {
-            val tempFile = File.createTempFile(
+            tempFile = File.createTempFile(
                 "receipt_validation_${System.currentTimeMillis()}",
                 ".$extension",
                 context.cacheDir
@@ -240,6 +241,7 @@ object FileUtils {
             tempFile
         } catch (e: Exception) {
             Log.e("FileUtils", "Failed to copy URI to temp file", e)
+            tempFile?.let { if (!it.delete()) Log.w("FileUtils", "Couldn't remove ${it.name}") }
             null
         }
     }

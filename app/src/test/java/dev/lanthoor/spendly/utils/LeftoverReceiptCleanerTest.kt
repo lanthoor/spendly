@@ -24,6 +24,7 @@ class LeftoverReceiptCleanerTest {
     private val context by lazy {
         object : ContextWrapper(null) {
             override fun getFilesDir(): File = folder.root
+            override fun getCacheDir(): File = File(folder.root, "cache")
         }
     }
     private val records = mutableListOf<ReceiptEntity>()
@@ -84,6 +85,24 @@ class LeftoverReceiptCleanerTest {
         cleaner.clean()
 
         assertTrue(!unpacked.parentFile!!.exists())
+    }
+
+    @Test
+    fun `camera photos and receipt copies in the cache are removed, and nothing else there`() = runTest {
+        val cache = File(folder.root, "cache").apply { mkdirs() }
+        listOf("receipt_1.jpg", "receipt_validation_2.pdf", "backup-draft.json").forEach {
+            File(cache, it).writeText("bill")
+        }
+        File(cache, "receipt_folder").mkdirs()
+
+        cleaner.removeCachedPhotos()
+
+        assertEquals(listOf("backup-draft.json", "receipt_folder"), cache.list().orEmpty().sorted())
+    }
+
+    @Test
+    fun `an app without a cache folder has nothing to remove`() = runTest {
+        cleaner.removeCachedPhotos()
     }
 
     @Test

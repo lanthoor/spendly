@@ -1,6 +1,7 @@
 package dev.lanthoor.spendly.ui.viewmodels
 
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -22,17 +23,20 @@ import javax.inject.Inject
  *
  * Initialization starts automatically when the ViewModel is created.
  * After successful initialization, processes recurring transactions and removes leftover receipt
- * files in the background.
+ * files in the background. Photos left in the cache are removed too, unless Android is bringing the app
+ * back and a form may still need one.
  */
 @HiltViewModel
 class InitializationViewModel @Inject constructor(
     private val initializationRepository: InitializationRepository,
     private val recurringTransactionProcessor: RecurringTransactionProcessor,
-    private val leftoverReceiptCleaner: LeftoverReceiptCleaner
+    private val leftoverReceiptCleaner: LeftoverReceiptCleaner,
+    savedState: SavedStateHandle
 ) : ViewModel() {
 
     companion object {
         private const val TAG = "InitializationViewModel"
+        private const val KEY_STARTED = "started"
     }
 
     private val _initializationState = MutableStateFlow<InitializationState>(InitializationState.Loading)
@@ -40,7 +44,10 @@ class InitializationViewModel @Inject constructor(
     /** Loading while the app starts, then Success or Error. */
     val initializationState: StateFlow<InitializationState> = _initializationState.asStateFlow()
 
+    private val isBroughtBack = savedState.contains(KEY_STARTED)
+
     init {
+        savedState[KEY_STARTED] = true
         start()
     }
 
@@ -67,6 +74,7 @@ class InitializationViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 leftoverReceiptCleaner.clean()
+                if (!isBroughtBack) leftoverReceiptCleaner.removeCachedPhotos()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

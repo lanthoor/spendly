@@ -105,6 +105,7 @@ fun CameraCapture(onPhotoCaptured: (Uri) -> Unit, onDismiss: () -> Unit, onChoos
 
                 override fun onError(exception: ImageCaptureException) {
                     Log.e(TAG, "Couldn't take the photo", exception)
+                    if (!photo.delete()) Log.w(TAG, "Couldn't remove ${photo.name}")
                     isCapturing = false
                     error = R.string.error_take_photo
                 }
