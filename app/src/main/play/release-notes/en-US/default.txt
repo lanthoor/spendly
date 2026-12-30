@@ -1,8 +1,10 @@
 What's new
 
-- Tap a budget alert to open Budgets
-- Separate notification settings for budgets, bank SMS and scans
-- Smoother screens when you have many transactions
-- Backups stay consistent if something changes while they are made
-- Deleting an account either completes or leaves it as it was
-- Opens even if its settings file is damaged, with App lock on
+- A layout made for tablets and foldables
+- Review bank SMS transactions as a list
+- Look back at past months in Analytics
+- Search by category or account
+- Budgets warn you earlier, in words
+- Choose a receipt file from the camera screen
+- Helpful empty pages with small drawings
+- Fixes for large text, small screens, landscape and screen readers
