@@ -146,19 +146,22 @@ fun InputField(
     singleLine: Boolean = true
 ) {
     val scheme = MaterialTheme.colorScheme
+    val state = rememberFieldState(value, onValueChange)
     Column(modifier) {
         BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = singleLine,
-            maxLines = if (singleLine) 1 else 4,
+            state = state,
+            lineLimits = if (singleLine) {
+                TextFieldLineLimits.SingleLine
+            } else {
+                TextFieldLineLimits.MultiLine(maxHeightInLines = 4)
+            },
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
             cursorBrush = SolidColor(scheme.primary),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier
                 .fillMaxWidth()
                 .semantics { if (errorText != null) error(errorText) },
-            decorationBox = { innerField ->
+            decorator = { innerField ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -176,7 +179,7 @@ fun InputField(
                     Column(Modifier.weight(1f)) {
                         Text(label, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
                         Box(Modifier.padding(top = 2.dp)) {
-                            if (value.isEmpty() && placeholder.isNotEmpty()) {
+                            if (state.text.isEmpty() && placeholder.isNotEmpty()) {
                                 Text(
                                     text = placeholder,
                                     style = MaterialTheme.typography.bodyLarge,

@@ -30,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -85,6 +86,7 @@ import dev.lanthoor.spendly.ui.components.fieldName
 import dev.lanthoor.spendly.ui.components.icon
 import dev.lanthoor.spendly.ui.components.label
 import dev.lanthoor.spendly.ui.components.rememberDiscardGuard
+import dev.lanthoor.spendly.ui.components.rememberFieldState
 import dev.lanthoor.spendly.ui.components.shortDay
 import dev.lanthoor.spendly.ui.screens.editor.components.CategoryLayout
 import dev.lanthoor.spendly.ui.screens.editor.components.CategoryTiles
@@ -438,44 +440,45 @@ private fun DetailButton(text: String, icon: ImageVector, modifier: Modifier = M
 private fun NoteField(note: String, onChange: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val label = stringResource(R.string.label_note)
+    val state = rememberFieldState(note, onChange)
     BasicTextField(
-        value = note,
-        onValueChange = onChange,
-        singleLine = true,
+        state = state,
+        lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface),
         cursorBrush = SolidColor(scheme.primary),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp)
-    ) { field ->
-        Row(
-            modifier = Modifier
-                .clip(DetailShape)
-                .background(scheme.surface)
-                .heightIn(min = 48.dp)
-                .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                SpendlyIcons.Note,
-                null,
-                tint = scheme.onSurfaceVariant,
-                modifier = Modifier.size(17.dp).fieldName(label)
-            )
-            Box(Modifier.weight(1f)) {
-                if (note.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.hint_add_note),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurfaceVariant
-                    )
+            .padding(top = 8.dp),
+        decorator = { field ->
+            Row(
+                modifier = Modifier
+                    .clip(DetailShape)
+                    .background(scheme.surface)
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    SpendlyIcons.Note,
+                    null,
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(17.dp).fieldName(label)
+                )
+                Box(Modifier.weight(1f)) {
+                    if (state.text.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.hint_add_note),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.onSurfaceVariant
+                        )
+                    }
+                    field()
                 }
-                field()
             }
         }
-    }
+    )
 }
 
 @Composable
