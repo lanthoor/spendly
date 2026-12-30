@@ -19,6 +19,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.finance.RecentTransaction
+import dev.lanthoor.spendly.ui.components.ClearOfFloatingBar
 import dev.lanthoor.spendly.ui.components.LoadFailedState
 import dev.lanthoor.spendly.ui.components.LoadingIndicator
 import dev.lanthoor.spendly.ui.components.MonthBar
@@ -65,14 +66,16 @@ fun DashboardScreen(
                 onRetry = viewModel::refresh
             )
 
-            is DashboardUiState.Success -> DashboardContent(
-                state = current,
-                month = month,
-                onNavigateToBudgets = onNavigateToBudgets,
-                onNavigateToTransactions = onNavigateToTransactions,
-                onAddTransaction = onAddTransaction,
-                onOpenTransaction = onOpenTransaction
-            )
+            is DashboardUiState.Success -> ClearOfFloatingBar {
+                DashboardContent(
+                    state = current,
+                    month = month,
+                    onNavigateToBudgets = onNavigateToBudgets,
+                    onNavigateToTransactions = onNavigateToTransactions,
+                    onAddTransaction = onAddTransaction,
+                    onOpenTransaction = onOpenTransaction
+                )
+            }
         }
     }
 }

@@ -37,6 +37,7 @@ import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.preferences.AppTheme
 import dev.lanthoor.spendly.core.model.preferences.LockTimeout
 import dev.lanthoor.spendly.core.ui.format.formatRupees
+import dev.lanthoor.spendly.ui.components.ClearOfFloatingBar
 import dev.lanthoor.spendly.ui.components.GroupCard
 import dev.lanthoor.spendly.ui.components.IconTile
 import dev.lanthoor.spendly.ui.components.ListRow
@@ -75,37 +76,39 @@ fun SettingsScreen(links: SettingsLinks, viewModel: SettingsViewModel = hiltView
 
     Column(Modifier.fillMaxSize()) {
         MainTitleBar(stringResource(R.string.title_settings))
-        Column(
-            Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(floatingBarPadding())
-        ) {
-            MoneyLinks(viewModel, links)
-            SmsSettings(viewModel, onDenied = { popup = SettingsPopup.SMS_ACCESS })
-            LockSettings(viewModel, onOpen = { popup = it })
-            SectionLabel(stringResource(R.string.label_theme))
-            SegmentedControl(
-                options = listOf(AppTheme.SYSTEM, AppTheme.LIGHT, AppTheme.DARK),
-                selected = theme,
-                onSelect = viewModel::setTheme,
-                label = { it.label() }
-            )
-            ColorSchemePicker(selected = colorScheme, onSelect = viewModel::setColorScheme)
-            SectionLabel(stringResource(R.string.label_more))
-            GroupCard {
-                LinkRow(
-                    SpendlyIcons.Export,
-                    stringResource(R.string.screen_data_management_title),
-                    stringResource(R.string.settings_data_management_desc),
-                    links.onImportExport
+        ClearOfFloatingBar {
+            Column(
+                Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(floatingBarPadding())
+            ) {
+                MoneyLinks(viewModel, links)
+                SmsSettings(viewModel, onDenied = { popup = SettingsPopup.SMS_ACCESS })
+                LockSettings(viewModel, onOpen = { popup = it })
+                SectionLabel(stringResource(R.string.label_theme))
+                SegmentedControl(
+                    options = listOf(AppTheme.SYSTEM, AppTheme.LIGHT, AppTheme.DARK),
+                    selected = theme,
+                    onSelect = viewModel::setTheme,
+                    label = { it.label() }
                 )
-                LinkRow(
-                    SpendlyIcons.Info,
-                    stringResource(R.string.settings_about_spendly),
-                    stringResource(R.string.settings_about_desc),
-                    links.onAbout
-                )
+                ColorSchemePicker(selected = colorScheme, onSelect = viewModel::setColorScheme)
+                SectionLabel(stringResource(R.string.label_more))
+                GroupCard {
+                    LinkRow(
+                        SpendlyIcons.Export,
+                        stringResource(R.string.screen_data_management_title),
+                        stringResource(R.string.settings_data_management_desc),
+                        links.onImportExport
+                    )
+                    LinkRow(
+                        SpendlyIcons.Info,
+                        stringResource(R.string.settings_about_spendly),
+                        stringResource(R.string.settings_about_desc),
+                        links.onAbout
+                    )
+                }
             }
         }
     }

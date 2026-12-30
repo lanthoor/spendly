@@ -70,6 +70,7 @@ import dev.lanthoor.spendly.core.ui.format.formatRupees
 import dev.lanthoor.spendly.core.ui.format.toLocalDate
 import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.ui.components.ChoiceChip
+import dev.lanthoor.spendly.ui.components.ClearOfFloatingBar
 import dev.lanthoor.spendly.ui.components.EmptyState
 import dev.lanthoor.spendly.ui.components.LoadFailedState
 import dev.lanthoor.spendly.ui.components.LoadingIndicator
@@ -81,6 +82,7 @@ import dev.lanthoor.spendly.ui.components.SpendlyIconButton
 import dev.lanthoor.spendly.ui.components.SpendlyIcons
 import dev.lanthoor.spendly.ui.components.SpokenRecovery
 import dev.lanthoor.spendly.ui.components.TransactionRow
+import dev.lanthoor.spendly.ui.components.WithoutFloatingBar
 import dev.lanthoor.spendly.ui.components.dayHeading
 import dev.lanthoor.spendly.ui.components.fieldName
 import dev.lanthoor.spendly.ui.components.floatingBarPadding
@@ -179,14 +181,16 @@ fun TransactionListScreen(
                         )
                     }
                     if (!isShort) chips()
-                    TransactionList(
-                        state = current,
-                        filters = filters,
-                        viewModel = viewModel,
-                        onOpenTransaction = onOpenTransaction,
-                        // In a short window they scroll away with the list, and make way for the keyboard
-                        chips = if (isShort && !isTyping) chips else null
-                    )
+                    ClearOfFloatingBar {
+                        TransactionList(
+                            state = current,
+                            filters = filters,
+                            viewModel = viewModel,
+                            onOpenTransaction = onOpenTransaction,
+                            // In a short window they scroll away with the list, and make way for the keyboard
+                            chips = if (isShort && !isTyping) chips else null
+                        )
+                    }
                 }
             }
         }
@@ -240,7 +244,7 @@ private fun TransactionList(
     chips: (@Composable () -> Unit)?
 ) {
     if (state.transactions.isEmpty() && filters.isActive) {
-        chips?.invoke()
+        chips?.let { WithoutFloatingBar(it) }
         NoMatches(filters, onClearSearch = { viewModel.setQuery("") }, onClearAll = viewModel::clearAllFilters)
         return
     }

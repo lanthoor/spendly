@@ -29,6 +29,7 @@ import dev.lanthoor.spendly.core.ui.format.formatMonthYear
 import dev.lanthoor.spendly.core.ui.format.formatRupees
 import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsPeriod
 import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsStateResult
+import dev.lanthoor.spendly.ui.components.ClearOfFloatingBar
 import dev.lanthoor.spendly.ui.components.EmptyState
 import dev.lanthoor.spendly.ui.components.LoadFailedState
 import dev.lanthoor.spendly.ui.components.LoadingIndicator
@@ -103,8 +104,10 @@ fun AnalyticsScreen(onAddTransaction: (YearMonth?) -> Unit, viewModel: Analytics
                     })
                 }
             } else {
-                Comparison(current, viewModel::selectMonth) {
-                    if (scrollsAway) periods(Modifier.padding(horizontal = SIDE_SPACE))
+                ClearOfFloatingBar {
+                    Comparison(current, viewModel::selectMonth) {
+                        if (scrollsAway) periods(Modifier.padding(horizontal = SIDE_SPACE))
+                    }
                 }
             }
         }
