@@ -38,6 +38,7 @@ import dev.lanthoor.spendly.core.ui.format.formatShortMonth
 import java.time.YearMonth
 
 private const val MONTHS_PER_ROW = 4
+private const val MONTHS_PER_ROW_WHEN_SHORT = 6
 private const val MONTHS_PER_YEAR = 12
 private const val DISABLED_ALPHA = 0.38f
 
@@ -54,6 +55,8 @@ fun MonthPickerDialog(
     var year by rememberSaveable { mutableIntStateOf(selectedYear) }
     var month by rememberSaveable { mutableIntStateOf(selectedMonth) }
 
+    // On a phone on its side, two rows of six show the whole year at once
+    val perRow = if (isWindowShort()) MONTHS_PER_ROW_WHEN_SHORT else MONTHS_PER_ROW
     SpendlyDialog(
         title = stringResource(R.string.title_select_month),
         onDismiss = onDismiss,
@@ -88,8 +91,8 @@ fun MonthPickerDialog(
                 enabled = latest == null || year < latest.year
             )
         }
-        (1..MONTHS_PER_YEAR).chunked(MONTHS_PER_ROW).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        (1..MONTHS_PER_YEAR).chunked(perRow).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(if (perRow > MONTHS_PER_ROW) 4.dp else 8.dp)) {
                 row.forEach { value ->
                     MonthCell(
                         month = YearMonth.of(year, value),

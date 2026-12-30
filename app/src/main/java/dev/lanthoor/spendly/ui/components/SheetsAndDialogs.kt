@@ -1,6 +1,7 @@
 package dev.lanthoor.spendly.ui.components
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,14 +45,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -122,11 +130,16 @@ fun SpendlySheet(
                 headerAction()
             }
             Spacer(Modifier.size(8.dp))
+            val scroll = rememberScrollState()
             Column(
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .then(
-                        if (isScrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier
+                        if (isScrollable) {
+                            Modifier.moreBelowHint(scroll, MaterialTheme.colorScheme.surface).verticalScroll(scroll)
+                        } else {
+                            Modifier
+                        }
                     ),
                 content = content
             )
@@ -201,6 +214,39 @@ fun MatchDialogSystemBars() {
     }
 }
 
+/** Below this, as on a phone on its side, popups give up padding to show more. */
+private val SHORT_WINDOW = 480.dp
+
+@Composable
+internal fun isWindowShort(): Boolean = LocalWindowInfo.current.containerDpSize.height < SHORT_WINDOW
+
+private val HintHeight = 28.dp
+
+/**
+ * Fades out the foot of a scrolling area, over a line, while there is more to scroll to. Without it
+ * a popup that ends between two rows looks as if that were all.
+ */
+@Composable
+private fun Modifier.moreBelowHint(scroll: ScrollState, background: Color): Modifier {
+    val line = MaterialTheme.colorScheme.outline
+    return drawWithContent {
+        drawContent()
+        if (scroll.canScrollForward) drawMoreBelow(background, line)
+    }
+}
+
+internal fun DrawScope.drawMoreBelow(background: Color, line: Color) {
+    val top = size.height - HintHeight.toPx()
+    drawRect(
+        Brush.verticalGradient(listOf(background.copy(alpha = 0f), background), top, size.height),
+        Offset(0f, top),
+        Size(size.width, HintHeight.toPx())
+    )
+    // Wholly inside the area, or half of it would be clipped away
+    val y = size.height - 1.dp.toPx() / 2
+    drawLine(line, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+}
+
 /** Centred popup. Every dialog in the app uses this, so they all look the same. */
 @Composable
 fun SpendlyDialog(
@@ -212,10 +258,13 @@ fun SpendlyDialog(
     iconTint: Color = MaterialTheme.colorScheme.primary,
     iconBackground: Color = MaterialTheme.colorScheme.primaryContainer,
     isDismissible: Boolean = true,
+    sideMargin: Dp = 24.dp,
     buttons: @Composable () -> Unit,
     content: @Composable ColumnScope.() -> Unit = {}
 ) {
     if (LocalIsHidden.current) return
+    // Read here, as inside the dialog the window is the dialog's own
+    val isShort = isWindowShort()
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -226,16 +275,19 @@ fun SpendlyDialog(
     ) {
         Column(
             modifier = modifier
-                .padding(horizontal = 24.dp, vertical = 24.dp)
+                .padding(horizontal = sideMargin, vertical = if (isShort) 8.dp else 24.dp)
                 .widthIn(max = 380.dp)
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(26.dp))
-                .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 14.dp)
+                .padding(start = 20.dp, end = 20.dp)
+                .padding(top = if (isShort) 12.dp else 22.dp, bottom = if (isShort) 6.dp else 14.dp)
         ) {
+            val scroll = rememberScrollState()
             Column(
                 Modifier
                     .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState())
+                    .moreBelowHint(scroll, MaterialTheme.colorScheme.surface)
+                    .verticalScroll(scroll)
             ) {
                 if (icon != null) {
                     IconTile(
@@ -265,7 +317,7 @@ fun SpendlyDialog(
             FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 16.dp),
+                    .padding(top = if (isShort) 4.dp else 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
                 itemVerticalAlignment = Alignment.CenterVertically
             ) {

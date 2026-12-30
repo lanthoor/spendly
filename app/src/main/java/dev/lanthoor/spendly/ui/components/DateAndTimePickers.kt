@@ -126,6 +126,8 @@ fun DatePickerPopup(initial: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: 
     SpendlyDialog(
         title = formatPickerTitle(selected),
         onDismiss = onDismiss,
+        // Seven days need the width
+        sideMargin = PickerSideMargin,
         buttons = {
             QuietButton(stringResource(R.string.button_cancel), onDismiss)
             QuietButton(
@@ -274,7 +276,9 @@ fun MonthCalendar(
             Text(
                 text = formatMonthYear(month),
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f)
             )
             SpendlyIconButton(
                 SpendlyIcons.Next,
@@ -303,6 +307,8 @@ fun MonthCalendar(
         }
     }
 }
+
+private val PickerSideMargin = 12.dp
 
 /** How far the calendar reaches into the sheet's side margins, so that a day is 48dp wide. */
 private val CalendarBleed = 12.dp
@@ -364,8 +370,10 @@ private fun DayCell(
             style = if (isEnd) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
             color = if (isEnd) scheme.onPrimary else scheme.onSurface,
             textAlign = TextAlign.Center,
-            // The number is already in what is spoken for the day
-            modifier = Modifier.clearAndSetSemantics { }
+            // The number is already in what is spoken for the day. Kept apart from the days beside it.
+            modifier = Modifier
+                .padding(horizontal = 3.dp)
+                .clearAndSetSemantics { }
         )
     }
 }
