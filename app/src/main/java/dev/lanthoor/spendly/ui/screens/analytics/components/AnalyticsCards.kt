@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -70,6 +73,14 @@ fun RunningTotalCard(result: AnalyticsStateResult) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             LegendItem(current, MaterialTheme.colorScheme.primary, 4.dp)
             if (result.hasPrevious) LegendItem(previous, MaterialTheme.spendlyColors.previousLine, 2.dp)
+            if (result.budget != null && !budgetFitsOnChart(LocalDensity.current.fontScale)) {
+                LegendItem(
+                    stringResource(R.string.budget_amount, formatRupees(result.budget)),
+                    MaterialTheme.spendlyColors.budgetLine,
+                    2.dp,
+                    isDashed = true
+                )
+            }
         }
         RunningTotalChart(result, current, previous)
         ChartList(
@@ -146,13 +157,19 @@ private fun runningEntries(result: AnalyticsStateResult, current: String, previo
     }
 
 @Composable
-private fun LegendItem(text: String, color: Color, lineHeight: Dp) {
+private fun LegendItem(text: String, color: Color, lineHeight: Dp, isDashed: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(
-            Modifier
-                .size(width = 16.dp, height = lineHeight)
-                .background(color, RoundedCornerShape(2.dp))
-        )
+        // A dashed line is drawn as two short ones
+        Row(Modifier.width(16.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            repeat(if (isDashed) 2 else 1) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(lineHeight)
+                        .background(color, RoundedCornerShape(2.dp))
+                )
+            }
+        }
         Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

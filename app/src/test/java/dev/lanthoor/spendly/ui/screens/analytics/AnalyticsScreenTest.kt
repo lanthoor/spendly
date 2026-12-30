@@ -4,8 +4,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
@@ -14,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.lanthoor.spendly.R
@@ -212,6 +218,26 @@ class AnalyticsScreenTest : ScreenTest() {
         sees("December", "November")
         val spoken = text(R.string.cd_running_total, "December", "₹400", "November", "₹300")
         sees(spoken + " " + text(R.string.budget_amount, "₹1,000") + ".")
+    }
+
+    @Test
+    fun theBudget_isNamedOnTheChartUntilTextIsLarge() {
+        val december = result(
+            AnalyticsPeriod.MONTH, LocalDate.of(2026, 12, 23), LocalDate.of(2026, 11, 2),
+            listOf(Budget(1, null, 100_000, 12, 2026))
+        )
+        var fontScale by mutableFloatStateOf(1f)
+        show {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                RunningTotalCard(december)
+            }
+        }
+        // Drawn on the chart, so not a text of its own
+        sees("December", "November")
+        doesNotSee(text(R.string.budget_amount, "₹1,000"))
+
+        fontScale = 2f
+        sees(text(R.string.budget_amount, "₹1,000"))
     }
 
     @Test

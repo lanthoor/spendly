@@ -28,6 +28,12 @@ import dev.lanthoor.spendly.core.ui.format.formatRupees
 import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsStateResult
 import dev.lanthoor.spendly.ui.theme.spendlyColors
 
+/** With text any larger than this, the budget's words would cover much of the chart's lines. */
+private const val LARGEST_SCALE_ON_CHART = 1.3f
+
+/** Whether the budget is named on the chart, by its line, or else with the legend above it. */
+internal fun budgetFitsOnChart(fontScale: Float) = fontScale <= LARGEST_SCALE_ON_CHART
+
 /** The running total of this period over that of the one before, with the budget as a dashed line. */
 @Composable
 internal fun RunningTotalChart(result: AnalyticsStateResult, currentName: String, previousName: String) {
@@ -41,6 +47,7 @@ internal fun RunningTotalChart(result: AnalyticsStateResult, currentName: String
         if (result.isFinished) R.string.cd_running_total_finished else R.string.cd_running_total,
         currentName, formatRupees(result.spent), previousName, formatRupees(result.previousSpent)
     ) + budgetText?.let { " $it." }.orEmpty()
+    val isBudgetNamed = budgetFitsOnChart(LocalDensity.current.fontScale)
     val labelHeight = with(LocalDensity.current) { labelStyle.lineHeight.toDp() }
 
     Canvas(
@@ -64,7 +71,7 @@ internal fun RunningTotalChart(result: AnalyticsStateResult, currentName: String
         }
         if (result.hasPrevious) drawTotals(result.previousRunningTotals, colors.previousLine, 2.dp, ::point)
         drawTotals(result.runningTotals, scheme.primary, 3.5.dp, ::point)
-        if (result.budget != null && budgetText != null) {
+        if (result.budget != null && budgetText != null && isBudgetNamed) {
             // On a patch of the card, so that the lines don't run through the words
             val text = measurer.measure(budgetText, labelStyle.copy(color = colors.budgetLabel))
             val corner = Offset(0f, point(0, result.budget).y + 3.dp.toPx())
