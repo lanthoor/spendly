@@ -223,6 +223,8 @@ class DataManagementScreenTest : ScreenTest() {
         sees(text(R.string.error_wrong_password))
         assertEquals(0, restores)
 
+        // A hidden password is not handed to screen readers
+        assertFieldSpeaks(text(R.string.label_backup_password), "\u2022".repeat(6))
         tap(text(R.string.action_show_password))
         assertFieldSpeaks(text(R.string.label_backup_password), "Secret")
         tap(text(R.string.action_hide_password))

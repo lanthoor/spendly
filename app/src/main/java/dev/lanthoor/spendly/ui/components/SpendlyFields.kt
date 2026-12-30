@@ -52,6 +52,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.editableText
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
@@ -209,6 +210,8 @@ fun InputField(
     }
 }
 
+private const val HIDDEN_LETTER = "\u2022"
+
 /** A field for a password, hidden as it is typed until the eye is tapped. */
 @Composable
 fun PasswordField(
@@ -242,7 +245,11 @@ fun PasswordField(
                 onKeyboardAction = onDone?.let { done -> KeyboardActionHandler { done() } },
                 modifier = Modifier
                     .weight(1f)
-                    .semantics { if (errorText != null) error(errorText) },
+                    .semantics {
+                        if (errorText != null) error(errorText)
+                        // The field hides the letters on screen but hands them to screen readers as typed
+                        if (!isShown) editableText = AnnotatedString(HIDDEN_LETTER.repeat(state.text.length))
+                    },
                 decorator = { innerField ->
                     Column(Modifier.padding(start = 14.dp, top = 8.dp, bottom = 8.dp)) {
                         Text(label, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
