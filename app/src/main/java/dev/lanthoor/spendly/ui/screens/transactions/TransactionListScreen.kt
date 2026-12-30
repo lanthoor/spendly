@@ -27,8 +27,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -86,6 +87,7 @@ import dev.lanthoor.spendly.ui.components.WithoutFloatingBar
 import dev.lanthoor.spendly.ui.components.dayHeading
 import dev.lanthoor.spendly.ui.components.fieldName
 import dev.lanthoor.spendly.ui.components.floatingBarPadding
+import dev.lanthoor.spendly.ui.components.rememberFieldState
 import dev.lanthoor.spendly.ui.components.shortDay
 import dev.lanthoor.spendly.ui.screens.transactions.components.CategoryFilterSheet
 import dev.lanthoor.spendly.ui.screens.transactions.components.FilterSheet
@@ -481,18 +483,18 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier
     val scheme = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
     val label = stringResource(R.string.cd_search_transactions)
+    val state = rememberFieldState(query, onQueryChange)
     BasicTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        singleLine = true,
+        state = state,
+        lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
         cursorBrush = SolidColor(scheme.primary),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+        onKeyboardAction = { focus.clearFocus() },
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
-        decorationBox = { innerField ->
+        decorator = { innerField ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -509,7 +511,7 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier
                     modifier = Modifier.size(20.dp).fieldName(label)
                 )
                 Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) {
+                    if (state.text.isEmpty()) {
                         Text(
                             text = stringResource(R.string.hint_search_transactions),
                             style = MaterialTheme.typography.bodyLarge,
@@ -520,11 +522,11 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier
                     }
                     innerField()
                 }
-                if (query.isNotEmpty()) {
+                if (state.text.isNotEmpty()) {
                     SpendlyIconButton(
                         icon = SpendlyIcons.Close,
                         contentDescription = stringResource(R.string.cd_clear_search),
-                        onClick = { onQueryChange("") },
+                        onClick = { state.clearText() },
                         tint = scheme.onSurfaceVariant
                     )
                 }
