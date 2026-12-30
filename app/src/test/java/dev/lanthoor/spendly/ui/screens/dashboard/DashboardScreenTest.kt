@@ -2,7 +2,11 @@ package dev.lanthoor.spendly.ui.screens.dashboard
 
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.dp
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.finance.RecentTransaction
 import dev.lanthoor.spendly.core.ui.format.formatMonthYear
@@ -89,6 +93,15 @@ class DashboardScreenTest : ScreenTest() {
         doesNotSee("Expense 1")
         tap(text(R.string.cd_next_month))
         sees("Expense 1", "Expense 2")
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp")
+    fun onAWideCard_theRaceStopsGrowing() {
+        open(FakeExpenses(expense(1, 400)))
+        compose.onAllNodesWithContentDescription(text(R.string.cd_race_expenses_ahead, "₹0", "₹400"), useUnmergedTree = true)
+            .onFirst()
+            .assertWidthIsEqualTo(420.dp)
     }
 
     @Test
