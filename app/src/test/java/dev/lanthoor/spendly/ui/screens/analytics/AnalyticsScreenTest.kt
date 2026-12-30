@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -194,6 +195,28 @@ class AnalyticsScreenTest : ScreenTest() {
         })
         sees(text(R.string.label_month))
         doesNotSee(text(R.string.msg_no_data_available), text(R.string.msg_error_loading_analytics))
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 2f)
+    fun withLargeText_thePeriodsAreOneUnderAnother_andStillSwitch() {
+        open(FakeExpenses(expense(1, 400)))
+        val month = button(text(R.string.label_month)).getUnclippedBoundsInRoot()
+        val year = button(text(R.string.label_calendar_year)).getUnclippedBoundsInRoot()
+        assertTrue(year.top >= month.bottom)
+
+        tap(text(R.string.label_calendar_year))
+        seesPart(text(R.string.total_spent_year, "₹400"))
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 2f)
+    fun withLargeText_thePeriodsCanStillBeSwitchedWithNothingToShow() {
+        open(FakeExpenses())
+        sees(text(R.string.msg_no_data_available))
+
+        tap(text(R.string.label_calendar_year))
+        sees(text(R.string.msg_no_data_available))
     }
 
     private fun result(

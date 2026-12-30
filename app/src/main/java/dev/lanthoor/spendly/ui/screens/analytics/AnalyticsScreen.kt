@@ -2,6 +2,7 @@ package dev.lanthoor.spendly.ui.screens.analytics
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -36,6 +37,7 @@ import dev.lanthoor.spendly.ui.components.PrimaryButton
 import dev.lanthoor.spendly.ui.components.SegmentedControl
 import dev.lanthoor.spendly.ui.components.SpokenRecovery
 import dev.lanthoor.spendly.ui.components.floatingBarPadding
+import dev.lanthoor.spendly.ui.components.segmentsFitBeside
 import dev.lanthoor.spendly.ui.screens.analytics.components.CategoryChangesCard
 import dev.lanthoor.spendly.ui.screens.analytics.components.MoneyTrendCard
 import dev.lanthoor.spendly.ui.screens.analytics.components.RunningTotalCard
@@ -49,19 +51,28 @@ fun AnalyticsScreen(onAddTransaction: (YearMonth?) -> Unit, viewModel: Analytics
     val state by viewModel.state.collectAsStateWithLifecycle()
     val period by viewModel.period.collectAsStateWithLifecycle()
 
-    Column(
+    BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .statusBarsPadding()
     ) {
+    val labels = AnalyticsPeriod.entries.map { it.label() }
+    val isStacked = !segmentsFitBeside(labels, maxWidth - SIDE_SPACE * 4)
+    val periods: @Composable (Modifier) -> Unit = { modifier ->
         SegmentedControl(
             options = AnalyticsPeriod.entries,
             selected = period,
             onSelect = viewModel::selectPeriod,
             label = { it.label() },
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)
+            modifier = modifier.padding(top = 12.dp, bottom = 8.dp),
+            isStacked = isStacked
         )
+    }
+    Column(Modifier.fillMaxSize()) {
         val current = state
+        // Stacked, it is tall, so it scrolls away with the rest instead of staying at the top
+        val scrollsAway = isStacked && current is AnalyticsUiState.Success
+        if (!scrollsAway) periods(Modifier.padding(horizontal = SIDE_SPACE * 2))
         SpokenRecovery(
             hasFailed = current == AnalyticsUiState.Error,
             hasLoaded = current is AnalyticsUiState.Success
@@ -81,6 +92,7 @@ fun AnalyticsScreen(onAddTransaction: (YearMonth?) -> Unit, viewModel: Analytics
                     modifier = Modifier.padding(floatingBarPadding()),
                     header = {
                         Column(Modifier.padding(horizontal = SIDE_SPACE)) {
+                            if (scrollsAway) periods(Modifier.padding(horizontal = SIDE_SPACE))
                             MonthChoice(current.result, viewModel::selectMonth)
                             Headline(current.result, Modifier.padding(horizontal = SIDE_SPACE))
                         }
@@ -91,14 +103,21 @@ fun AnalyticsScreen(onAddTransaction: (YearMonth?) -> Unit, viewModel: Analytics
                     })
                 }
             } else {
-                Comparison(current, viewModel::selectMonth)
+                Comparison(current, viewModel::selectMonth) {
+                    if (scrollsAway) periods(Modifier.padding(horizontal = SIDE_SPACE))
+                }
             }
         }
+    }
     }
 }
 
 @Composable
-private fun Comparison(state: AnalyticsUiState.Success, onMonthChange: (YearMonth) -> Unit) {
+private fun Comparison(
+    state: AnalyticsUiState.Success,
+    onMonthChange: (YearMonth) -> Unit,
+    header: @Composable () -> Unit
+) {
     val result = state.result
     LazyVerticalStaggeredGrid(
         // Two columns on a large screen, under a headline that goes across both
@@ -111,6 +130,7 @@ private fun Comparison(state: AnalyticsUiState.Success, onMonthChange: (YearMont
         // Scrolls away with the rest, which leaves room when text is large
         item(key = "headline", span = StaggeredGridItemSpan.FullLine) {
             Column {
+                header()
                 MonthChoice(result, onMonthChange)
                 Headline(result, Modifier.padding(horizontal = SIDE_SPACE))
             }
