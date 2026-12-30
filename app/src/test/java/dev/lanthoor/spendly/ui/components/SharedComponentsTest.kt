@@ -190,6 +190,9 @@ class SharedComponentsTest : ScreenTest() {
         type("Amount", "1234567.5")
         assertEquals("1234567.5", value)
         seesPart("12,34,567.5")
+        // What was copied from an amount can be pasted back
+        type("Amount", "₹3,00,456")
+        assertEquals("300456", value)
         // A number too long for the usual size still fits on the card
         type("Amount", "123456789012")
         compose.onNode(hasSetTextAction()).assertIsDisplayed()
