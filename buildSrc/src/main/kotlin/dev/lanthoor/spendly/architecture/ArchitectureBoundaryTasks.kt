@@ -2,16 +2,22 @@ package dev.lanthoor.spendly.architecture
 
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
+import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.TaskAction
 import java.io.File
 
 abstract class GenerateArchitectureBoundaryBaselineTask : DefaultTask() {
+    /** Handed over when the build is set up: a task must not ask for the project while it runs. */
+    @get:Internal
+    abstract val rootDirectory: DirectoryProperty
+
     @get:Input
     abstract val sourceRoot: Property<String>
 
@@ -28,7 +34,7 @@ abstract class GenerateArchitectureBoundaryBaselineTask : DefaultTask() {
     fun generate() {
         val config = ArchitectureRuleConfig(
             sourceRoot = sourceRoot.get(),
-            baselineFile = project.rootProject.projectDir
+            baselineFile = rootDirectory.get().asFile
                 .toPath()
                 .relativize(baselineFile.get().asFile.toPath())
                 .toString(),
@@ -37,7 +43,7 @@ abstract class GenerateArchitectureBoundaryBaselineTask : DefaultTask() {
         )
 
         val scanner = ArchitectureBoundaryScanner(config)
-        val violations = scanner.scan(project.rootProject.projectDir)
+        val violations = scanner.scan(rootDirectory.get().asFile)
         val entries = violations.map { it.baselineEntry() }
 
         val output = buildString {
@@ -57,6 +63,10 @@ abstract class GenerateArchitectureBoundaryBaselineTask : DefaultTask() {
 }
 
 abstract class CheckArchitectureBoundariesTask : DefaultTask() {
+    /** Handed over when the build is set up: a task must not ask for the project while it runs. */
+    @get:Internal
+    abstract val rootDirectory: DirectoryProperty
+
     @get:Input
     abstract val sourceRoot: Property<String>
 
@@ -72,7 +82,7 @@ abstract class CheckArchitectureBoundariesTask : DefaultTask() {
 
     @TaskAction
     fun check() {
-        val baseDir = project.rootProject.projectDir
+        val baseDir = rootDirectory.get().asFile
         val baseline = baselineFile.orNull?.asFile
         if (baseline == null || !baseline.exists()) {
             throw GradleException(
