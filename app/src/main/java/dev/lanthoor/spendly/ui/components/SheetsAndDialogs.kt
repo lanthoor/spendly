@@ -34,7 +34,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -84,8 +84,10 @@ fun SpendlySheet(
     if (LocalIsHidden.current) return
     val currentGuard by rememberUpdatedState(guard)
     // Swiping down, a tap outside and the screen reader's dismiss all ask here before the sheet hides
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        // Never half open: a sheet is either away or as tall as what it holds
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
         confirmValueChange = { it != SheetValue.Hidden || currentGuard?.mayClose() != false }
     )
     val hasChanges = guard?.hasChanges == true
