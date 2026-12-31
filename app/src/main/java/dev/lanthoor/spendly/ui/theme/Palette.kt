@@ -18,6 +18,9 @@ private val LightWarning = Color(0xFFE6BE58)
 private val LightOver = Color(0xFFF3A07A)
 private val LightError = Color(0xFFFFB0A3)
 
+// Redder than on the hero cards, which are too light for it, so it stands apart from the orange of "nearly used"
+private val DarkThemeError = Color(0xFFFF6B6B)
+
 /** The colours one theme (light or dark) of a scheme is built from. */
 internal data class Tones(
     val background: Color,
@@ -212,7 +215,7 @@ private fun Palette.darkColors(): ThemeColors {
     val tones = dark
     val container = tones.primary.mix(tones.surface, 0.8)
     val track = tones.text.mix(tones.surface, 0.86)
-    val error = LightError
+    val error = DarkThemeError
     val dangerTile = Color(0xFFF3A08C).mix(tones.surface, 0.8)
     val material = darkColorScheme(
         primary = tones.primary,
