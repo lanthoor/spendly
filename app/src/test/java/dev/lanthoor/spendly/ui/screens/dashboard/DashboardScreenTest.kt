@@ -7,6 +7,8 @@ import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import dev.lanthoor.spendly.R
@@ -142,6 +144,18 @@ class DashboardScreenTest : ScreenTest() {
     }
 
     @Test
+    fun aPastMonth_goesByItsName() {
+        open(FakeExpenses(), FakeIncomes())
+        val before = month.minusMonths(1)
+
+        compose.onNodeWithContentDescription(text(R.string.cd_previous_month)).performClick()
+
+        sees(text(R.string.msg_nothing_spent_in, formatMonthYear(before)))
+        sees(text(R.string.cd_show_card, formatMonthYear(before)))
+        doesNotSee(text(R.string.msg_nothing_spent), text(R.string.label_this_month))
+    }
+
+    @Test
     fun budgets_showWhatIsLeftAndHowMuchThatIsADay() {
         open(
             FakeExpenses(expense(1, 400), expense(2, 260, categoryId = 2)),
@@ -230,7 +244,8 @@ class DashboardScreenTest : ScreenTest() {
         open(FakeExpenses(expense(1, 400)))
         val before = month.minusMonths(1)
         tap(text(R.string.cd_previous_month))
-        sees(text(R.string.cd_choose_month, formatMonthYear(before)), text(R.string.label_month))
+        sees(text(R.string.cd_choose_month, formatMonthYear(before)))
+        doesNotSee(text(R.string.label_month), text(R.string.label_this_month))
         tap(text(R.string.cd_next_month))
         sees(text(R.string.cd_choose_month, formatMonthYear(month)))
 

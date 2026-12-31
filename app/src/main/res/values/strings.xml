@@ -355,6 +355,7 @@
     <string name="title_top_spending">Top spending</string>
     <string name="button_set_budget">Set a budget</string>
     <string name="msg_nothing_spent">Nothing spent this month.</string>
+    <string name="msg_nothing_spent_in">Nothing spent in %1$s.</string>
     <string name="same_as_month">same as %1$s</string>
     <string name="title_recent">Recent</string>
     <string name="race_too_slow">Too slow!</string>
