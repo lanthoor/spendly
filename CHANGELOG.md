@@ -4,6 +4,22 @@ All notable changes to Spendly will be documented in this file.
 
 ---
 
+## [1.4.0] - 2026-12-31
+
+### Added
+- An exported backup can be protected with a password (#219)
+
+### Fixed
+- Camera photos of receipts are removed from the app's cache once they are no longer needed (#214)
+- A restore checks the receipt files in a backup before writing them (#215)
+- "Lock after" keeps the right time when the phone's clock is changed (#216)
+- Backup and restore write less to the system log (#217)
+
+### Changed
+- Gradle and library downloads are checked against checksums (#218)
+
+---
+
 ## [1.3.0] - 2026-12-30
 
 ### Added

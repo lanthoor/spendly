@@ -1,10 +1,6 @@
 What's new
 
-- A layout made for tablets and foldables
-- Review bank SMS transactions as a list
-- Look back at past months in Analytics
-- Search by category or account
-- Budgets warn you earlier, in words
-- Choose a receipt file from the camera screen
-- Helpful empty pages with small drawings
-- Fixes for large text, small screens, landscape and screen readers
+- Protect an exported backup with a password
+- A safer restore that checks receipt files first
+- Receipt photos no longer linger in the app's cache
+- "Lock after" keeps time even if the phone's clock changes
