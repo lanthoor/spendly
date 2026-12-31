@@ -103,46 +103,6 @@ interface IncomeDao {
     fun searchIncome(query: String): Flow<List<IncomeEntity>>
 
     /**
-     * Get monthly income totals for analytics charts.
-     * Returns month-wise aggregation in YYYY-MM format.
-     *
-     * @param startDate Start of date range (inclusive)
-     * @param endDate End of date range (inclusive)
-     * @return List of monthly totals sorted by month
-     */
-    @Query(
-        """
-        SELECT strftime('%Y-%m', datetime(date/1000, 'unixepoch')) as month,
-        SUM(amount) as total
-        FROM income
-        WHERE date BETWEEN :startDate AND :endDate
-        GROUP BY month
-        ORDER BY month
-    """
-    )
-    fun getMonthlyIncomeTotals(startDate: Long, endDate: Long): Flow<List<MonthlyIncomeSummary>>
-
-    /**
-     * Get daily income totals for trend line charts.
-     * Returns day-wise aggregation in YYYY-MM-DD format.
-     *
-     * @param startDate Start of date range (inclusive)
-     * @param endDate End of date range (inclusive)
-     * @return List of daily totals sorted by date
-     */
-    @Query(
-        """
-        SELECT date(date/1000, 'unixepoch') as day,
-        SUM(amount) as total
-        FROM income
-        WHERE date BETWEEN :startDate AND :endDate
-        GROUP BY day
-        ORDER BY day
-    """
-    )
-    fun getDailyIncomeTotals(startDate: Long, endDate: Long): Flow<List<DailyIncomeSummary>>
-
-    /**
      * Get all income as a snapshot (one-shot query for export).
      * Does not return Flow for reactive updates.
      *
@@ -181,26 +141,3 @@ data class SourceIncomeSummary(
     val total: Long
 )
 
-/**
- * Data class for monthly income aggregation.
- * Used by getMonthlyIncomeTotals query.
- */
-data class MonthlyIncomeSummary(
-    @ColumnInfo(name = "month")
-    val month: String, // Format: YYYY-MM
-
-    @ColumnInfo(name = "total")
-    val total: Long // Total amount in paise
-)
-
-/**
- * Data class for daily income aggregation.
- * Used by getDailyIncomeTotals query.
- */
-data class DailyIncomeSummary(
-    @ColumnInfo(name = "day")
-    val day: String, // Format: YYYY-MM-DD
-
-    @ColumnInfo(name = "total")
-    val total: Long // Total amount in paise
-)

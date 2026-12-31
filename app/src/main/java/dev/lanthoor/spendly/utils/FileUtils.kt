@@ -109,31 +109,6 @@ object FileUtils {
     }
 
     /**
-     * Gets the file size from a content URI.
-     *
-     * @param uri The content URI
-     * @param context Application context
-     * @return File size in bytes, or -1 if not determinable
-     */
-    fun getFileSizeFromUri(uri: Uri, context: Context): Long {
-        // For file:// URIs, get size directly from file
-        if (uri.scheme == "file") {
-            uri.path?.let { path ->
-                return File(path).length()
-            }
-        }
-
-        // For content:// URIs, query ContentResolver
-        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-            val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
-            if (sizeIndex >= 0 && cursor.moveToFirst()) {
-                return cursor.getLong(sizeIndex)
-            }
-        }
-        return -1L
-    }
-
-    /**
      * Deletes a receipt file from internal storage.
      *
      * SECURITY: Validates canonical path to prevent path traversal attacks.

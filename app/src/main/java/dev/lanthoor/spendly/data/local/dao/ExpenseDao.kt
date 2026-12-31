@@ -119,46 +119,6 @@ interface ExpenseDao {
     fun searchExpenses(query: String): Flow<List<ExpenseEntity>>
 
     /**
-     * Get monthly expense totals for analytics charts.
-     * Returns month-wise aggregation in YYYY-MM format.
-     *
-     * @param startDate Start of date range (inclusive)
-     * @param endDate End of date range (inclusive)
-     * @return List of monthly totals sorted by month
-     */
-    @Query(
-        """
-        SELECT strftime('%Y-%m', datetime(date/1000, 'unixepoch')) as month,
-        SUM(amount) as total
-        FROM expenses
-        WHERE date BETWEEN :startDate AND :endDate
-        GROUP BY month
-        ORDER BY month
-    """
-    )
-    fun getMonthlyExpenseTotals(startDate: Long, endDate: Long): Flow<List<MonthlyExpenseSummary>>
-
-    /**
-     * Get daily expense totals for trend line charts.
-     * Returns day-wise aggregation in YYYY-MM-DD format.
-     *
-     * @param startDate Start of date range (inclusive)
-     * @param endDate End of date range (inclusive)
-     * @return List of daily totals sorted by date
-     */
-    @Query(
-        """
-        SELECT date(date/1000, 'unixepoch') as day,
-        SUM(amount) as total
-        FROM expenses
-        WHERE date BETWEEN :startDate AND :endDate
-        GROUP BY day
-        ORDER BY day
-    """
-    )
-    fun getDailyExpenseTotals(startDate: Long, endDate: Long): Flow<List<DailyExpenseSummary>>
-
-    /**
      * Get all expenses as a snapshot (one-shot query for export).
      * Does not return Flow for reactive updates.
      *
@@ -199,26 +159,3 @@ data class CategoryExpenseSummary(
     val total: Long
 )
 
-/**
- * Data class for monthly expense aggregation.
- * Used by getMonthlyExpenseTotals query.
- */
-data class MonthlyExpenseSummary(
-    @ColumnInfo(name = "month")
-    val month: String, // Format: YYYY-MM
-
-    @ColumnInfo(name = "total")
-    val total: Long // Total amount in paise
-)
-
-/**
- * Data class for daily expense aggregation.
- * Used by getDailyExpenseTotals query.
- */
-data class DailyExpenseSummary(
-    @ColumnInfo(name = "day")
-    val day: String, // Format: YYYY-MM-DD
-
-    @ColumnInfo(name = "total")
-    val total: Long // Total amount in paise
-)

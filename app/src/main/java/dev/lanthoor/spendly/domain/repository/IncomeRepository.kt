@@ -74,21 +74,7 @@ interface IncomeRepository {
      */
     fun getRefunds(): Flow<List<Income>>
 
-    /**
-     * Retrieves all recurring income records.
-     * @return Flow emitting list of recurring income
-     */
-    fun getRecurringIncome(): Flow<List<Income>>
-
     // Aggregations (returns amounts in paise)
-
-    /**
-     * Calculates total income within a date range.
-     * @param startDate Start date timestamp (inclusive)
-     * @param endDate End date timestamp (inclusive)
-     * @return Flow emitting total income amount in paise
-     */
-    fun getTotalIncomeInRange(startDate: Long, endDate: Long): Flow<Long>
 
     /**
      * Calculates total income from a specific source within a date range.

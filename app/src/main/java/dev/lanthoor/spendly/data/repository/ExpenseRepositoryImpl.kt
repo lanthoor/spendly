@@ -91,28 +91,6 @@ class ExpenseRepositoryImpl @Inject constructor(
         }
     }
 
-    override fun getTotalSpentInRange(startDate: Long, endDate: Long): Flow<Long> {
-        return expenseDao.getTotalExpensesByDateRange(startDate, endDate).map { it ?: 0L }
-    }
-
-    override fun getTotalSpentByCategory(
-        categoryId: Long,
-        startDate: Long,
-        endDate: Long
-    ): Flow<Long> {
-        return expenseDao.getTotalExpensesByCategory(categoryId, startDate, endDate)
-            .map { it ?: 0L }
-    }
-
-    override fun getCategorySpendingBreakdown(
-        startDate: Long,
-        endDate: Long
-    ): Flow<Map<Long, Long>> {
-        return expenseDao.getExpensesByCategoryGrouped(startDate, endDate).map { summaries ->
-            summaries.associate { (it.categoryId ?: 0L) to it.total }
-        }
-    }
-
     override fun getRecentExpenses(limit: Int): Flow<List<Expense>> {
         return expenseDao.getRecentExpenses(limit).map { entities ->
             entities.map { expenseFrom(it) }

@@ -50,7 +50,6 @@ import dev.lanthoor.spendly.data.local.entities.TransactionAiEnrichmentEntity
  * 2. Create a new MIGRATION_X_Y object in the companion object
  * 3. Add the migration to MIGRATIONS
  * 4. Cover it in DatabaseUpgradeTest
- * 5. See MIGRATIONS.md for detailed guide and examples
  *
  * **Entities**:
  * - CategoryEntity: Expense categories (predefined + custom)

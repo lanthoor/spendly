@@ -84,25 +84,9 @@
     <!-- Transaction filter labels -->
     <string name="label_categories">Categories</string>
     <string name="label_all">All</string>
-    <string name="label_expense">Expense</string>
     <string name="label_income">Income</string>
 
     <!-- Category selector -->
-
-    <!-- Month names -->
-    <string name="month_january">January</string>
-    <string name="month_february">February</string>
-    <string name="month_march">March</string>
-    <string name="month_april">April</string>
-    <string name="month_may">May</string>
-    <string name="month_june">June</string>
-    <string name="month_july">July</string>
-    <string name="month_august">August</string>
-    <string name="month_september">September</string>
-    <string name="month_october">October</string>
-    <string name="month_november">November</string>
-    <string name="month_december">December</string>
-    <string name="month_unknown">Unknown</string>
 
     <!-- Recurring transaction messages -->
     <string name="msg_recurring_added_success">Recurring transaction added</string>
@@ -152,12 +136,6 @@
     <string name="msg_app_lock_timeout_desc">Spendly locks when you have been away for this long.</string>
 
     <string name="label_theme">Theme</string>
-    <string name="settings_language">Language</string>
-    <string name="subtitle_language">Choose your preferred language</string>
-    <string name="title_language_settings">Language Settings</string>
-    <string name="language_english">English</string>
-    <string name="language_hindi">हिन्दी</string>
-    <string name="language_malayalam">മലയാളം</string>
 
     <string name="settings_data_management_desc">Back up or restore your data</string>
 

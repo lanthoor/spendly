@@ -190,35 +190,6 @@ object SmsParser {
         }
     }
 
-    /**
-     * Parses date from SMS format (13-Dec-24) to timestamp.
-     */
-    private fun parseDateFromSms(day: String, monthStr: String, year: String): Long {
-        return try {
-            val monthMap = mapOf(
-                "jan" to 1, "feb" to 2, "mar" to 3, "apr" to 4,
-                "may" to 5, "jun" to 6, "jul" to 7, "aug" to 8,
-                "sep" to 9, "oct" to 10, "nov" to 11, "dec" to 12
-            )
-
-            val dayInt = day.toInt()
-            val monthInt = monthMap[monthStr.lowercase()] ?: return System.currentTimeMillis()
-            val yearInt = 2000 + year.toInt()  // "24" -> 2024
-
-            java.util.Calendar.getInstance().apply {
-                set(java.util.Calendar.YEAR, yearInt)
-                set(java.util.Calendar.MONTH, monthInt - 1)  // 0-indexed
-                set(java.util.Calendar.DAY_OF_MONTH, dayInt)
-                set(java.util.Calendar.HOUR_OF_DAY, 0)
-                set(java.util.Calendar.MINUTE, 0)
-                set(java.util.Calendar.SECOND, 0)
-                set(java.util.Calendar.MILLISECOND, 0)
-            }.timeInMillis
-        } catch (e: Exception) {
-            System.currentTimeMillis()
-        }
-    }
-
     private fun parseGenericBankSms(smsBody: String, smsTimestamp: Long): ParsedTransaction? {
         val parser = dev.lanthoor.spendly.utils.parsers.GenericParser()
         return parser.parse(smsBody, smsTimestamp)

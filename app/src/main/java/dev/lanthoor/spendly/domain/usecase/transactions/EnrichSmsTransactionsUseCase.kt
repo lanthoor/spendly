@@ -2,7 +2,6 @@ package dev.lanthoor.spendly.domain.usecase.transactions
 
 import android.util.Log
 import dev.lanthoor.spendly.domain.model.TransactionAiEnrichmentUpdate
-import dev.lanthoor.spendly.domain.model.ai.AiPromptBatchResponse
 import dev.lanthoor.spendly.domain.model.ai.TransactionEnrichmentCandidate
 import dev.lanthoor.spendly.domain.repository.CategoryRepository
 import dev.lanthoor.spendly.domain.repository.ExpenseRepository
@@ -37,7 +36,6 @@ class EnrichSmsTransactionsUseCase @Inject constructor(
 ) {
     companion object {
         private const val TAG = "EnrichSmsTxUseCase"
-        private const val MAX_SMS_CHAR_BUDGET = 8000
     }
 
     suspend fun refreshModelAvailability() {

@@ -53,11 +53,4 @@ interface RecurringTransactionRepository {
      * @return Flow emitting list of recurring transactions of the specified type
      */
     fun getRecurringTransactionsByType(type: String): Flow<List<RecurringTransaction>>
-
-    /**
-     * Retrieves recurring transactions by frequency.
-     * @param frequency The frequency (DAILY, WEEKLY, MONTHLY)
-     * @return Flow emitting list of recurring transactions with the specified frequency
-     */
-    fun getRecurringTransactionsByFrequency(frequency: String): Flow<List<RecurringTransaction>>
 }

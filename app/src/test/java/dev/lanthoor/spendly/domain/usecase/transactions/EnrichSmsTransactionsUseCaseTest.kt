@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EnrichSmsTransactionsUseCaseTest {
@@ -200,9 +199,6 @@ class EnrichSmsTransactionsUseCaseTest {
         override fun getExpensesByDateRange(startDate: Long, endDate: Long): Flow<List<Expense>> = flowOf(emptyList())
         override fun getExpensesByCategory(categoryId: Long): Flow<List<Expense>> = flowOf(emptyList())
         override fun getExpensesByAccount(accountId: Long): Flow<List<Expense>> = flowOf(emptyList())
-        override fun getTotalSpentInRange(startDate: Long, endDate: Long): Flow<Long> = flowOf(0L)
-        override fun getTotalSpentByCategory(categoryId: Long, startDate: Long, endDate: Long): Flow<Long> = flowOf(0L)
-        override fun getCategorySpendingBreakdown(startDate: Long, endDate: Long): Flow<Map<Long, Long>> = flowOf(emptyMap())
         override fun getRecentExpenses(limit: Int): Flow<List<Expense>> = flowOf(emptyList())
         override suspend fun getSmsLinkedExpensesSince(minSmsTimestamp: Long): List<Expense> = store.values.toList()
         override suspend fun getExpensesByIds(ids: List<Long>): List<Expense> = ids.mapNotNull { store[it] }
@@ -225,8 +221,6 @@ class EnrichSmsTransactionsUseCaseTest {
         override fun getIncomeBySource(source: dev.lanthoor.spendly.core.model.finance.IncomeSource): Flow<List<Income>> = flowOf(emptyList())
         override fun getIncomeByAccount(accountId: Long): Flow<List<Income>> = flowOf(emptyList())
         override fun getRefunds(): Flow<List<Income>> = flowOf(emptyList())
-        override fun getRecurringIncome(): Flow<List<Income>> = flowOf(emptyList())
-        override fun getTotalIncomeInRange(startDate: Long, endDate: Long): Flow<Long> = flowOf(0L)
         override fun getTotalIncomeBySource(source: dev.lanthoor.spendly.core.model.finance.IncomeSource, startDate: Long, endDate: Long): Flow<Long> = flowOf(0L)
         override fun getRecentIncome(limit: Int): Flow<List<Income>> = flowOf(emptyList())
         override suspend fun getSmsLinkedIncomeSince(minSmsTimestamp: Long): List<Income> = store.values.toList()
@@ -311,7 +305,6 @@ class EnrichSmsTransactionsUseCaseTest {
         val lastApplied = mutableListOf<TransactionAiEnrichmentUpdate>()
         private val state = MutableStateFlow<List<TransactionAiEnrichment>>(emptyList())
 
-        override suspend fun upsert(entry: TransactionAiEnrichment) = Unit
         override suspend fun upsertPending(transactionType: TransactionType, transactionId: Long, promptVersion: Int) = Unit
         override suspend fun upsertAll(entries: List<TransactionAiEnrichment>) = Unit
         override suspend fun applyUpdates(updates: List<TransactionAiEnrichmentUpdate>) {

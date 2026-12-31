@@ -9,7 +9,6 @@ import dev.lanthoor.spendly.domain.model.Receipt
 import dev.lanthoor.spendly.domain.repository.ReceiptRepository
 import dev.lanthoor.spendly.utils.FileUtils
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -48,32 +47,6 @@ class ReceiptRepositoryImpl @Inject constructor(
             }
         } catch (e: Exception) {
             Log.e("ReceiptRepository", "Failed to delete receipt: ${receipt.id}", e)
-            throw e // Re-throw to let caller handle
-        }
-    }
-
-    override suspend fun deleteReceiptById(receiptId: Long) {
-        try {
-            // Use firstOrNull() instead of collect to get single emission
-            // This prevents race condition from multiple Flow emissions
-            val entity = receiptDao.getReceiptById(receiptId).firstOrNull()
-
-            entity?.let {
-                // Delete database record FIRST (atomic operation)
-                receiptDao.deleteById(receiptId)
-
-                // Then delete physical file (best effort)
-                if (!FileUtils.deleteReceiptFile(context, it.filePath)) {
-                    Log.w(
-                        "ReceiptRepository",
-                        "Receipt deleted from DB but file removal failed: ${it.filePath}"
-                    )
-                    // File deletion failed, but database record is already gone
-                    // Consider scheduling cleanup job for orphaned files
-                }
-            }
-        } catch (e: Exception) {
-            Log.e("ReceiptRepository", "Failed to delete receipt by ID: $receiptId", e)
             throw e // Re-throw to let caller handle
         }
     }
