@@ -1,6 +1,5 @@
 package dev.lanthoor.spendly.domain.usecase.transactions
 
-import android.util.Log
 import dev.lanthoor.spendly.domain.model.TransactionAiEnrichmentUpdate
 import dev.lanthoor.spendly.domain.model.ai.TransactionEnrichmentCandidate
 import dev.lanthoor.spendly.domain.repository.CategoryRepository
@@ -15,6 +14,8 @@ import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
 import dev.lanthoor.spendly.core.model.preferences.AiEnrichmentSettings
 import dev.lanthoor.spendly.core.model.preferences.AiPromptVersion
 import java.util.Locale
+import java.util.logging.Level
+import java.util.logging.Logger
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 
@@ -35,7 +36,7 @@ class EnrichSmsTransactionsUseCase @Inject constructor(
     private val aiEnrichmentEngine: AiEnrichmentEngine
 ) {
     companion object {
-        private const val TAG = "EnrichSmsTxUseCase"
+        private val log = Logger.getLogger("EnrichSmsTxUseCase")
     }
 
     suspend fun refreshModelAvailability() {
@@ -87,7 +88,7 @@ class EnrichSmsTransactionsUseCase @Inject constructor(
         var failed = 0
 
         val batches = aiEnrichmentEngine.splitIntoBatches(pendingCandidates, settings.batchSize)
-        safeLogDebug("runForTransactionIds: batches=${batches.size}")
+        log.info("runForTransactionIds: batches=${batches.size}")
         batches.forEachIndexed { index, batch ->
             val batchId = "${System.currentTimeMillis()}-$index"
             val prompt = AiEnrichmentPromptBuilder.buildPrompt(batchId, batch, allowedCategories)
@@ -97,8 +98,7 @@ class EnrichSmsTransactionsUseCase @Inject constructor(
                 val generation = aiGateway.generate(prompt)
                 val parsed = aiEnrichmentEngine.parseResponse(generation.responseText)
                 val now = System.currentTimeMillis()
-                safeLogDebug(
-                    TAG,
+                log.info(
                     "runForTransactionIds: batch[$index] generation ok model=${generation.modelName}, " +
                             "responseLength=${generation.responseText.length}, parsedResults=${parsed.results.size}"
                 )
@@ -118,8 +118,8 @@ class EnrichSmsTransactionsUseCase @Inject constructor(
                     categoryResolver = { name, lookup -> resolveCategoryId(name, lookup) }
                 )
             } catch (e: Exception) {
-                safeLogWarn("Batch enrichment failed", e)
-                safeLogWarn("runForTransactionIds: batch[$index] failed ${e.javaClass.simpleName}: ${e.message}", e)
+                log.log(Level.WARNING, "Batch enrichment failed", e)
+                log.log(Level.WARNING, "runForTransactionIds: batch[$index] failed ${e.javaClass.simpleName}: ${e.message}", e)
                 preferencesRepository.setAiModelAvailability(
                     availability = availabilityResult.availability,
                     checkedAt = System.currentTimeMillis(),
@@ -294,18 +294,6 @@ class EnrichSmsTransactionsUseCase @Inject constructor(
         if (settings.promptVersion == AiPromptVersion.CURRENT) return settings
         preferencesRepository.setAiPromptVersion(AiPromptVersion.CURRENT)
         return settings.copy(promptVersion = AiPromptVersion.CURRENT)
-    }
-
-    private fun safeLogWarn(message: String, throwable: Throwable) {
-        runCatching { Log.w(TAG, message, throwable) }
-    }
-
-    private fun safeLogDebug(message: String) {
-        runCatching { Log.d(TAG, message) }
-    }
-
-    private fun safeLogDebug(tag: String, message: String) {
-        runCatching { Log.d(tag, message) }
     }
 
     private fun classifyAiErrorCode(throwable: Throwable): String {

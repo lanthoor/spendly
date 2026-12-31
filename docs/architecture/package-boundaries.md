@@ -35,6 +35,11 @@ Example:
 - Forbidden: `dev.lanthoor.spendly.domain.*` importing `dev.lanthoor.spendly.ui.*`
 - Allowed: `dev.lanthoor.spendly.ui.*` importing `dev.lanthoor.spendly.domain.*`
 
+### Rule 1b: Domain must not import Android or outer layers
+
+- **Forbidden:** `android.*`, `androidx.*`, `data`, `di`, `receivers`, `utils` and `workers` imports in `domain`.
+- **Why:** Domain logic stays plain Kotlin that runs and tests without a phone.
+
 ### Rule 2: Feature internals must not be imported cross-feature
 
 - **Forbidden:** imports from `ui.screens.<featureB>.*` inside `ui.screens.<featureA>.*` when `featureA != featureB`.

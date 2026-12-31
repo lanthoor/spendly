@@ -1,9 +1,10 @@
 package dev.lanthoor.spendly.domain.sms.parsers
 
-import android.util.Log
 import dev.lanthoor.spendly.domain.sms.ParsedTransaction
 import dev.lanthoor.spendly.domain.sms.PaymentOutcome
 import dev.lanthoor.spendly.core.model.finance.TransactionType
+import java.util.logging.Level
+import java.util.logging.Logger
 
 /**
  * Abstract base class for bank SMS parsers.
@@ -17,7 +18,7 @@ import dev.lanthoor.spendly.core.model.finance.TransactionType
  */
 abstract class BaseBankParser {
     companion object {
-        private const val TAG = "BaseBankParser"
+        private val log = Logger.getLogger("BaseBankParser")
 
         // "Acct XX280" or "card ending 280", for banks that show only three digits
         private val threeDigitEnding = Regex(
@@ -178,14 +179,9 @@ abstract class BaseBankParser {
      * Handles formats: "1,234.56", "1234.5", "1234"
      */
     protected fun parseAmountToPaise(amountStr: String): Long? {
-        return try {
-            val cleaned = amountStr.replace(",", "")
-            val rupees = cleaned.toDoubleOrNull() ?: return null
-            (rupees * 100).toLong()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to parse amount: $amountStr", e)
-            null
-        }
+        val cleaned = amountStr.replace(",", "")
+        val rupees = cleaned.toDoubleOrNull() ?: return null
+        return (rupees * 100).toLong()
     }
 
     /**
@@ -241,7 +237,7 @@ abstract class BaseBankParser {
                 set(java.util.Calendar.MILLISECOND, smsTimeCalendar.get(java.util.Calendar.MILLISECOND))
             }.timeInMillis
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to parse date: ${match.value}", e)
+            log.log(Level.SEVERE, "Failed to parse date: ${match.value}", e)
             null
         }
     }
