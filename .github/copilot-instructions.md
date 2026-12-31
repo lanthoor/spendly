@@ -7,7 +7,7 @@
 - Fuller notes: see `CLAUDE.md`
 
 ## Tech Stack
-- **UI:** Compose + Material 3 Adaptive Navigation
+- **UI:** Compose + Material 3
 - **DB:** Room
 - **DI:** Hilt
 - **Async:** WorkManager + Hilt Work
