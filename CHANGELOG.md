@@ -4,6 +4,16 @@ All notable changes to Spendly will be documented in this file.
 
 ---
 
+## [1.5.0] - 2026-12-31
+
+### Changed
+- Smaller download: unused resources and libraries are left out (#222, #225)
+- The app uses the stable release of the biometric library (#221)
+- Internal cleanup of code, modules, documents and navigation (#223, #224, #226, #227, #228, #229, #230)
+- Ships a baseline profile; debug builds check for slow work and leaks (#231)
+
+---
+
 ## [1.4.0] - 2026-12-31
 
 ### Added
