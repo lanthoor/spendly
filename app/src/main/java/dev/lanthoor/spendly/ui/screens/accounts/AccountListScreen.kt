@@ -119,7 +119,7 @@ private fun AccountRow(summary: AccountSummary, onOpen: (Account) -> Unit) {
     if (account.id == Account.DEFAULT_ACCOUNT_ID) {
         ListRow(
             title = account.name,
-            subtitle = stringResource(R.string.label_your_default_account),
+            subtitle = count,
             leading = { AccountTile(account) },
             onClick = { onOpen(account) },
             trailing = { DefaultBadge() }

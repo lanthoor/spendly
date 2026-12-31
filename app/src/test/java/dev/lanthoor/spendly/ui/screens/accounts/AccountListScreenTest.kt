@@ -53,7 +53,7 @@ class AccountListScreenTest : ScreenTest() {
     fun accountsAreGroupedByType() {
         open()
 
-        sees(text(R.string.account_group_bank), "My Account", text(R.string.label_your_default_account))
+        sees(text(R.string.account_group_bank), "My Account", plural(R.plurals.transaction_count, 0, 0), text(R.string.label_default))
         sees(text(R.string.account_group_card), "Travel card", plural(R.plurals.transaction_count, 3, 3))
         sees(text(R.string.account_group_wallet), text(R.string.account_group_loan))
         tap(text(R.string.cd_navigate_back))
