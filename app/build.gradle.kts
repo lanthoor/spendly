@@ -9,6 +9,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt.android)
     alias(libs.plugins.play.publisher)
+    alias(libs.plugins.androidx.baselineprofile)
     jacoco
 }
 
@@ -135,6 +136,13 @@ play {
 }
 
 dependencies {
+    // Installs the baseline profile that ships with the app; see the baselineprofile module
+    implementation(libs.androidx.profileinstaller)
+    "baselineProfile"(project(":baselineprofile"))
+
+    // Watches debug builds for leaks. It is never part of a release.
+    debugImplementation(libs.leakcanary.android)
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)

@@ -21,3 +21,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Spendly"
 include(":app")
+include(":baselineprofile")

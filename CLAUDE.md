@@ -100,6 +100,12 @@ When adding one:
 3. Add it to `SpendlyDatabase.MIGRATIONS`
 4. Cover it in `DatabaseUpgradeTest`
 
+## Performance
+
+- `app/src/release/generated/baselineProfiles/` is the baseline profile that ships. Make it again after large UI or startup changes with `./gradlew :app:generateReleaseBaselineProfile`, on a throwaway emulator that is offline. It needs the release signing variables. On Windows, a deep checkout path can stop the file being copied from the device.
+- `./gradlew :baselineprofile:connectedBenchmarkReleaseAndroidTest` times cold starts. On an emulator add `-Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR`.
+- Debug builds log StrictMode violations and run LeakCanary. Release builds have neither.
+
 ## Key Technical Constraints
 
 1. **Data stays on the phone**: No cloud sync, no bank API, and nothing about the user's money goes over the network

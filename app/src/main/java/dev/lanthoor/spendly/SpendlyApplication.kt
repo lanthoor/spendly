@@ -39,6 +39,8 @@ class SpendlyApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
 
+        reportStrictModeViolations(BuildConfig.DEBUG)
+
         // Before anything can send a notification
         NotificationChannels.create(this)
 
