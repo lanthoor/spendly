@@ -1,6 +1,4 @@
 What's new
 
-- Protect an exported backup with a password
-- A safer restore that checks receipt files first
-- Receipt photos no longer linger in the app's cache
-- "Lock after" keeps time even if the phone's clock changes
+- A smaller download
+- Behind-the-scenes cleanup, with no changes to how you use the app
