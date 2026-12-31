@@ -2,6 +2,8 @@
 
 This file contains guidelines for agentic coding agents operating in this Spendly repository.
 
+How the app is built, where things are and how to release it: see [CLAUDE.md](CLAUDE.md).
+
 ## Build, Lint, and Test Commands
 
 ### Build Commands
@@ -31,10 +33,10 @@ This file contains guidelines for agentic coding agents operating in this Spendl
 ./gradlew jacocoTestReport
 
 # Run a single test class
-./gradlew test --tests "dev.lanthoor.spendly.utils.SmsParserTest"
+./gradlew testDebugUnitTest --tests "dev.lanthoor.spendly.utils.SmsParserTest"
 
 # Run a single test method
-./gradlew test --tests "dev.lanthoor.spendly.utils.SmsParserTest.testParseHdfcSms"
+./gradlew testDebugUnitTest --tests "dev.lanthoor.spendly.utils.SmsParserTest.HDFC debit transaction parsed correctly"
 ```
 
 ## Code Style Guidelines

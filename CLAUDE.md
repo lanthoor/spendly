@@ -4,11 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Spendly** is an Android expense tracker built with Kotlin and Jetpack Compose. It's an offline-only application for personal finance management with no cloud sync or bank integration.
+**Spendly** is an Android expense tracker built with Kotlin and Jetpack Compose, for personal finance in India. Expenses, income, receipts and budgets stay on the phone: there is no cloud sync and no bank integration. The app is not entirely offline, though. Release builds check the app and device with Play Integrity through a backend (see [Network use](#network-use)).
 
 **Package:** `dev.lanthoor.spendly`
 
-**Current Version:** 0.9.2-beta (versionCode 92)
+**Version:** `versionName` and `versionCode` in `app/build.gradle.kts`
 
 ## Build & Test Commands
 
@@ -51,41 +51,18 @@ The project follows **MVVM + Clean Architecture** with clear separation of conce
 
 ```
 app/src/main/java/dev/lanthoor/spendly/
-├── data/                      # Data layer
-│   ├── local/                 # Room database
-│   │   ├── dao/              # Data Access Objects
-│   │   ├── entities/         # Room entities (database tables)
-│   │   ├── SpendlyDatabase.kt # Database + migrations
-│   │   └── Converters.kt     # Type converters
-│   └── repository/           # Repository implementations
-├── domain/                    # Domain layer (pure Kotlin)
-│   ├── model/                # Domain models (business entities)
-│   └── repository/           # Repository interfaces
-├── ui/                       # Presentation layer
-│   ├── screens/              # Feature screens
-│   │   ├── dashboard/
-│   │   ├── expenses/
-│   │   ├── income/
-│   │   ├── analytics/
-│   │   ├── transactions/
-│   │   ├── budgets/
-│   │   ├── accounts/
-│   │   ├── recurring/
-│   │   └── settings/
-│   ├── components/           # Reusable UI components
-│   ├── navigation/           # Navigation setup
-│   ├── theme/                # Theme, colors, typography
-│   └── viewmodels/           # App-level ViewModels
-├── di/                       # Dependency Injection (Hilt modules)
-├── utils/                    # Utilities
-│   ├── parsers/              # Bank SMS parsers (HDFC, ICICI, SBI, etc.)
-│   ├── SmsParser.kt          # Main SMS parsing coordinator
-│   ├── CurrencyUtils.kt      # Currency formatting
-│   ├── FileUtils.kt          # File operations
-│   ├── ImageCompressor.kt    # Receipt image compression
-│   └── BiometricAuthManager.kt
-└── workers/                  # Background tasks (WorkManager)
+├── core/          # Shared value types, formatting and the clock
+├── data/          # Room database, DataStore, backup format, repository implementations
+├── domain/        # Domain models, repository interfaces, use cases
+├── feature/       # Entry points that one feature offers to another
+├── ui/            # Screens, shared components, navigation, theme, app-level ViewModels
+├── di/            # Hilt modules
+├── receivers/     # Incoming bank SMS
+├── utils/         # SMS parsing, receipts, notifications and other helpers
+└── workers/       # Background work
 ```
+
+Package rules are in `docs/architecture/package-boundaries.md` and checked by `./gradlew checkArchitectureBoundaries`.
 
 ### Key Architectural Patterns
 
@@ -97,18 +74,7 @@ app/src/main/java/dev/lanthoor/spendly/
 
 ## Database
 
-**Current Version:** 4
-**Strategy:** Proper migrations enabled (NO destructive migrations)
-
-### Entities (7 total)
-
-- `CategoryEntity`: Unified categories for expenses/income (19 predefined)
-- `ExpenseEntity`: Expense transactions with SMS metadata
-- `IncomeEntity`: Income transactions with SMS metadata
-- `ReceiptEntity`: Attached receipt files (images/PDFs)
-- `BudgetEntity`: Monthly budgets per category
-- `RecurringTransactionEntity`: Recurring transaction configurations
-- `AccountEntity`: Financial accounts (Bank, Card, Wallet, Cash, etc.)
+Room, in `data/local/SpendlyDatabase.kt`. The current version is `SpendlyDatabase.VERSION`, the entities are listed in its `@Database` annotation and the exported schemas are in `app/schemas/`. The database is not encrypted; it sits in the app's private storage.
 
 ### Currency Handling
 
@@ -117,20 +83,18 @@ app/src/main/java/dev/lanthoor/spendly/
 ```kotlin
 // Correct
 val amountInPaise: Long = 10050L  // ₹100.50
-val formatted = CurrencyUtils.formatAmount(amountInPaise) // "₹100.50"
 
 // Never do this
 val amountInRupees: Double = 100.50  // ❌ WRONG
 ```
 
+`utils/CurrencyUtils.kt` converts between paise and text, and `core/ui/format/MoneyFormat.kt` formats amounts for the screen.
+
 ### Migrations
 
-All migrations are defined in `SpendlyDatabase.kt`:
-- **MIGRATION_1_2**: Unified category system (removed type column)
-- **MIGRATION_2_3**: Fixed SMS timestamp handling
-- **MIGRATION_3_4**: Added indexes on SMS timestamp columns for expenses and income
+Every migration is in `SpendlyDatabase.kt`, and none of them is destructive.
 
-When adding new migrations:
+When adding one:
 1. Increment `SpendlyDatabase.VERSION`
 2. Create `MIGRATION_X_Y` object in `SpendlyDatabase.kt`
 3. Add it to `SpendlyDatabase.MIGRATIONS`
@@ -138,34 +102,35 @@ When adding new migrations:
 
 ## Key Technical Constraints
 
-1. **Offline-Only**: No network calls, no cloud sync, no bank API integration
+1. **Data stays on the phone**: No cloud sync, no bank API, and nothing about the user's money goes over the network
 2. **Currency**: INR only (₹), stored as Long (paise)
-3. **Target SDK**: 31-36 (Android 12+)
+3. **SDK levels**: `minSdk`, `targetSdk` and `compileSdk` are in `app/build.gradle.kts`
 4. **I/O Operations**: Always use `Dispatchers.IO` for database/file operations
 5. **No Destructive Migrations**: Database migrations must preserve all user data
+
+### Network use
+
+- **Play Integrity** (release builds only; debug builds skip it): the app gets a token from Google and sends it to the Spendly backend (`data/remote/BackendIntegrityApi.kt`). The backend address and Google Cloud project number come from environment variables or `local.properties` at build time. If the check can't reach Google, the app opens anyway.
+- **AI enrichment** (optional) runs on the device with ML Kit; Android may download the model.
+
+A release build made without the project number shows "Spendly can't run here" while online. To try one, start it offline.
 
 ## Feature Domains
 
 ### SMS Auto-Detection
 
-Located in `utils/parsers/`:
-- Bank-specific parsers for HDFC, ICICI, SBI, Axis, Kotak
-- UPI parsers for NPCI, Paytm, PhonePe, GPay
-- `SmsParser.kt` coordinates parsing with confidence scoring (0.0-1.0)
-- Transactions with confidence ≥ 0.7 are shown to users
+- Off until the user turns on "Read bank SMS"
+- `utils/SmsParser.kt` picks a parser from `utils/parsers/`, one for each bank or payment source, and scores the reading from 0.0 to 1.0
+- Readings scored 0.7 or higher become transactions, for the user to check
 
 ### Analytics
 
-Custom Canvas-based charts (no external chart library for analytics):
-- `CustomLineChart.kt`: Income/expense/net worth trend lines with tap interactions
-- 60 FPS rendering with smooth animations (800ms line)
-- Full TalkBack accessibility support
+Charts are drawn on Canvas, with no chart library (`ui/screens/analytics/components/`), and are described for TalkBack.
 
 ### Recurring Transactions
 
-- Processed via `RecurringTransactionWorker` at app startup
+- `RecurringTransactionProcessor.kt` creates the transactions that are due, after the app starts and from a daily `RecurringTransactionWorker`
 - Frequencies: Daily, Weekly, Monthly
-- `RecurringTransactionProcessor.kt` handles creation of actual transactions
 
 ### Budget Notifications
 
@@ -182,9 +147,9 @@ Custom Canvas-based charts (no external chart library for analytics):
 ### Receipt Management
 
 - Supported formats: JPG, PNG, WebP, PDF
-- Images compressed to max 1920px, 5MB per file
-- Files stored in app-private storage via `FileUtils`
-- Deletion cascades when expense is deleted
+- Images compressed to max 1920px, 5MB per file (`utils/ImageCompressor.kt`)
+- `utils/ReceiptStore.kt` adds and deletes receipts; the files are in app-private storage
+- Deleting an expense deletes its receipts
 
 ### Import/Export
 
@@ -198,78 +163,36 @@ Custom Canvas-based charts (no external chart library for analytics):
 
 ### Navigation
 
-- Material 3 Adaptive Navigation Suite (adaptive for tablets)
-- 4 main destinations: Dashboard, Transactions, Analytics, Settings
-- Central "+" FAB opens `AddTransactionBottomSheet`
-- Navigation defined in `SpendlyNavHost.kt`
+- Four main destinations (Dashboard, Transactions, Analytics, Settings) in a floating bar, with a button to add a transaction
+- Routes are in `ui/navigation/Screen.kt`, the graph in `SpendlyNavHost.kt`
 
 ### Common UI Patterns
 
-1. **Modal Bottom Sheets** for add/edit flows (expenses, income, accounts, budgets)
+1. Adding and editing a transaction are full screens (`ui/screens/editor/`); accounts, budgets and recurring transactions have editors of their own
 2. **State Hoisting**: ViewModels expose `StateFlow<UiState>`, UI collects as state
 3. **Theme-Aware Colors**: Use `adjustForTheme()` for semantic colors
 4. **Resource Strings**: All user-facing text in `res/values/strings.xml`
 
 ### Theme System
 
-- Supports Light, Dark, System Default (persistent via DataStore)
-- Dynamic color disabled (explicit color scheme)
-- Defined in `ui/theme/Theme.kt`
-
-## Important Utilities
-
-### CurrencyUtils
-
-```kotlin
-CurrencyUtils.formatAmount(amountInPaise: Long): String  // "₹100.50"
-CurrencyUtils.parseAmount(text: String): Long?          // "100.50" -> 10050L
-```
-
-### FileUtils
-
-```kotlin
-FileUtils.saveReceiptFile(context, uri): String  // Returns file path
-FileUtils.deleteReceiptFile(context, filePath)
-FileUtils.getReceiptUri(context, filePath): Uri
-```
-
-### ImageCompressor
-
-```kotlin
-ImageCompressor.compressImage(context, uri, maxSize = 1920): Uri
-```
+- Light, Dark or System, and a choice of colour schemes, kept in DataStore
+- No dynamic colour
+- Defined in `ui/theme/`
 
 ## Testing
 
-### Unit Tests
-
-- Located in `app/src/test/`
-- Notable: `SmsParserTest.kt` with extensive bank SMS samples
-- Run: `./gradlew test`
-
-### Instrumented Tests
-
-- Located in `app/src/androidTest/`
-- DAO tests for all entities
-- Chart component tests (`CustomLineChartTest.kt`)
-- Run: `./gradlew connectedAndroidTest`
+- Unit and screen tests are in `app/src/test/`. Screen tests run with Robolectric and compare against pictures in `app/src/test/screenshots`. Run: `./gradlew testDebugUnitTest`
+- Instrumented tests are in `app/src/androidTest/`, for what needs a real device, such as the database, camera and TalkBack. Run: `./gradlew connectedAndroidTest`
+- Code that both use is in `app/src/sharedTest/`
+- `test-input.py` fills an emulator with made-up data (see `TEST_DATA_README.md`)
 
 ## Dependency Injection (Hilt)
 
-All modules in `di/`:
-- `AppModule`: Application-level dependencies (Context, CoroutineScope)
-- `DatabaseModule`: Room database, DAOs
-- `DataStoreModule`: Preferences DataStore
-
-ViewModels are injected with `@HiltViewModel` and `@Inject constructor()`.
+Modules are in `di/`. ViewModels are injected with `@HiltViewModel` and `@Inject constructor()`, workers with `@HiltWorker`.
 
 ## Background Work
 
-WorkManager tasks in `workers/`:
-- `RecurringTransactionWorker`: Processes recurring transactions (runs at startup)
-- `BudgetNotificationWorker`: Checks budget thresholds (periodic, every 6 hours)
-
-Both integrated with Hilt via `@HiltWorker`.
+In `workers/`: recurring transactions (daily), budget alerts (every 6 hours), adding a transaction from an incoming SMS, scanning older SMS, and keeping a backup or restore going when the app is left.
 
 ## Commit Conventions
 
@@ -297,7 +220,7 @@ For architecture migration work, use `chore(architecture): phase <n> <scope>`.
 2. Update `versionName` and `versionCode` in `app/build.gradle.kts`
 3. Commit: `chore: bump version to X.Y.Z`
 4. Tag: `git tag vX.Y.Z && git push origin vX.Y.Z`
-5. GitHub Actions handles build and Play Store upload
+5. GitHub Actions builds the tag and uploads it to Play internal testing and a GitHub release, once the run is approved
 
 ## Known Limitations
 
@@ -312,5 +235,4 @@ For architecture migration work, use `chore(architecture): phase <n> <scope>`.
 
 - MainActivity uses `FragmentActivity` (required for BiometricPrompt)
 - App initialization flow: `SplashScreen` → initialization checks → `MainActivity` with optional lock screen overlay
-- Receipts stored in app-private directory (`context.filesDir`)
-- DataStore used for preferences (theme, app lock settings, financial year type)
+- DataStore holds the preferences

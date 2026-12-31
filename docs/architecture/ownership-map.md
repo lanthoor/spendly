@@ -10,18 +10,9 @@ This document describes package ownership boundaries for contributors.
 - `core/common`: shared technical utility owners
 - `feature/*`: feature owners per feature package
 
-## Feature package map
+## Feature map
 
-- `feature/accounts`
-- `feature/analytics`
-- `feature/budgets`
-- `feature/dashboard`
-- `feature/datamanagement`
-- `feature/expenses`
-- `feature/income`
-- `feature/recurring`
-- `feature/settings`
-- `feature/transactions`
+A feature's screens are in `ui/screens/<feature>`. Those that offer something to other features do so from `feature/<feature>/api`.
 
 ## Contribution rules
 

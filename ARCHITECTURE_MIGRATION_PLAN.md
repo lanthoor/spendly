@@ -1,6 +1,6 @@
 # Spendly Architecture Migration Plan
 
-**Status:** Proposed  
+**Status:** Completed. Every phase below is merged, and this document is kept as a record. It describes the code as it was planned then; the rules that hold today are in [docs/architecture](docs/architecture/package-boundaries.md).  
 **Scope:** Repository/package architecture restructuring  
 **Primary Goal:** Move from a mixed single-module structure to a clear, enforceable, feature-oriented architecture with explicit ownership and boundaries.
 
