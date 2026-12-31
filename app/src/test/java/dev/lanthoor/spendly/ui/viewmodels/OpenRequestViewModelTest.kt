@@ -32,8 +32,8 @@ class OpenRequestViewModelTest {
     private fun watch(first: Intent, restored: Bundle? = null) = viewModel.watch(first, restored) { later = it }
 
     /** The screens shown from now on, as they are asked for. */
-    private fun TestScope.shown(on: OpenRequestViewModel = viewModel): List<String> {
-        val routes = mutableListOf<String>()
+    private fun TestScope.shown(on: OpenRequestViewModel = viewModel): List<Screen> {
+        val routes = mutableListOf<Screen>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { on.open(routes::add) }
         return routes
     }
@@ -42,8 +42,8 @@ class OpenRequestViewModelTest {
     fun `a budget alert that opens the app is shown once the app is ready`() = runTest {
         watch(intent("budgets"))
 
-        assertEquals(listOf(Screen.BudgetList.route), shown())
-        assertEquals("nothing is left to show again", emptyList<String>(), shown())
+        assertEquals(listOf(Screen.BudgetList), shown())
+        assertEquals("nothing is left to show again", emptyList<Screen>(), shown())
     }
 
     @Test
@@ -54,7 +54,7 @@ class OpenRequestViewModelTest {
         later?.accept(intent("budgets"))
         later?.accept(intent("budgets"))
 
-        assertEquals(List(2) { Screen.BudgetList.route }, routes)
+        assertEquals(List(2) { Screen.BudgetList }, routes)
     }
 
     @Test
@@ -65,16 +65,16 @@ class OpenRequestViewModelTest {
         // Brought back by Android, the app still carries what first opened it
         watch(intent("budgets"), Bundle())
 
-        assertEquals(emptyList<String>(), shown())
+        assertEquals(emptyList<Screen>(), shown())
     }
 
     @Test
     fun `the app shows what is asked for while it is on screen`() = runTest {
-        val routes = mutableListOf<String>()
+        val routes = mutableListOf<Screen>()
         val recomposer = Recomposer(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
         val composition = Composition(NothingToDraw, recomposer)
 
-        val show: (String) -> Unit = { routes.add(it) }
+        val show: (Screen) -> Unit = { routes.add(it) }
         // Drawn again, as when the theme changes
         repeat(2) { composition.setContent { OpenRequestedScreens(viewModel, show) } }
         watch(intent("budgets"))
@@ -83,7 +83,7 @@ class OpenRequestViewModelTest {
         later?.accept(intent("budgets"))
         runCurrent()
 
-        assertEquals(listOf(Screen.BudgetList.route), routes)
+        assertEquals(listOf(Screen.BudgetList), routes)
     }
 
     private object NothingToDraw : AbstractApplier<Unit>(Unit) {
@@ -100,6 +100,6 @@ class OpenRequestViewModelTest {
 
         val restored = OpenRequestViewModel(savedState.afterRestart())
 
-        assertEquals(listOf(Screen.BudgetList.route), shown(restored))
+        assertEquals(listOf(Screen.BudgetList), shown(restored))
     }
 }

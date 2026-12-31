@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.compose.NavHost
@@ -28,22 +29,24 @@ class PageDestinationTest : ScreenTest() {
         val controller = NavHostController(app)
         controller.navigatorProvider.addNavigator(ComposeNavigator())
 
-        val graph = controller.createGraph(startDestination = Screen.Dashboard.route) {
+        val graph = controller.createGraph(startDestination = Screen.Dashboard) {
             spendlyDestinations(controller) {}
         }
 
         val screens = listOf(
-            Screen.Dashboard, Screen.AllTransactions, Screen.AddTransaction, Screen.EditExpense, Screen.EditIncome,
-            Screen.Analytics, Screen.Settings, Screen.About, Screen.AccountList, Screen.BudgetList,
-            Screen.RecurringTransactionList, Screen.DataManagement
+            Screen.Dashboard::class, Screen.AllTransactions::class, Screen.AddTransaction::class,
+            Screen.EditExpense::class, Screen.EditIncome::class, Screen.Analytics::class, Screen.Settings::class,
+            Screen.About::class, Screen.AccountList::class, Screen.BudgetList::class,
+            Screen.RecurringTransactionList::class, Screen.DataManagement::class
         )
-        assertEquals(screens.map { it.route }.toSet(), graph.map { it.route }.toSet())
+        assertEquals(screens, screens.filter { screen -> graph.any { it.hasRoute(screen) } })
+        assertEquals(screens.size, graph.count())
     }
 
     @Test
     fun aDestination_isShownByTheApp() {
         var modifier by mutableStateOf<Modifier>(Modifier)
-        show { SpendlyNavHost(rememberNavController(), {}, modifier, startDestination = Screen.About.route) }
+        show { SpendlyNavHost(rememberNavController(), {}, modifier, startDestination = Screen.About) }
         sees(text(R.string.title_about))
 
         modifier = Modifier.fillMaxSize()
@@ -52,13 +55,13 @@ class PageDestinationTest : ScreenTest() {
 
     @Test
     fun theApp_canStartOnAnyScreen() {
-        show { SpendlyNavHost(rememberNavController(), {}, startDestination = Screen.About.route) }
+        show { SpendlyNavHost(rememberNavController(), {}, startDestination = Screen.About) }
         sees(text(R.string.title_about))
     }
 
     private fun open() = show {
-        NavHost(rememberNavController(), startDestination = "here") {
-            page("here") { Box(Modifier.fillMaxSize().testTag("page")) }
+        NavHost(rememberNavController(), startDestination = Screen.About) {
+            page<Screen.About> { Box(Modifier.fillMaxSize().testTag("page")) }
         }
     }
 

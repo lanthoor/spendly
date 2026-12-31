@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -38,10 +39,10 @@ private val MainDestination.screen: Screen
 @Composable
 fun SpendlyApp(navController: NavHostController = rememberNavController()) {
     val entry by navController.currentBackStackEntryAsState()
-    val current = MainDestination.entries.firstOrNull { it.screen.route == entry?.destination?.route }
+    val current = MainDestination.entries.firstOrNull { entry?.destination?.hasRoute(it.screen::class) == true }
     val toaster = remember { Toaster() }
     val openAdd = { month: YearMonth? ->
-        navController.navigate(Screen.AddTransaction.createRoute(month)) { launchSingleTop = true }
+        navController.navigate(Screen.AddTransaction.from(month)) { launchSingleTop = true }
     }
 
     // On top of what is open, so that Back returns to it and nothing typed there is lost
