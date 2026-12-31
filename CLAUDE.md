@@ -33,7 +33,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 # Generate test coverage report (unit tests only)
 ./gradlew jacocoTestReport
+
+# Dependabot cannot do this, so do it on each of its Gradle pull requests (see below).
+# After changing a plugin or library version, write the download checksums again (both lines).
+# If CI then reports a file that is missing, run them again with GRADLE_USER_HOME set to an empty folder.
+./gradlew --write-verification-metadata sha256 -x validateSigningRelease checkArchitectureBoundaries testDebugUnitTest lint assembleDebug assembleDebugAndroidTest jacocoTestReport assembleRelease bundleRelease
+./gradlew --write-verification-metadata sha256 -I gradle/other-systems.gradle :app:resolveOtherSystems
 ```
+
+**Dependabot pull requests that change a Gradle plugin or library** fail their checks until the checksums are written. Claude does this when asked: check the pull request's branch out in its own worktree, run the two `--write-verification-metadata` lines above, look through what changed in `gradle/verification-metadata.xml` (only the bumped libraries and what they pull in should be new), commit and push to that branch. After such a push Dependabot no longer rebases the branch by itself.
 
 **Note:** Instrumented tests run with orchestrator disabled on CI. Test animations are disabled for consistency.
 
