@@ -53,12 +53,12 @@ The project follows **MVVM + Clean Architecture** with clear separation of conce
 app/src/main/java/dev/lanthoor/spendly/
 ├── core/          # Shared value types, formatting and the clock
 ├── data/          # Room database, DataStore, backup format, repository implementations
-├── domain/        # Domain models, repository interfaces, use cases
+├── domain/        # Domain models, repository interfaces, use cases, SMS parsing
 ├── feature/       # Entry points that one feature offers to another
 ├── ui/            # Screens, shared components, navigation, theme, app-level ViewModels
 ├── di/            # Hilt modules
 ├── receivers/     # Incoming bank SMS
-├── utils/         # SMS parsing, receipts, notifications and other helpers
+├── utils/         # Android helpers: receipts, files, images, notifications
 └── workers/       # Background work
 ```
 
@@ -88,7 +88,7 @@ val amountInPaise: Long = 10050L  // ₹100.50
 val amountInRupees: Double = 100.50  // ❌ WRONG
 ```
 
-`utils/CurrencyUtils.kt` converts between paise and text, and `core/ui/format/MoneyFormat.kt` formats amounts for the screen.
+`core/money/CurrencyUtils.kt` converts between paise and text, and `core/ui/format/MoneyFormat.kt` formats amounts for the screen.
 
 ### Migrations
 
@@ -120,7 +120,7 @@ A release build made without the project number shows "Spendly can't run here" w
 ### SMS Auto-Detection
 
 - Off until the user turns on "Read bank SMS"
-- `utils/SmsParser.kt` picks a parser from `utils/parsers/`, one for each bank or payment source, and scores the reading from 0.0 to 1.0
+- `domain/sms/SmsParser.kt` picks a parser from `domain/sms/parsers/`, one for each bank or payment source, and scores the reading from 0.0 to 1.0
 - Readings scored 0.7 or higher become transactions, for the user to check
 
 ### Analytics

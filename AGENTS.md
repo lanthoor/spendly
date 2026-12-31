@@ -33,10 +33,10 @@ How the app is built, where things are and how to release it: see [CLAUDE.md](CL
 ./gradlew jacocoTestReport
 
 # Run a single test class
-./gradlew testDebugUnitTest --tests "dev.lanthoor.spendly.utils.SmsParserTest"
+./gradlew testDebugUnitTest --tests "dev.lanthoor.spendly.domain.sms.SmsParserTest"
 
 # Run a single test method
-./gradlew testDebugUnitTest --tests "dev.lanthoor.spendly.utils.SmsParserTest.HDFC debit transaction parsed correctly"
+./gradlew testDebugUnitTest --tests "dev.lanthoor.spendly.domain.sms.SmsParserTest.HDFC debit transaction parsed correctly"
 ```
 
 ## Code Style Guidelines

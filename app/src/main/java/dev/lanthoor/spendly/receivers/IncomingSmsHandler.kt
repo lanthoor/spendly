@@ -3,7 +3,7 @@ package dev.lanthoor.spendly.receivers
 import android.util.Log
 import dev.lanthoor.spendly.di.ApplicationScope
 import dev.lanthoor.spendly.domain.repository.PreferencesRepository
-import dev.lanthoor.spendly.utils.SmsParser
+import dev.lanthoor.spendly.domain.sms.SmsParser
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope

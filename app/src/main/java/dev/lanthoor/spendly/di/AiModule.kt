@@ -5,7 +5,7 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.lanthoor.spendly.domain.repository.TransactionAiModelGateway
-import dev.lanthoor.spendly.utils.ai.MlKitPromptTransactionAiModelGateway
+import dev.lanthoor.spendly.data.ai.MlKitPromptTransactionAiModelGateway
 import javax.inject.Singleton
 
 @Module

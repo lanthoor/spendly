@@ -1,6 +1,6 @@
 package dev.lanthoor.spendly.domain.model
 
-import dev.lanthoor.spendly.utils.CurrencyUtils
+import dev.lanthoor.spendly.core.money.CurrencyUtils
 
 /**
  * Domain model for recurring transactions.

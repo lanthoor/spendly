@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.utils
 
+import dev.lanthoor.spendly.domain.sms.ParsedTransaction
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context

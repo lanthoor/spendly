@@ -6,7 +6,7 @@ import dev.lanthoor.spendly.data.repository.ImportedSmsRepositoryImpl
 import dev.lanthoor.spendly.domain.model.Expense
 import dev.lanthoor.spendly.domain.model.Income
 import dev.lanthoor.spendly.core.model.finance.IncomeSource
-import dev.lanthoor.spendly.utils.SmsParser
+import dev.lanthoor.spendly.domain.sms.SmsParser
 import dev.lanthoor.spendly.testing.unused
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals

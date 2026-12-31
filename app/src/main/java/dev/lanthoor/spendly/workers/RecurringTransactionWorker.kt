@@ -6,7 +6,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
-import dev.lanthoor.spendly.utils.RecurringTransactionProcessor
+import dev.lanthoor.spendly.domain.usecase.recurring.RecurringTransactionProcessor
 
 @HiltWorker
 class RecurringTransactionWorker @AssistedInject constructor(

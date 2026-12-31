@@ -25,9 +25,9 @@ import dev.lanthoor.spendly.domain.repository.CategoryRepository
 import dev.lanthoor.spendly.domain.repository.ExpenseRepository
 import dev.lanthoor.spendly.domain.repository.IncomeRepository
 import dev.lanthoor.spendly.domain.repository.PreferencesRepository
-import dev.lanthoor.spendly.utils.SmsAccountMatcher
-import dev.lanthoor.spendly.utils.SmsCategoryMatcher
-import dev.lanthoor.spendly.utils.SmsParser
+import dev.lanthoor.spendly.domain.sms.SmsAccountMatcher
+import dev.lanthoor.spendly.domain.sms.SmsCategoryMatcher
+import dev.lanthoor.spendly.domain.sms.SmsParser
 import dev.lanthoor.spendly.core.model.finance.TransactionType
 import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
 import dev.lanthoor.spendly.domain.usecase.transactions.SmsImportFilter

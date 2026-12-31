@@ -12,7 +12,7 @@ import dev.lanthoor.spendly.domain.repository.ExportResult
 import dev.lanthoor.spendly.domain.usecase.transactions.AiEnrichmentEngine
 import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
 import dev.lanthoor.spendly.utils.TestDataBuilders
-import dev.lanthoor.spendly.utils.ai.MlKitPromptTransactionAiModelGateway
+import dev.lanthoor.spendly.data.ai.MlKitPromptTransactionAiModelGateway
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

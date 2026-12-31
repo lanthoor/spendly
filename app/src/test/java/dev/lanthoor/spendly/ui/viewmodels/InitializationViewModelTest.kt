@@ -15,7 +15,7 @@ import dev.lanthoor.spendly.testing.await
 import dev.lanthoor.spendly.testing.recurring
 import dev.lanthoor.spendly.testing.unused
 import dev.lanthoor.spendly.utils.LeftoverReceiptCleaner
-import dev.lanthoor.spendly.utils.RecurringTransactionProcessor
+import dev.lanthoor.spendly.domain.usecase.recurring.RecurringTransactionProcessor
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow

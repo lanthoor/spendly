@@ -45,7 +45,7 @@ import dev.lanthoor.spendly.ui.theme.SpendlyTheme
 import dev.lanthoor.spendly.ui.viewmodels.InitializationViewModel
 import dev.lanthoor.spendly.utils.BiometricAuthManager
 import dev.lanthoor.spendly.utils.LeftoverReceiptCleaner
-import dev.lanthoor.spendly.utils.RecurringTransactionProcessor
+import dev.lanthoor.spendly.domain.usecase.recurring.RecurringTransactionProcessor
 import kotlinx.coroutines.flow.flow
 import org.junit.Assert.assertEquals
 import org.junit.Rule

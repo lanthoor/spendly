@@ -1,6 +1,6 @@
 package dev.lanthoor.spendly.data.local
 
-import dev.lanthoor.spendly.utils.SmsFingerprintFactory
+import dev.lanthoor.spendly.domain.sms.SmsFingerprintFactory
 import java.security.MessageDigest
 
 /** What is kept of a message's text to know it again. */

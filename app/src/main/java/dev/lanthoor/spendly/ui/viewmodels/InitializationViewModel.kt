@@ -8,7 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.lanthoor.spendly.domain.repository.InitializationRepository
 import dev.lanthoor.spendly.domain.repository.InitializationState
 import dev.lanthoor.spendly.utils.LeftoverReceiptCleaner
-import dev.lanthoor.spendly.utils.RecurringTransactionProcessor
+import dev.lanthoor.spendly.domain.usecase.recurring.RecurringTransactionProcessor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
