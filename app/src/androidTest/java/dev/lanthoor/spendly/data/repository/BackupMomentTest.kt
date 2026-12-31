@@ -94,7 +94,7 @@ class BackupMomentTest {
                 PreferenceDataStoreFactory.create { File(folder.root, "moment.preferences_pb") }
             ),
             TransactionAiEnrichmentRepositoryImpl(database.transactionAiEnrichmentDao()),
-            MlKitPromptTransactionAiModelGateway(),
+            MlKitPromptTransactionAiModelGateway(Dispatchers.IO),
             AiEnrichmentEngine()
         ),
         database, context

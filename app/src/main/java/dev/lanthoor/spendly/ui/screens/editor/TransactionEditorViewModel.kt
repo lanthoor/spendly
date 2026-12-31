@@ -1,5 +1,8 @@
 package dev.lanthoor.spendly.ui.screens.editor
 
+import dev.lanthoor.spendly.di.DefaultDispatcher
+import dev.lanthoor.spendly.di.IoDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
 import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
@@ -81,7 +84,9 @@ class TransactionEditorViewModel @Inject constructor(
     @param:ApplicationScope private val appScope: CoroutineScope,
     categoryRepository: CategoryRepository,
     accountRepository: AccountRepository,
-    budgetRepository: BudgetRepository
+    budgetRepository: BudgetRepository,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
     private val expenseId: Long? = savedState[ARG_EXPENSE_ID]
     private val incomeId: Long? = savedState[ARG_INCOME_ID]
@@ -123,13 +128,13 @@ class TransactionEditorViewModel @Inject constructor(
         ::EditorChoices
     )
         // Loading and sorting every record would hold up the screen
-        .flowOn(Dispatchers.Default)
+        .flowOn(defaultDispatcher)
         .asState(EditorChoices())
 
     /** What is left of the chosen category's budget, not counting this transaction; null without one. */
     val budgetLeft: StateFlow<Long?> = combine(_form, choices) { form, choices ->
         if (form.type == TransactionType.EXPENSE) choices.budgetLeft(form, expenseId) else null
-    }.flowOn(Dispatchers.Default).asState(null)
+    }.flowOn(defaultDispatcher).asState(null)
 
     init {
         load()
@@ -224,7 +229,7 @@ class TransactionEditorViewModel @Inject constructor(
             expense.id
         }
         // Runs on after this screen has closed
-        appScope.launch(Dispatchers.IO) {
+        appScope.launch(ioDispatcher) {
             attempt("check the budgets") { budgetNotificationService.checkBudgetsAndNotify() }
         }
         val areAttached = _pendingReceipts.value.map { receiptStore.addReceipt(id, it).isSuccess }.all { it }
@@ -278,7 +283,7 @@ class TransactionEditorViewModel @Inject constructor(
         stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), initial)
 
     private suspend fun <T> attempt(what: String, action: suspend () -> T): T? = try {
-        withContext(Dispatchers.IO) { action() }
+        withContext(ioDispatcher) { action() }
     } catch (e: CancellationException) {
         throw e
     } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {

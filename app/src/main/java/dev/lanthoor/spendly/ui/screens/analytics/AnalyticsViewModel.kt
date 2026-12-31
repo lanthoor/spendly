@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.ui.screens.analytics
 
+import dev.lanthoor.spendly.di.DefaultDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -43,7 +45,8 @@ class AnalyticsViewModel @Inject constructor(
     private val incomeRepository: IncomeRepository,
     private val categoryRepository: CategoryRepository,
     private val budgetRepository: BudgetRepository,
-    private val buildAnalyticsState: BuildAnalyticsStateUseCase
+    private val buildAnalyticsState: BuildAnalyticsStateUseCase,
+    @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
     private val _period = MutableStateFlow(AnalyticsPeriod.MONTH)
     val period: StateFlow<AnalyticsPeriod> = _period.asStateFlow()
@@ -72,7 +75,7 @@ class AnalyticsViewModel @Inject constructor(
                 emit(AnalyticsUiState.Error)
             }
         }
-        .flowOn(Dispatchers.Default)
+        .flowOn(defaultDispatcher)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), AnalyticsUiState.Loading)
 
     fun selectPeriod(period: AnalyticsPeriod) {

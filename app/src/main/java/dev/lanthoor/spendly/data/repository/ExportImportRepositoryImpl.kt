@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.data.repository
 
+import dev.lanthoor.spendly.di.IoDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
 import android.content.Context
 import android.system.ErrnoException
 import android.system.OsConstants
@@ -74,7 +76,8 @@ class ExportImportRepositoryImpl @Inject constructor(
     private val importedSmsDao: ImportedSmsDao,
     private val enrichSmsTransactionsUseCase: EnrichSmsTransactionsUseCase,
     private val database: SpendlyDatabase,
-    @param:ApplicationContext private val context: Context
+    @param:ApplicationContext private val context: Context,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ExportImportRepository {
 
     private val json = Json {
@@ -112,7 +115,7 @@ class ExportImportRepositoryImpl @Inject constructor(
         outputStream: OutputStream?,
         password: CharArray?,
         onProgress: (ExportProgress) -> Unit
-    ): ExportResult = withContext(Dispatchers.IO) {
+    ): ExportResult = withContext(ioDispatcher) {
         try {
             if (outputStream == null) {
                 return@withContext ExportResult.Failure("Output stream is null")
@@ -212,7 +215,7 @@ class ExportImportRepositoryImpl @Inject constructor(
         )
     }
 
-    private suspend fun removeReceiptFilesLeftByTheBackup() = withContext(NonCancellable + Dispatchers.IO) {
+    private suspend fun removeReceiptFilesLeftByTheBackup() = withContext(NonCancellable + ioDispatcher) {
         try {
             leftoverReceipts.clean()
         } catch (e: Exception) {
@@ -272,19 +275,19 @@ class ExportImportRepositoryImpl @Inject constructor(
         onAfterImport: (suspend () -> Unit)?
     ): ImportResult = receiptFilesLock.withLock { restore(inputStream, onProgress, password, onAfterImport) }
 
-    override suspend fun isProtected(inputStream: InputStream): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun isProtected(inputStream: InputStream): Boolean = withContext(ioDispatcher) {
         inputStream.use { isProtectedBackup(it.readUpTo(PROTECTED_START_BYTES)) }
     }
 
     override suspend fun opensWith(inputStream: InputStream, password: CharArray): Boolean =
-        withContext(Dispatchers.IO) { inputStream.use { backupCipher.opensWith(it, password) } }
+        withContext(ioDispatcher) { inputStream.use { backupCipher.opensWith(it, password) } }
 
     private suspend fun restore(
         inputStream: InputStream,
         onProgress: (ImportProgress) -> Unit,
         password: CharArray?,
         onAfterImport: (suspend () -> Unit)?
-    ): ImportResult = withContext(Dispatchers.IO) {
+    ): ImportResult = withContext(ioDispatcher) {
         val unpacked = File(context.filesDir, FileUtils.RESTORING_DIRECTORY)
         val protectedCopy = File(context.cacheDir, FileUtils.RESTORE_DRAFT)
         try {

@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.utils
 
+import dev.lanthoor.spendly.di.IoDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -28,7 +30,8 @@ internal const val CAMERA_PHOTO_PREFIX = "receipt_"
 /** Copies, checks and shrinks a receipt file, then attaches it to a saved expense. */
 class ReceiptStore @Inject constructor(
     @param:ApplicationContext private val context: Context,
-    private val receiptRepository: ReceiptRepository
+    private val receiptRepository: ReceiptRepository,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     /**
      * A photo this app's camera took is removed afterwards, whether or not it could be attached: nothing
@@ -40,7 +43,7 @@ class ReceiptStore @Inject constructor(
         withContext(NonCancellable) { discardPhotos(listOf(sourceUri)) }
     }
 
-    private suspend fun copyAndRecord(expenseId: Long, sourceUri: Uri): Result<Receipt> = withContext(Dispatchers.IO) {
+    private suspend fun copyAndRecord(expenseId: Long, sourceUri: Uri): Result<Receipt> = withContext(ioDispatcher) {
         var tempFile: File? = null
         var unsavedFile: File? = null
         try {
@@ -72,7 +75,8 @@ class ReceiptStore @Inject constructor(
                 context = context,
                 sourceUri = sourceUri,
                 destFile = destFile,
-                fileExtension = extension
+                fileExtension = extension,
+                dispatcher = ioDispatcher
             )
 
             if (!compressionResult.success) {
@@ -115,7 +119,7 @@ class ReceiptStore @Inject constructor(
     }
 
     /** Deletes the photos the camera took for receipts that were not kept. Picked files are left alone. */
-    suspend fun discardPhotos(uris: List<Uri>) = withContext(Dispatchers.IO) {
+    suspend fun discardPhotos(uris: List<Uri>) = withContext(ioDispatcher) {
         uris.forEach { cameraPhoto(it.scheme, it.path, context.cacheDir)?.remove() }
     }
 

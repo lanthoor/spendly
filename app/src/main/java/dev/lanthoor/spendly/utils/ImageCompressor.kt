@@ -8,6 +8,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.core.graphics.scale
 import androidx.exifinterface.media.ExifInterface
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -56,8 +57,9 @@ object ImageCompressor {
         context: Context,
         sourceUri: Uri,
         destFile: File,
-        fileExtension: String
-    ): CompressionResult = withContext(Dispatchers.IO) {
+        fileExtension: String,
+        dispatcher: CoroutineDispatcher = Dispatchers.IO
+    ): CompressionResult = withContext(dispatcher) {
         try {
             // PDFs don't need compression - just copy
             if (fileExtension.lowercase() == "pdf") {

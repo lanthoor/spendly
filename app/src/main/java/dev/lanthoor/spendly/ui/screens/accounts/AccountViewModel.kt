@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.ui.screens.accounts
 
+import dev.lanthoor.spendly.di.DefaultDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -47,7 +49,8 @@ class AccountViewModel @Inject constructor(
     private val accountRepository: AccountRepository,
     expenseRepository: ExpenseRepository,
     incomeRepository: IncomeRepository,
-    recurringRepository: RecurringTransactionRepository
+    recurringRepository: RecurringTransactionRepository,
+    @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
     private val attempt = MutableStateFlow(0)
 
@@ -78,7 +81,7 @@ class AccountViewModel @Inject constructor(
         }
     }
         // Loading and sorting every record would hold up the screen
-        .flowOn(Dispatchers.Default)
+        .flowOn(defaultDispatcher)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), AccountListState.Loading)
 
     private val _form = MutableStateFlow<AccountForm?>(null)
