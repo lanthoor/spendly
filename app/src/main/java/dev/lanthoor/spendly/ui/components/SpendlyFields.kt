@@ -498,7 +498,7 @@ fun ChoiceChip(
                 .heightIn(min = visibleHeight)
                 .clip(shape)
                 .background(if (isSelected) scheme.primary else Color.Transparent)
-                .border(1.dp, if (isSelected) scheme.primary else scheme.outlineVariant, shape)
+                .border(1.dp, if (isSelected) scheme.primary else scheme.outline, shape)
                 .padding(start = 14.dp, end = if (showArrow) 10.dp else 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)

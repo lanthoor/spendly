@@ -63,7 +63,7 @@ internal fun RunningTotalChart(result: AnalyticsStateResult, currentName: String
         fun point(day: Int, amount: Long) =
             Offset(size.width * day / lastDay, bottom - (bottom - top) * (amount.toFloat() / highest))
 
-        drawLine(scheme.outlineVariant, Offset(0f, bottom), Offset(size.width, bottom), 1.dp.toPx())
+        drawLine(scheme.outline, Offset(0f, bottom), Offset(size.width, bottom), 1.dp.toPx())
         if (result.budget != null && budgetText != null) {
             val y = point(0, result.budget).y
             val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
