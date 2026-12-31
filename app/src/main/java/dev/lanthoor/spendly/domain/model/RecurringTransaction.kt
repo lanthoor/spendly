@@ -1,7 +1,5 @@
 package dev.lanthoor.spendly.domain.model
 
-import dev.lanthoor.spendly.core.money.CurrencyUtils
-
 /**
  * Domain model for recurring transactions.
  * Represents a template for creating automatic expense/income records.
@@ -19,9 +17,4 @@ data class RecurringTransaction(
     val createdAt: Long,
     val modifiedAt: Long,
     val dayOfMonth: Int = 0 // Day a monthly one falls on; 0 means the day of nextDate
-) {
-    /**
-     * Converts amount from paise to rupees for display
-     */
-    fun fromPaise(): Double = CurrencyUtils.paiseToRupees(amount)
-}
+)

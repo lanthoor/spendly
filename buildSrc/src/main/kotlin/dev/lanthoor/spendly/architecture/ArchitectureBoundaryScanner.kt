@@ -10,6 +10,15 @@ class ArchitectureBoundaryScanner(
     private val dataClassRegex = Regex("""\bdata\s+class\s+[A-Z][A-Za-z0-9_]*""")
     private val enumClassRegex = Regex("""\benum\s+class\s+[A-Z][A-Za-z0-9_]*""")
     private val featureSegmentRegex = Regex("""\.ui\.screens\.([a-z][a-z0-9_]*)\.""")
+    private val domainForbiddenImports = listOf(
+        "android.",
+        "androidx.",
+        "${config.packagePrefix}.data.",
+        "${config.packagePrefix}.di.",
+        "${config.packagePrefix}.receivers.",
+        "${config.packagePrefix}.utils.",
+        "${config.packagePrefix}.workers.",
+    )
     private val legacyUtilsOwnershipImports = setOf(
         "${config.packagePrefix}.utils.IncomeSource",
         "${config.packagePrefix}.utils.RecurringFrequency",
@@ -58,6 +67,15 @@ class ArchitectureBoundaryScanner(
                         filePath = relativePath,
                         lineNumber = lineNumber,
                         message = "Domain package must not import UI package: $importTarget"
+                    )
+                }
+
+                if (isDomainPackage(packageName) && domainForbiddenImports.any { importTarget.startsWith(it) }) {
+                    violations += ArchitectureViolation(
+                        ruleId = "DOMAIN_PLATFORM_IMPORT",
+                        filePath = relativePath,
+                        lineNumber = lineNumber,
+                        message = "Domain package must not import Android or an outer layer: $importTarget"
                     )
                 }
 

@@ -109,6 +109,13 @@ class EnrichSmsTransactionsUseCaseTest {
             aiGateway = gateway,
             aiEnrichmentEngine = AiEnrichmentEngine()
         )
+
+        val result = useCase.runForTransactionIds(expenseIds = listOf(1L), incomeIds = emptyList())
+
+        assertEquals(1, result.attempted)
+        assertEquals(1, result.enriched)
+        assertEquals(0, result.failed)
+        assertEquals("Paid to Test Merchant", enrichmentRepo.lastApplied.single().displayDescription)
     }
 
     @Test
@@ -140,6 +147,12 @@ class EnrichSmsTransactionsUseCaseTest {
             aiGateway = gateway,
             aiEnrichmentEngine = AiEnrichmentEngine()
         )
+
+        val result = useCase.runForTransactionIds(expenseIds = listOf(1L), incomeIds = emptyList())
+
+        assertEquals(1, result.attempted)
+        assertEquals(0, result.enriched)
+        assertEquals(1, result.failed)
     }
 
 
