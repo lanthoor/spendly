@@ -253,11 +253,15 @@ private fun TransactionList(
     val categories = remember(state.allCategories) { state.allCategories.associateBy { it.id } }
     val accounts = remember(state.allAccounts) { state.allAccounts.associateBy { it.id } }
 
+    fun titleOf(transaction: RecentTransaction) = state.titles[transaction.key] ?: transaction.note
+
     @Composable
     fun details(transaction: RecentTransaction): String {
         val category = categories[transaction.categoryId]?.name
             ?: stringResource(R.string.label_unknown_category)
         val account = accounts[transaction.accountId]?.name ?: return category
+        // A row with no note of its own is titled by its category, which then needn't be said twice
+        if (titleOf(transaction).equals(category, ignoreCase = true)) return account
         return stringResource(R.string.two_details, category, account)
     }
 
@@ -268,8 +272,6 @@ private fun TransactionList(
     // What TalkBack says after a choice: the row that had its attention is gone by then
     var spoken by remember { mutableStateOf("") }
     val resources = LocalResources.current
-
-    fun titleOf(transaction: RecentTransaction) = state.titles[transaction.key] ?: transaction.note
 
     fun nextWords(next: RecentTransaction, left: Int): String {
         val amount = formatRupees(next.amount)

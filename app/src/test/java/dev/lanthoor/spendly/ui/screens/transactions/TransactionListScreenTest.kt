@@ -28,11 +28,18 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.core.model.finance.AiEnrichmentStatus
+import dev.lanthoor.spendly.core.model.finance.CounterpartyIdentifierType
+import dev.lanthoor.spendly.core.model.finance.CounterpartyRole
+import dev.lanthoor.spendly.core.model.finance.CounterpartyType
+import dev.lanthoor.spendly.core.model.finance.PaymentRail
+import dev.lanthoor.spendly.core.model.finance.TransactionType as MoneyDirection
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
 import dev.lanthoor.spendly.core.ui.format.formatDate
 import dev.lanthoor.spendly.core.ui.format.formatLongDay
 import dev.lanthoor.spendly.domain.model.Account
 import dev.lanthoor.spendly.domain.model.Expense
+import dev.lanthoor.spendly.domain.model.TransactionAiEnrichment
 import dev.lanthoor.spendly.domain.repository.ExpenseRepository
 import dev.lanthoor.spendly.domain.usecase.transactions.AiEnrichmentEngine
 import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
@@ -69,11 +76,11 @@ class TransactionListScreenTest : ScreenTest() {
     private val salary = income(3, 50_000, date = today - 40 * DAY).copy(description = "Salary")
     private val ai = FakeAi()
     private val preferences = FakePreferences()
+    private val details = FakeAiDetails()
     private val opened = mutableListOf<Long>()
     private var added = 0
 
     private fun viewModel(expenses: ExpenseRepository, incomes: FakeIncomes): TransactionListViewModel {
-        val details = FakeAiDetails()
         return TransactionListViewModel(
             SavedStateHandle(),
             expenses, incomes, FakeCategories(), FakeAccounts(), preferences, details,
@@ -165,6 +172,32 @@ class TransactionListScreenTest : ScreenTest() {
         tap("Salary")
         tap("Dinner")
         assertEquals(listOf(3L, 1L), opened)
+    }
+
+    @Test
+    fun aRowNamedByAi_stillSaysItsCategory() {
+        details.rows.value = listOf(
+            TransactionAiEnrichment(
+                transactionType = MoneyDirection.EXPENSE, transactionId = 1, status = AiEnrichmentStatus.ENRICHED,
+                displayDescription = "Corner shop", counterpartyName = null,
+                counterpartyRole = CounterpartyRole.entries.first(), counterpartyType = CounterpartyType.entries.first(),
+                identifierType = CounterpartyIdentifierType.entries.first(), identifierValue = null,
+                paymentRail = PaymentRail.entries.first(), confidence = null, reason = null, modelName = null,
+                promptVersion = 1, enrichedAt = null, createdAt = 1, modifiedAt = 1
+            )
+        )
+        open(FakeExpenses(expense(1, 420).copy(description = "Food")))
+
+        sees("Corner shop")
+        sees(text(R.string.two_details, "Food", "My Account"))
+    }
+
+    @Test
+    fun aRowTitledByItsCategory_doesNotSayItTwice() {
+        open(FakeExpenses(expense(1, 420).copy(description = "Food")))
+
+        sees("Food", "My Account")
+        doesNotSee(text(R.string.two_details, "Food", "My Account"))
     }
 
     @Test
