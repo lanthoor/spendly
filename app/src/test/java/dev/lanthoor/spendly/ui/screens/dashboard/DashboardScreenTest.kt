@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.ui.screens.dashboard
 
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsEqualTo
@@ -132,6 +133,7 @@ class DashboardScreenTest : ScreenTest() {
         val yearDot = text(R.string.cd_show_card, "${month.year}, ${text(R.string.label_calendar_year)}")
         button(monthDot).assertIsSelected()
         button(yearDot).assertIsNotSelected()
+        button(yearDot).assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp)
 
         tap(yearDot)
         button(yearDot).assertIsSelected()

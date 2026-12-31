@@ -101,7 +101,7 @@ private fun PageDot(isCurrent: Boolean, label: String, onClick: () -> Unit) {
     val width by animateDpAsState(if (isCurrent) 24.dp else 8.dp, label = "page dot")
     Box(
         modifier = Modifier
-            .size(width = 48.dp, height = 32.dp)
+            .size(48.dp)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics {
                 contentDescription = label
