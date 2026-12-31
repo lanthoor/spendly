@@ -48,6 +48,7 @@ import kotlinx.serialization.modules.SerializersModule
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+import java.io.PushbackInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -81,6 +82,7 @@ class ExportImportRepositoryImpl @Inject constructor(
         ignoreUnknownKeys = true
     }
     private val validator = ExportImportValidator()
+    private val backupCipher = BackupCipher()
     private val leftoverReceipts = LeftoverReceiptCleaner(context, receiptDao)
     private val importOperations = ExportImportImportOperations(
         categoryDao = categoryDao,
@@ -97,9 +99,10 @@ class ExportImportRepositoryImpl @Inject constructor(
 
     override suspend fun exportAllData(
         outputStream: OutputStream?,
+        password: CharArray?,
         onProgress: (ExportProgress) -> Unit
     ): ExportResult = try {
-        keepingReceiptFiles { writeAllData(outputStream, onProgress) }
+        keepingReceiptFiles { writeAllData(outputStream, password, onProgress) }
     } finally {
         // Those deleted while the backup was being made were left for now
         removeReceiptFilesLeftByTheBackup()
@@ -107,6 +110,7 @@ class ExportImportRepositoryImpl @Inject constructor(
 
     private suspend fun writeAllData(
         outputStream: OutputStream?,
+        password: CharArray?,
         onProgress: (ExportProgress) -> Unit
     ): ExportResult = withContext(Dispatchers.IO) {
         try {
@@ -121,7 +125,7 @@ class ExportImportRepositoryImpl @Inject constructor(
             val export = readEverything(stillWanted = { ensureActive() }, onProgress)
             val recordCounts = export.metadata.recordCounts
 
-            val bytesWritten = writeBackup(export, outputStream, onProgress)
+            val bytesWritten = writeBackup(export, outputStream, password, onProgress)
                 ?: return@withContext ExportResult.Failure(
                     "Export too large (max ${MAX_BACKUP_SIZE_MB}MB)",
                     BackupProblem.TOO_LARGE
@@ -224,13 +228,18 @@ class ExportImportRepositoryImpl @Inject constructor(
     private fun writeBackup(
         export: SpendlyExport,
         outputStream: OutputStream,
+        password: CharArray?,
         onProgress: (ExportProgress) -> Unit
     ): Long? {
         val draft = File(context.cacheDir, FileUtils.BACKUP_DRAFT)
         try {
-            draft.outputStream().buffered().use { json.encodeToStream(export, it) }
+            // A protected backup is encrypted as it is written, so no readable copy is left behind
+            val file = draft.outputStream().buffered()
+            val target = if (password == null) file else backupCipher.protect(file, password)
+            target.use { json.encodeToStream(export, it) }
             val size = draft.length()
-            if (size > MAX_BACKUP_SIZE_BYTES) return null
+            val added = if (password == null) 0 else PROTECTION_BYTES
+            if (size > MAX_BACKUP_SIZE_BYTES + added) return null
             onProgress(ExportProgress.Writing())
             outputStream.use { stream ->
                 draft.inputStream().use { it.copyTo(stream) }
@@ -259,15 +268,25 @@ class ExportImportRepositoryImpl @Inject constructor(
     override suspend fun importAllData(
         inputStream: InputStream,
         onProgress: (ImportProgress) -> Unit,
+        password: CharArray?,
         onAfterImport: (suspend () -> Unit)?
-    ): ImportResult = receiptFilesLock.withLock { restore(inputStream, onProgress, onAfterImport) }
+    ): ImportResult = receiptFilesLock.withLock { restore(inputStream, onProgress, password, onAfterImport) }
+
+    override suspend fun isProtected(inputStream: InputStream): Boolean = withContext(Dispatchers.IO) {
+        inputStream.use { isProtectedBackup(it.readUpTo(PROTECTED_START_BYTES)) }
+    }
+
+    override suspend fun opensWith(inputStream: InputStream, password: CharArray): Boolean =
+        withContext(Dispatchers.IO) { inputStream.use { backupCipher.opensWith(it, password) } }
 
     private suspend fun restore(
         inputStream: InputStream,
         onProgress: (ImportProgress) -> Unit,
+        password: CharArray?,
         onAfterImport: (suspend () -> Unit)?
     ): ImportResult = withContext(Dispatchers.IO) {
         val unpacked = File(context.filesDir, FileUtils.RESTORING_DIRECTORY)
+        val protectedCopy = File(context.cacheDir, FileUtils.RESTORE_DRAFT)
         try {
             // Left behind if the app was closed during an earlier restore
             unpacked.deleteRecursively()
@@ -277,7 +296,11 @@ class ExportImportRepositoryImpl @Inject constructor(
             onProgress(ImportProgress.Parsing())
 
             // Nothing is cleared until the whole file has been read
-            val export = readBackup(unpackingInto(unpacked) { ensureActive() }, inputStream, MAX_BACKUP_SIZE_BYTES)
+            val export = readBackup(
+                unpackingInto(unpacked) { ensureActive() },
+                readable(inputStream, password, protectedCopy) { ensureActive() },
+                MAX_BACKUP_SIZE_BYTES
+            )
 
             // Phase 2: Validate (15%)
             ensureActive()
@@ -314,8 +337,47 @@ class ExportImportRepositoryImpl @Inject constructor(
             ImportResult.Failure(e.message ?: "Unknown error", problem)
         } finally {
             unpacked.deleteRecursively()
+            protectedCopy.delete()
         }
     }
+
+    /**
+     * [inputStream] itself for a backup without a password. A protected one is first copied to
+     * [copy], so that all of it can be checked before any of it is read.
+     */
+    private fun readable(
+        inputStream: InputStream,
+        password: CharArray?,
+        copy: File,
+        checkCancelled: () -> Unit
+    ): InputStream {
+        val input = PushbackInputStream(inputStream, PROTECTED_START_BYTES)
+        try {
+            val start = input.readUpTo(PROTECTED_START_BYTES)
+            input.unread(start)
+            if (!isProtectedBackup(start)) return input
+
+            if (password == null) throw unreadable(BackupProblem.WRONG_PASSWORD, WrongPasswordException())
+            input.use {
+                SizeLimitedInputStream(it, MAX_BACKUP_SIZE_BYTES + PROTECTION_BYTES).use { limited ->
+                    copy.outputStream().use { out -> limited.copyTo(out) }
+                }
+            }
+            return backupCipher.open(copy, password, checkCancelled)
+        } catch (e: SizeLimitExceededException) {
+            input.close()
+            throw unreadable(BackupProblem.TOO_LARGE, e)
+        } catch (e: WrongPasswordException) {
+            input.close()
+            throw unreadable(BackupProblem.WRONG_PASSWORD, e)
+        } catch (e: DamagedBackupException) {
+            input.close()
+            throw unreadable(BackupProblem.NOT_A_BACKUP, e)
+        }
+    }
+
+    private fun unreadable(problem: BackupProblem, cause: Exception) =
+        BackupReadException(cause.message.orEmpty(), problem, cause)
 
     private fun unpackingInto(directory: File, checkCancelled: () -> Unit) = Json(json) {
         serializersModule = SerializersModule {

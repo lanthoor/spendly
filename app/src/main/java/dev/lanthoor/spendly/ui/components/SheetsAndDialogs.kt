@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.only
@@ -261,6 +263,8 @@ fun SpendlyDialog(
     iconBackground: Color = MaterialTheme.colorScheme.primaryContainer,
     isDismissible: Boolean = true,
     sideMargin: Dp = 24.dp,
+    // For a popup with a field to type in: it then stays above the keyboard
+    avoidsKeyboard: Boolean = false,
     buttons: @Composable () -> Unit,
     content: @Composable ColumnScope.() -> Unit = {}
 ) {
@@ -272,11 +276,13 @@ fun SpendlyDialog(
         properties = DialogProperties(
             dismissOnBackPress = isDismissible,
             dismissOnClickOutside = isDismissible,
-            usePlatformDefaultWidth = false
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = !avoidsKeyboard
         )
     ) {
         Column(
             modifier = modifier
+                .then(if (avoidsKeyboard) Modifier.systemBarsPadding().imePadding() else Modifier)
                 .padding(horizontal = sideMargin, vertical = if (isShort) 8.dp else 24.dp)
                 .widthIn(max = 380.dp)
                 .fillMaxWidth()

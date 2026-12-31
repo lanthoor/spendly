@@ -2,6 +2,7 @@ package dev.lanthoor.spendly.ui.screens.datamanagement
 
 import android.net.Uri
 import android.text.format.Formatter
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.test.espresso.Espresso
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,20 +44,31 @@ class DataManagementScreenTest : ScreenTest() {
     private val repository = object : ExportImportRepository by unused() {
         override suspend fun exportAllData(
             outputStream: OutputStream?,
+            password: CharArray?,
             onProgress: (ExportProgress) -> Unit
         ): ExportResult {
-            outputStream!!.use { it.write("backup".toByteArray()) }
+            val content = password?.let { locked + String(it) } ?: "backup"
+            outputStream!!.use { it.write(content.toByteArray()) }
             onProgress(ExportProgress.Success(recordCount = 3, fileSizeBytes = 6))
             return ExportResult.Success(3, 6)
         }
 
+        override suspend fun isProtected(inputStream: InputStream) =
+            inputStream.reader().use { it.readText() }.startsWith(locked)
+
+        override suspend fun opensWith(inputStream: InputStream, password: CharArray) =
+            inputStream.reader().use { it.readText() } == locked + String(password)
+
+
         override suspend fun importAllData(
             inputStream: InputStream,
             onProgress: (ImportProgress) -> Unit,
+            password: CharArray?,
             onAfterImport: (suspend () -> Unit)?
         ): ImportResult {
             restores++
-            if (inputStream.reader().use { it.readText() } != "backup") {
+            val expected = password?.let { locked + String(it) } ?: "backup"
+            if (inputStream.reader().use { it.readText() } != expected) {
                 return ImportResult.Failure("No backup", BackupProblem.NOT_A_BACKUP)
             }
             val counts = mapOf("expenses" to 2, "income" to 1, "receipts" to 1)
@@ -64,6 +76,8 @@ class DataManagementScreenTest : ScreenTest() {
             return ImportResult.Success(counts, notRestored)
         }
     }
+
+    private val locked = "locked:"
 
     private fun open() {
         phone.pickedFile = Uri.fromFile(backup)
@@ -76,10 +90,12 @@ class DataManagementScreenTest : ScreenTest() {
             FilesOnly(),
             CoroutineScope(SupervisorJob())
         )
-        val viewModel = DataManagementViewModel(runner)
+        // As in the app, where the screen and the popups above it each have their own
+        val screen = DataManagementViewModel(runner)
+        val popups = DataManagementViewModel(runner)
         show {
-            DataManagementScreen({}, viewModel)
-            BackupDialogHost(viewModel)
+            DataManagementScreen({}, screen)
+            BackupDialogHost(popups)
         }
     }
 
@@ -136,6 +152,8 @@ class DataManagementScreenTest : ScreenTest() {
         sees(text(R.string.title_import_warning), text(R.string.desc_import_warning))
         sees(text(R.string.desc_export_data))
         tap(text(R.string.button_export_json))
+        sees(text(R.string.title_export_options), text(R.string.msg_export_password))
+        tap(text(R.string.button_choose_file))
         sees(text(R.string.title_export_success))
         sees(plural(R.plurals.msg_export_finished, 3, 3, Formatter.formatShortFileSize(app, 6)))
         tap(text(R.string.button_ok))
@@ -185,10 +203,75 @@ class DataManagementScreenTest : ScreenTest() {
     }
 
     @Test
+    fun aPassword_hasToBeTypedTwiceAndIsAskedForOnRestore() {
+        open()
+        tap(text(R.string.button_export_json))
+        type(text(R.string.label_password_optional), "secret")
+        type(text(R.string.label_repeat_password), "secre")
+        sees(text(R.string.error_passwords_differ))
+        button(text(R.string.button_choose_file)).assertIsNotEnabled()
+        type(text(R.string.label_repeat_password), "secret")
+        tap(text(R.string.button_choose_file))
+        sees(text(R.string.title_export_success))
+        tap(text(R.string.button_ok))
+        assertEquals("locked:secret", backup.readText())
+
+        tap(text(R.string.button_import_json))
+        button(text(R.string.button_replace)).assertIsNotEnabled()
+        type(text(R.string.label_backup_password), "Secret")
+        tap(text(R.string.button_replace))
+        sees(text(R.string.error_wrong_password))
+        assertEquals(0, restores)
+
+        // A hidden password is not handed to screen readers
+        assertFieldSpeaks(text(R.string.label_backup_password), "\u2022".repeat(6))
+        tap(text(R.string.action_show_password))
+        assertFieldSpeaks(text(R.string.label_backup_password), "Secret")
+        tap(text(R.string.action_hide_password))
+        type(text(R.string.label_backup_password), "secret")
+        tap(text(R.string.button_replace))
+        sees(text(R.string.title_import_success))
+        assertEquals(1, restores)
+    }
+
+    @Test
+    fun theRestorePassword_isGoneOnceTheQuestionIs() {
+        backup.writeText("locked:secret")
+        open()
+
+        for (answer in listOf(R.string.button_cancel, R.string.button_replace)) {
+            tap(text(R.string.button_import_json))
+            button(text(R.string.button_replace)).assertIsNotEnabled()
+            type(text(R.string.label_backup_password), "secret")
+            tap(text(answer))
+        }
+        sees(text(R.string.title_import_success))
+        tap(text(R.string.button_ok))
+
+        tap(text(R.string.button_import_json))
+        button(text(R.string.button_replace)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun thePasswordScreen_canBeLeft() {
+        open()
+        tap(text(R.string.button_export_json))
+        type(text(R.string.label_password_optional), "secret")
+        tap(text(R.string.button_cancel))
+        doesNotSee(text(R.string.title_export_options))
+
+        tap(text(R.string.button_export_json))
+        Espresso.pressBack()
+        doesNotSee(text(R.string.title_export_options))
+        assertEquals("Nothing was chosen", 0, phone.asked.size)
+    }
+
+    @Test
     fun goingBackFromTheFilePicker_doesNothing() {
         open()
         phone.pickedFile = null
         tap(text(R.string.button_export_json))
+        tap(text(R.string.button_choose_file))
         tap(text(R.string.button_import_json))
         doesNotSee(text(R.string.title_confirm_restore))
         doesNotSee(text(R.string.title_exporting_data), text(R.string.title_importing_data))

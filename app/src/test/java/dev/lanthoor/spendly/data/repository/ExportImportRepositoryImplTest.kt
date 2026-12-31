@@ -134,7 +134,7 @@ class ExportImportRepositoryImplTest {
     }
 
     private fun export(to: OutputStream? = ByteArrayOutputStream(), onProgress: (ExportProgress) -> Unit = {}) =
-        runBlocking { repository.exportAllData(to, onProgress) }
+        runBlocking { repository.exportAllData(to, onProgress = onProgress) }
 
     private fun import(text: String) = runBlocking { repository.importAllData(text.byteInputStream(), {}) }
 

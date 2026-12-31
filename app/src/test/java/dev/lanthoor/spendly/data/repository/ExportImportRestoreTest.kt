@@ -24,7 +24,9 @@ import dev.lanthoor.spendly.data.local.entities.IncomeEntity
 import dev.lanthoor.spendly.data.local.entities.ReceiptEntity
 import dev.lanthoor.spendly.data.local.entities.RecurringTransactionEntity
 import dev.lanthoor.spendly.data.local.entities.TransactionAiEnrichmentEntity
+import dev.lanthoor.spendly.domain.repository.BackupProblem
 import dev.lanthoor.spendly.domain.repository.ImportResult
+import dev.lanthoor.spendly.utils.FileUtils
 import dev.lanthoor.spendly.domain.usecase.transactions.AiEnrichmentEngine
 import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
 import dev.lanthoor.spendly.testing.unused
@@ -35,6 +37,7 @@ import java.util.Base64
 import java.util.concurrent.Executor
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -156,7 +159,54 @@ class ExportImportRestoreTest {
     }
 
     private fun restore(backup: ByteArray, after: suspend () -> Unit = {}) =
-        runBlocking { repository.importAllData(backup.inputStream(), {}, after) }
+        runBlocking { repository.importAllData(backup.inputStream(), {}, onAfterImport = after) }
+
+    private fun protectedBackup(password: String): ByteArray {
+        val file = ByteArrayOutputStream()
+        runBlocking { repository.exportAllData(file, password.toCharArray()) {} }
+        return file.toByteArray()
+    }
+
+    private fun restoreProtected(backup: ByteArray, password: String?) = runBlocking {
+        repository.importAllData(backup.inputStream(), {}, password?.toCharArray())
+    }
+
+    private fun problem(result: ImportResult) = (result as ImportResult.Failure).problem
+
+    @Test
+    fun `a protected backup is unreadable without its password, and restores with it`() {
+        holdsRecords = true
+        receiptsAfter = listOf(bill)
+        oldFile()
+
+        val backup = protectedBackup("secret")
+
+        assertTrue(isProtectedBackup(backup))
+        assertFalse(backup.decodeToString().contains("Lunch"))
+        assertTrue(runBlocking { repository.isProtected(backup.inputStream()) })
+        assertTrue(runBlocking { repository.opensWith(backup.inputStream(), "secret".toCharArray()) })
+        assertFalse(runBlocking { repository.opensWith(backup.inputStream(), "Secret".toCharArray()) })
+
+        for (password in listOf(null, "Secret")) {
+            assertEquals(BackupProblem.WRONG_PASSWORD, problem(restoreProtected(backup, password)))
+        }
+        val damaged = backup.clone().also { it[it.size - 1] = (it.last() + 1).toByte() }
+        assertEquals(BackupProblem.NOT_A_BACKUP, problem(restoreProtected(damaged, "secret")))
+        assertEquals("Nothing was touched", listOf(bill), receiptsAfter)
+
+        val result = restoreProtected(backup, "secret")
+
+        assertTrue(result.toString(), result is ImportResult.Success)
+        assertEquals(listOf(picture), receiptTexts())
+        assertFalse(File(folder.root, FileUtils.RESTORE_DRAFT).exists())
+        assertFalse(File(folder.root, FileUtils.BACKUP_DRAFT).exists())
+    }
+
+    @Test
+    fun `a backup without a password is not asked for one`() {
+        assertFalse(runBlocking { repository.isProtected(backupOfNothing().inputStream()) })
+    }
+
 
     @Test
     fun `a restore that fails keeps the files the receipts still point to`() {

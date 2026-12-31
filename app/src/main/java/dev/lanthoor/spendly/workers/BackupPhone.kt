@@ -22,7 +22,14 @@ data class BackupNote(
 )
 
 /** A backup that was chosen, and waits for a yes before it replaces anything. */
-data class PendingRestore(val uri: String, val fileName: String?)
+data class PendingRestore(
+    val uri: String,
+    val fileName: String?,
+    /** It can only be read with its password. */
+    val isProtected: Boolean = false,
+    val isChecking: Boolean = false,
+    val isWrongPassword: Boolean = false
+)
 
 /** What [BackupRunner] needs from the phone. */
 interface BackupPhone {

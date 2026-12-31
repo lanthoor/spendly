@@ -46,5 +46,6 @@ internal fun BackupProblem.importText(): Int = when (this) {
     BackupProblem.NOT_ENOUGH_MEMORY -> R.string.error_import_memory
     BackupProblem.CANNOT_OPEN -> R.string.error_import_cannot_open
     BackupProblem.INTERRUPTED -> R.string.error_import_interrupted
+    BackupProblem.WRONG_PASSWORD -> R.string.error_import_wrong_password
     BackupProblem.NO_SPACE, BackupProblem.OTHER -> R.string.error_import_other
 }

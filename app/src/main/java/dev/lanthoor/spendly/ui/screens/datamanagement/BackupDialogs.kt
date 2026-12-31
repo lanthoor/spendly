@@ -5,9 +5,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -20,11 +23,13 @@ import dev.lanthoor.spendly.domain.repository.BackupProblem
 import dev.lanthoor.spendly.domain.repository.ExportProgress
 import dev.lanthoor.spendly.domain.repository.ImportProgress
 import dev.lanthoor.spendly.ui.components.MeterBar
+import dev.lanthoor.spendly.ui.components.PasswordField
 import dev.lanthoor.spendly.ui.components.PrimaryButton
 import dev.lanthoor.spendly.ui.components.QuietButton
 import dev.lanthoor.spendly.ui.components.SpendlyDialog
 import dev.lanthoor.spendly.ui.components.SpendlyIcons
 import dev.lanthoor.spendly.ui.theme.spendlyColors
+import dev.lanthoor.spendly.workers.PendingRestore
 
 private const val PERCENT = 100f
 
@@ -36,7 +41,12 @@ fun BackupDialogHost(viewModel: DataManagementViewModel) {
     val toConfirm by viewModel.restoreToConfirm.collectAsStateWithLifecycle()
     val pickers = rememberBackupPickers(viewModel)
 
-    toConfirm?.let { ConfirmRestoreDialog(it.fileName, viewModel::confirmImport, viewModel::dismissImport) }
+    // Nothing typed stays behind once the question is gone, whichever screen asked for the file
+    LaunchedEffect(toConfirm == null) { if (toConfirm == null) viewModel.importPassword.clearText() }
+
+    toConfirm?.let {
+        ConfirmRestoreDialog(it, viewModel.importPassword, viewModel::confirmImport, viewModel::dismissImport)
+    }
 
     ExportDialogs(exporting, pickers.export, viewModel::cancel, viewModel::close)
     ImportDialogs(importing, pickers.import, viewModel::cancel, viewModel::close)
@@ -44,28 +54,45 @@ fun BackupDialogHost(viewModel: DataManagementViewModel) {
 
 /** Asks before a backup replaces what is on the phone. Back and Cancel leave everything as it is. */
 @Composable
-private fun ConfirmRestoreDialog(fileName: String?, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun ConfirmRestoreDialog(
+    restore: PendingRestore,
+    password: TextFieldState,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
     val scheme = MaterialTheme.colorScheme
     SpendlyDialog(
         title = stringResource(R.string.title_confirm_restore),
         message = stringResource(
             R.string.msg_confirm_restore,
-            fileName ?: stringResource(R.string.label_chosen_file)
+            restore.fileName ?: stringResource(R.string.label_chosen_file)
         ),
         icon = SpendlyIcons.Warning,
         iconTint = scheme.error,
         iconBackground = MaterialTheme.spendlyColors.dangerTile,
         onDismiss = onDismiss,
+        avoidsKeyboard = restore.isProtected,
         buttons = {
             QuietButton(stringResource(R.string.button_cancel), onDismiss)
             PrimaryButton(
                 text = stringResource(R.string.button_replace),
                 onClick = onConfirm,
+                enabled = !restore.isProtected || (password.text.isNotEmpty() && !restore.isChecking),
                 color = scheme.error,
                 contentColor = scheme.onError
             )
         }
-    )
+    ) {
+        if (restore.isProtected) {
+            PasswordField(
+                label = stringResource(R.string.label_backup_password),
+                state = password,
+                errorText = if (restore.isWrongPassword) stringResource(R.string.error_wrong_password) else null,
+                onDone = onConfirm,
+                modifier = Modifier.padding(top = 14.dp)
+            )
+        }
+    }
 }
 
 @Composable
