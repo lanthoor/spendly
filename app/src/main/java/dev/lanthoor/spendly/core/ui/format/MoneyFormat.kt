@@ -1,6 +1,6 @@
 package dev.lanthoor.spendly.core.ui.format
 
-import dev.lanthoor.spendly.utils.CurrencyUtils
+import dev.lanthoor.spendly.core.money.CurrencyUtils
 import kotlin.math.abs
 
 private const val PAISE_PER_RUPEE = 100L

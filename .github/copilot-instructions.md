@@ -20,7 +20,7 @@
 - `domain/`: Models, repo interfaces
 - `ui/`: ViewModels, Compose screens/components
 - `di/`: Hilt modules
-- `utils/`: Helpers (Currency, File, Image, SMS parsing)
+- `utils/`: Android helpers (files, images, notifications)
 
 ## Key Constraints
 - **No cloud or bank integration.** The only call the app makes to its own server is the Play Integrity check in release builds

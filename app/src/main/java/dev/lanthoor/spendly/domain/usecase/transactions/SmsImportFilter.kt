@@ -3,10 +3,10 @@ package dev.lanthoor.spendly.domain.usecase.transactions
 import dev.lanthoor.spendly.domain.model.Expense
 import dev.lanthoor.spendly.domain.model.Income
 import dev.lanthoor.spendly.domain.repository.ImportedSmsRepository
-import dev.lanthoor.spendly.utils.ParsedTransaction
-import dev.lanthoor.spendly.utils.SmsDuplicateDetector
-import dev.lanthoor.spendly.utils.SmsFingerprintFactory
-import dev.lanthoor.spendly.utils.SmsFingerprintPreload
+import dev.lanthoor.spendly.domain.sms.ParsedTransaction
+import dev.lanthoor.spendly.domain.sms.SmsDuplicateDetector
+import dev.lanthoor.spendly.domain.sms.SmsFingerprintFactory
+import dev.lanthoor.spendly.domain.sms.SmsFingerprintPreload
 import javax.inject.Inject
 
 /**

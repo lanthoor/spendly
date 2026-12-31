@@ -15,7 +15,7 @@ import dev.lanthoor.spendly.domain.usecase.transactions.AiEnrichmentEngine
 import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
 import dev.lanthoor.spendly.utils.LeftoverReceiptCleaner
 import dev.lanthoor.spendly.utils.TestDataBuilders
-import dev.lanthoor.spendly.utils.ai.MlKitPromptTransactionAiModelGateway
+import dev.lanthoor.spendly.data.ai.MlKitPromptTransactionAiModelGateway
 import dev.lanthoor.spendly.utils.createTestDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

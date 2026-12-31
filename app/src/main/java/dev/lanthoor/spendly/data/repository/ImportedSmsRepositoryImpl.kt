@@ -4,8 +4,8 @@ import dev.lanthoor.spendly.data.local.SmsBodyHash
 import dev.lanthoor.spendly.data.local.dao.ImportedSmsDao
 import dev.lanthoor.spendly.data.local.entities.ImportedSmsEntity
 import dev.lanthoor.spendly.domain.repository.ImportedSmsRepository
-import dev.lanthoor.spendly.utils.SmsDuplicateDetector
-import dev.lanthoor.spendly.utils.SmsFingerprintFactory
+import dev.lanthoor.spendly.domain.sms.SmsDuplicateDetector
+import dev.lanthoor.spendly.domain.sms.SmsFingerprintFactory
 import javax.inject.Inject
 import kotlin.math.abs
 

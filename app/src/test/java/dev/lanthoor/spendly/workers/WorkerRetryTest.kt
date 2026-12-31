@@ -23,7 +23,7 @@ import dev.lanthoor.spendly.testing.FakeAccounts
 import dev.lanthoor.spendly.testing.FakePreferences
 import dev.lanthoor.spendly.testing.unused
 import dev.lanthoor.spendly.utils.BudgetNotificationService
-import dev.lanthoor.spendly.utils.RecurringTransactionProcessor
+import dev.lanthoor.spendly.domain.usecase.recurring.RecurringTransactionProcessor
 import dev.lanthoor.spendly.utils.SmsNotificationService
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
