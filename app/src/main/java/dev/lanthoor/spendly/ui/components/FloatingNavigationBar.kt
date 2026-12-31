@@ -102,8 +102,8 @@ fun FloatingNavigationBar(
             modifier = Modifier
                 .widthIn(max = 480.dp)
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(start = 8.dp, end = 8.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
                 modifier = Modifier
@@ -173,7 +173,7 @@ private fun BarItem(
             modifier = Modifier
                 .height(44.dp)
                 .background(background, RoundedCornerShape(22.dp))
-                .padding(horizontal = if (isCurrent) 10.dp else 11.dp),
+                .padding(horizontal = if (isCurrent) 8.dp else 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -191,9 +191,9 @@ private fun BarItem(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,
                     color = scheme.onPrimary,
-                    smallest = SMALLEST_LABEL,
+                    smallest = smallestLabel,
                     modifier = Modifier
-                        .onlyWhereWhole(label, MaterialTheme.typography.labelMedium.copy(fontSize = SMALLEST_LABEL))
+                        .onlyWhereWhole(label, MaterialTheme.typography.labelMedium.copy(fontSize = smallestLabel))
                         .padding(start = LabelGap)
                 )
             }
