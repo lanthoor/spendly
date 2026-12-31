@@ -1,7 +1,9 @@
 package dev.lanthoor.spendly.ui.navigation
 
+import dev.lanthoor.spendly.ui.screens.editor.TransactionEditorViewModel
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlinx.serialization.ExperimentalSerializationApi
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -10,25 +12,35 @@ class AddTransactionRouteTest {
 
     @Test
     fun `a month that is over opens Add on its last day`() {
-        val lastOfMay = LocalDate.of(2026, 5, 31).toEpochDay()
         assertEquals(
-            "transactions/add?day=$lastOfMay",
-            Screen.AddTransaction.createRoute(YearMonth.of(2026, 5), today)
+            Screen.AddTransaction(LocalDate.of(2026, 5, 31).toEpochDay()),
+            Screen.AddTransaction.from(YearMonth.of(2026, 5), today)
         )
     }
 
     @Test
-    fun `the day can be left out of the route`() {
-        val day = Screen.AddTransaction.arguments.single()
-        assertEquals(Screen.AddTransaction.ARG_DAY, day.name)
-        assertEquals(-1L, day.argument.defaultValue)
+    fun `this month, a later one or none opens Add on today`() {
+        assertEquals(Screen.AddTransaction(Screen.AddTransaction.NO_DAY), Screen.AddTransaction.from())
+        listOf(YearMonth.of(2026, 12), YearMonth.of(2027, 1), null).forEach {
+            assertEquals(Screen.AddTransaction(), Screen.AddTransaction.from(it, today))
+        }
     }
 
+    /** The editor reads what a route carries by these names. */
+    @OptIn(ExperimentalSerializationApi::class)
     @Test
-    fun `this month, a later one or none opens Add on today`() {
-        assertEquals("transactions/add", Screen.AddTransaction.createRoute())
-        listOf(YearMonth.of(2026, 12), YearMonth.of(2027, 1), null).forEach {
-            assertEquals("transactions/add", Screen.AddTransaction.createRoute(it, today))
-        }
+    fun `routes carry their values under the names the editor reads`() {
+        val names = listOf(
+            Screen.AddTransaction.serializer(), Screen.EditExpense.serializer(), Screen.EditIncome.serializer()
+        ).map { it.descriptor.getElementName(0) }
+
+        assertEquals(
+            listOf(
+                TransactionEditorViewModel.ARG_DAY,
+                TransactionEditorViewModel.ARG_EXPENSE_ID,
+                TransactionEditorViewModel.ARG_INCOME_ID
+            ),
+            names
+        )
     }
 }

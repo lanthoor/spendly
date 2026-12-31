@@ -1,120 +1,72 @@
 package dev.lanthoor.spendly.ui.navigation
 
-import androidx.navigation.NavType
-import androidx.navigation.navArgument
 import dev.lanthoor.spendly.core.time.AppClock
-import dev.lanthoor.spendly.ui.screens.editor.TransactionEditorViewModel
+import kotlinx.serialization.Serializable
 import java.time.LocalDate
 import java.time.YearMonth
 
 /**
- * Defines all navigation routes in the app using a sealed class for type-safety.
- * Each screen has a unique route string used by Jetpack Compose Navigation.
+ * The places the app can go. Each one is its own route, and the values it carries reach the screen's
+ * view model under their property names.
  */
-sealed class Screen(val route: String) {
-    /**
-     * Dashboard/Home screen - shows spending overview, recent transactions, and budget status
-     */
-    data object Dashboard : Screen("dashboard")
+sealed interface Screen {
+    /** Spending overview, recent transactions and budget status. */
+    @Serializable
+    data object Dashboard : Screen
+
+    /** Expenses and income in one list. */
+    @Serializable
+    data object AllTransactions : Screen
 
     /**
-     * All transactions screen - shows combined list of expenses and income
-     */
-    data object AllTransactions : Screen("transactions")
-
-    /**
-     * Add screen - one form for a new expense or income
+     * One form for a new expense or income.
+     *
      * @param day The day it opens with, as days since 1970; today without one
      */
-    data object AddTransaction : Screen("transactions/add?day={day}") {
-        const val ARG_DAY = TransactionEditorViewModel.ARG_DAY
-        private const val NO_DAY = -1L
+    @Serializable
+    data class AddTransaction(val day: Long = NO_DAY) : Screen {
+        companion object {
+            const val NO_DAY = -1L
 
-        /** The day is left out when adding today. */
-        val arguments = listOf(
-            navArgument(ARG_DAY) {
-                type = NavType.LongType
-                defaultValue = NO_DAY
-            }
-        )
-
-        /**
-         * Adding from a month that is over starts on its last day, so that the new entry shows in the
-         * month on screen. Otherwise it starts today.
-         */
-        fun createRoute(viewed: YearMonth? = null, today: LocalDate = AppClock.today()): String =
-            if (viewed == null || viewed >= YearMonth.from(today)) {
-                "transactions/add"
-            } else {
-                "transactions/add?$ARG_DAY=${viewed.atEndOfMonth().toEpochDay()}"
-            }
+            /**
+             * Adding from a month that is over starts on its last day, so that the new entry shows in the
+             * month on screen. Otherwise it starts today.
+             */
+            fun from(viewed: YearMonth? = null, today: LocalDate = AppClock.today()): AddTransaction =
+                if (viewed == null || viewed >= YearMonth.from(today)) {
+                    AddTransaction()
+                } else {
+                    AddTransaction(viewed.atEndOfMonth().toEpochDay())
+                }
+        }
     }
 
-    /**
-     * Edit expense screen - form for editing an existing expense
-     * @param expenseId The ID of the expense to edit
-     */
-    data object EditExpense : Screen("expenses/edit/{expenseId}") {
-        /**
-         * Creates the route with the actual expense ID
-         */
-        fun createRoute(expenseId: Long): String = "expenses/edit/$expenseId"
+    @Serializable
+    data class EditExpense(val expenseId: Long) : Screen
 
-        /**
-         * Argument key for the expense ID
-         */
-        const val ARG_EXPENSE_ID = "expenseId"
-    }
+    @Serializable
+    data class EditIncome(val incomeId: Long) : Screen
 
-    /**
-     * Edit income screen - form for editing an existing income
-     * @param incomeId The ID of the income to edit
-     */
-    data object EditIncome : Screen("income/edit/{incomeId}") {
-        /**
-         * Creates the route with the actual income ID
-         */
-        fun createRoute(incomeId: Long): String = "income/edit/$incomeId"
+    @Serializable
+    data object Analytics : Screen
 
-        /**
-         * Argument key for the income ID
-         */
-        const val ARG_INCOME_ID = "incomeId"
-    }
+    @Serializable
+    data object Settings : Screen
 
-    /**
-     * Analytics screen - charts and insights about spending patterns
-     */
-    data object Analytics : Screen("analytics")
+    @Serializable
+    data object AccountList : Screen
 
-    /**
-     * Settings screen - app preferences and configuration
-     */
-    data object Settings : Screen("settings")
+    @Serializable
+    data object BudgetList : Screen
 
-    /**
-     * Account management screen - list all accounts
-     */
-    data object AccountList : Screen("accounts")
+    /** Adding and editing happen in sheets on this screen. */
+    @Serializable
+    data object RecurringTransactionList : Screen
 
-    /**
-     * Budget management screen - list all budgets
-     */
-    data object BudgetList : Screen("budgets")
+    @Serializable
+    data object About : Screen
 
-    /**
-     * Recurring transaction list screen - shows all recurring transactions
-     * Add/Edit screens are shown as modal bottom sheets within this screen
-     */
-    data object RecurringTransactionList : Screen("recurring")
-
-    /**
-     * About screen - app version, description, and links
-     */
-    data object About : Screen("about")
-
-    /**
-     * Data Management screen - import/export functionality
-     */
-    data object DataManagement : Screen("data_management")
+    /** Backup and restore. */
+    @Serializable
+    data object DataManagement : Screen
 }

@@ -10,12 +10,12 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.lanthoor.spendly.ui.navigation.Screen
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.filter
 import javax.inject.Inject
 
 private const val EXTRA_OPEN = "navigate_to"
 private const val OPEN_BUDGETS = "budgets"
-private const val KEY_ROUTE = "route_to_open"
+private const val KEY_BUDGETS_ASKED = "budgets_asked"
 
 /**
  * The screen a tapped notification asks for, kept until the app can show it: it may still be starting,
@@ -39,15 +39,15 @@ class OpenRequestViewModel @Inject constructor(private val savedState: SavedStat
         // Opened again from the list of recent apps, Android repeats what the app was first opened with
         val isRepeat = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (!isRepeat && intent.getStringExtra(EXTRA_OPEN) == OPEN_BUDGETS) {
-            savedState[KEY_ROUTE] = Screen.BudgetList.route
+            savedState[KEY_BUDGETS_ASKED] = true
         }
     }
 
     /** Passes each screen asked for to [show], once. */
-    suspend fun open(show: (route: String) -> Unit) {
-        savedState.getStateFlow<String?>(KEY_ROUTE, null).filterNotNull().collect { route ->
-            savedState[KEY_ROUTE] = null
-            show(route)
+    suspend fun open(show: (Screen) -> Unit) {
+        savedState.getStateFlow(KEY_BUDGETS_ASKED, false).filter { it }.collect {
+            savedState[KEY_BUDGETS_ASKED] = false
+            show(Screen.BudgetList)
         }
     }
 }
@@ -55,6 +55,6 @@ class OpenRequestViewModel @Inject constructor(private val savedState: SavedStat
 /** Passes the screens a notification asks for to [show], while this is part of the app. */
 @Composable
 @NonRestartableComposable
-fun OpenRequestedScreens(requests: OpenRequestViewModel, show: (route: String) -> Unit) {
+fun OpenRequestedScreens(requests: OpenRequestViewModel, show: (Screen) -> Unit) {
     LaunchedEffect(requests) { requests.open(show) }
 }

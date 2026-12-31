@@ -5,9 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
-import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
-import androidx.navigation.navArgument
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.finance.RecentTransaction
 import dev.lanthoor.spendly.core.model.finance.TransactionType
@@ -38,7 +36,7 @@ fun SpendlyNavHost(
     navController: NavHostController,
     onAddTransaction: (YearMonth?) -> Unit,
     modifier: Modifier = Modifier,
-    startDestination: String = Screen.Dashboard.route
+    startDestination: Screen = Screen.Dashboard
 ) {
     NavHost(
         navController = navController,
@@ -54,10 +52,10 @@ internal fun NavGraphBuilder.spendlyDestinations(
     onAddTransaction: (YearMonth?) -> Unit
 ) {
     // Dashboard (Home) Screen
-    page(Screen.Dashboard.route, width = R.dimen.page_width_two_columns) {
+    page<Screen.Dashboard>(R.dimen.page_width_two_columns) {
         DashboardFeatureEntry(
             onNavigateToBudgets = {
-                navController.navigate(Screen.BudgetList.route)
+                navController.navigate(Screen.BudgetList)
             },
             onNavigateToTransactions = { navController.openMain(Screen.AllTransactions) },
             onAddTransaction = onAddTransaction,
@@ -66,7 +64,7 @@ internal fun NavGraphBuilder.spendlyDestinations(
     }
 
     // All Transactions Screen (combined expenses and income)
-    page(Screen.AllTransactions.route) {
+    page<Screen.AllTransactions> {
         TransactionsFeatureEntry(
             onAddTransaction = { onAddTransaction(null) },
             onOpenTransaction = navController::openTransaction
@@ -74,55 +72,49 @@ internal fun NavGraphBuilder.spendlyDestinations(
     }
 
     // New expense or income
-    page(Screen.AddTransaction.route, Screen.AddTransaction.arguments, R.dimen.page_width_two_columns) { entry ->
+    page<Screen.AddTransaction>(R.dimen.page_width_two_columns) { entry ->
         AddTransactionFeatureEntry(onClose = { navController.close(entry) })
     }
 
-    page(
-        route = Screen.EditExpense.route,
-        arguments = listOf(navArgument(Screen.EditExpense.ARG_EXPENSE_ID) { type = NavType.LongType })
-    ) { entry -> EditTransactionFeatureEntry(TransactionType.EXPENSE, onClose = { navController.close(entry) }) }
+    page<Screen.EditExpense> { entry -> EditTransactionFeatureEntry(TransactionType.EXPENSE, onClose = { navController.close(entry) }) }
 
-    page(
-        route = Screen.EditIncome.route,
-        arguments = listOf(navArgument(Screen.EditIncome.ARG_INCOME_ID) { type = NavType.LongType })
-    ) { entry -> EditTransactionFeatureEntry(TransactionType.INCOME, onClose = { navController.close(entry) }) }
+    page<Screen.EditIncome> { entry -> EditTransactionFeatureEntry(TransactionType.INCOME, onClose = { navController.close(entry) }) }
 
     // Analytics Screen
-    page(Screen.Analytics.route, width = R.dimen.page_width_two_columns) {
+    page<Screen.Analytics>(R.dimen.page_width_two_columns) {
         AnalyticsScreen(onAddTransaction = onAddTransaction)
     }
 
     // Settings Screen
-    page(Screen.Settings.route) {
+    page<Screen.Settings> {
         SettingsScreen(
             SettingsLinks(
-                onAccounts = { navController.navigate(Screen.AccountList.route) },
-                onBudgets = { navController.navigate(Screen.BudgetList.route) },
-                onRecurring = { navController.navigate(Screen.RecurringTransactionList.route) },
-                onImportExport = { navController.navigate(Screen.DataManagement.route) },
-                onAbout = { navController.navigate(Screen.About.route) }
+                onAccounts = { navController.navigate(Screen.AccountList) },
+                onBudgets = { navController.navigate(Screen.BudgetList) },
+                onRecurring = { navController.navigate(Screen.RecurringTransactionList) },
+                onImportExport = { navController.navigate(Screen.DataManagement) },
+                onAbout = { navController.navigate(Screen.About) }
             )
         )
     }
 
-    page(Screen.About.route) { entry -> AboutScreen(onBack = { navController.close(entry) }) }
+    page<Screen.About> { entry -> AboutScreen(onBack = { navController.close(entry) }) }
 
-    page(Screen.AccountList.route) { entry -> AccountListScreen(onBack = { navController.close(entry) }) }
+    page<Screen.AccountList> { entry -> AccountListScreen(onBack = { navController.close(entry) }) }
 
-    page(Screen.BudgetList.route) { entry -> BudgetListScreen(onBack = { navController.close(entry) }) }
+    page<Screen.BudgetList> { entry -> BudgetListScreen(onBack = { navController.close(entry) }) }
 
-    page(Screen.RecurringTransactionList.route) { entry ->
+    page<Screen.RecurringTransactionList> { entry ->
         RecurringTransactionListScreen(onBack = { navController.close(entry) })
     }
 
-    page(Screen.DataManagement.route) { entry -> DataManagementScreen(onBack = { navController.close(entry) }) }
+    page<Screen.DataManagement> { entry -> DataManagementScreen(onBack = { navController.close(entry) }) }
 }
 
 /** Switches between main screens. Each keeps its place, and back always leads to the Dashboard. */
 internal fun NavHostController.openMain(screen: Screen) {
-    navigate(screen.route) {
-        popUpTo(Screen.Dashboard.route) { saveState = true }
+    navigate(screen) {
+        popUpTo<Screen.Dashboard> { saveState = true }
         launchSingleTop = true
         restoreState = true
     }
@@ -136,8 +128,8 @@ private fun NavHostController.close(entry: NavBackStackEntry) {
 private fun NavHostController.openTransaction(transaction: RecentTransaction) {
     navigate(
         when (transaction) {
-            is RecentTransaction.ExpenseTransaction -> Screen.EditExpense.createRoute(transaction.expense.id)
-            is RecentTransaction.IncomeTransaction -> Screen.EditIncome.createRoute(transaction.income.id)
+            is RecentTransaction.ExpenseTransaction -> Screen.EditExpense(transaction.expense.id)
+            is RecentTransaction.IncomeTransaction -> Screen.EditIncome(transaction.income.id)
         }
     )
 }
