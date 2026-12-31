@@ -1,17 +1,17 @@
 # Copilot Instructions - Spendly
 
 ## Project
-**Android expense tracker** (Kotlin + Jetpack Compose, offline-only)
+**Android expense tracker** (Kotlin + Jetpack Compose). The user's data stays on the phone.
 - Package: `dev.lanthoor.spendly`
-- Version: 0.9.2-beta (versionCode 92), DB v4
-- Min/Target SDK: 31/36
+- Version and SDK levels: see `app/build.gradle.kts`
+- Fuller notes: see `CLAUDE.md`
 
 ## Tech Stack
 - **UI:** Compose + Material 3 Adaptive Navigation
 - **DB:** Room
 - **DI:** Hilt
 - **Async:** WorkManager + Hilt Work
-- **Charts:** Custom Canvas (Pie/Line with tap interactions)
+- **Charts:** Custom Canvas
 - **Icons:** Phosphor Icons
 
 ## Architecture
@@ -23,13 +23,13 @@
 - `utils/`: Helpers (Currency, File, Image, SMS parsing)
 
 ## Key Constraints
-- **Offline-only** (no network/cloud/bank integration)
+- **No cloud or bank integration.** The only call the app makes to its own server is the Play Integrity check in release builds
 - **Currency:** INR only, stored as Long (paise) for precision
 - **Amounts:** Always Long (paise), never floating-point
 - **All I/O:** Use `Dispatchers.IO`
 
 ## Database
-- Version 4 (adds SMS timestamp indexes for dedup/history scan performance)
+- Version: `SpendlyDatabase.VERSION`
 - NO destructive migrations - always preserve data
 - Proper indexes on foreign keys
 
@@ -46,7 +46,7 @@
 ## Code Patterns
 - Flow-based reactive queries
 - State hoisted to ViewModels
-- Modal bottom sheets for add/edit
+- Full screens to add and edit transactions
 - Theme-aware colors with `adjustForTheme()`
 - Generic reusable components
 

@@ -1,8 +1,6 @@
 # Spendly - Development Plan
 
-**Current Version:** 0.9.2-beta (versionCode 92)
-**Database Version:** 4 (SMS timestamp indexes, established 2026-03-24)
-**Last Updated:** 2025-12-21
+> **Historical.** This is the plan from before 1.0, kept for the record and no longer updated (last changed December 2025). The phases marked pending or future are not a roadmap, and some have shipped since. What has shipped is in [CHANGELOG.md](CHANGELOG.md); how the app works today is in [CLAUDE.md](CLAUDE.md); the version is in `app/build.gradle.kts` and the database version in `SpendlyDatabase.VERSION`.
 
 ---
 

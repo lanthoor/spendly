@@ -1,6 +1,6 @@
 # Package Boundaries
 
-This document defines the architecture boundaries enforced during migration.
+This document defines the package boundaries that CI enforces.
 
 ## Scope
 
@@ -8,21 +8,20 @@ This document defines the architecture boundaries enforced during migration.
 - Source scope for checks: `app/src/main/java`
 - Enforcement entrypoint: `./gradlew checkArchitectureBoundaries`
 
-## Current package map (single-module target)
+## Package map
 
-This repository is currently organized in a package-first layout inside `:app`.
+The code is organised by package inside `:app`.
 
-- `app`: app shell and navigation wiring
-- `core/model`: shared stable value types
-- `core/ui`: shared UI formatting/extensions
-- `feature/*`: feature-facing API entrypoints used by app shell or other features
-- `ui/screens/*`: feature implementation internals (to be progressively moved under `feature/*`)
+- `core/*`: shared value types, formatting and the clock
+- `feature/*/api`: what one feature offers to the app shell or to another feature
+- `ui/screens/*`: feature implementation
+- `ui/navigation`: app-level wiring
 
 Contribution guidance:
 
 - Add new reusable feature entrypoints under `feature/<feature>/api`.
 - Keep cross-feature consumption through API packages, not internal implementation packages.
-- Prefer adding new shared types to `core/model` and shared UI helpers to `core/ui`.
+- Put new shared types in `core/model` and shared UI helpers in `core/ui`.
 
 ## Rules
 
@@ -45,8 +44,7 @@ Example:
 Example:
 
 - Forbidden: `ui.screens.transactions.*` importing `ui.screens.dashboard.RecentTransaction`
-- Allowed: `ui.screens.settings.*` importing `ui.screens.budgets.api.BudgetManagementScreen`
-- Allowed: `ui.screens.settings.*` importing `feature.budgets.api.BudgetFeatureEntry`
+- Allowed: `ui.screens.dashboard.*` importing from `feature.transactions.api`
 - Allowed: `ui.navigation.*` importing feature screens for app-level routing
 
 ### Rule 3: No new data/enum type declarations under `utils`
@@ -64,11 +62,7 @@ Example:
 - **Forbidden:** importing migrated ownership types/extensions from `utils` paths.
 - **Why:** ownership has moved to explicit `core/model` and `core/ui` packages.
 
-Current migrated paths:
-
-- `core.model.finance`: `IncomeSource`, `RecurringFrequency`, `TransactionType`, `AccountType`
-- `core.model.preferences`: `AppTheme`, `AppLanguage`, `YearType`, `TimePeriod`, `LockTimeout`
-- `core.ui.format`: `toDisplayString`, `toDisplayName`, `getDefaultIcon`, `getDisplayRange`, `getDateRange`, `displayNameRes`
+The migrated types are in `core/model` (`finance`, `preferences`) and `core/ui` (`format`).
 
 Example:
 
@@ -82,9 +76,7 @@ Current legacy violations are tracked in `config/architecture/boundary-baseline.
 - Regenerate baseline: `./gradlew generateArchitectureBoundaryBaseline`
 - Verify no new violations: `./gradlew checkArchitectureBoundaries`
 
-CI fails only on **new** violations compared to baseline. Existing baseline entries must be reduced over subsequent phases.
-
-Legacy compatibility shims from enum/extension migration have been removed.
+CI fails only on **new** violations compared to baseline.
 
 ## CI Integration
 
@@ -94,4 +86,4 @@ Legacy compatibility shims from enum/extension migration have been removed.
 ## Ownership Notes
 
 - Boundary rules are introduced in warning-to-enforcement style through baseline control.
-- Tightening/removal of baseline entries happens incrementally in later architecture phases.
+- Remove a baseline entry when the code behind it is fixed.
