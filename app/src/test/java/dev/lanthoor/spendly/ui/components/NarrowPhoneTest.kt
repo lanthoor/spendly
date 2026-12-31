@@ -29,7 +29,7 @@ class NarrowPhoneTest : ScreenTest() {
         val layout = layoutOf(text(MainDestination.TRANSACTIONS.label))
         // It was about 7sp
         val size = layout.layoutInput.style.fontSize.value
-        assertTrue("$size", size >= 11f)
+        assertTrue("$size", size >= 12f)
         assertTrue(layout.size.width > 0 && !layout.didOverflowWidth)
     }
 
@@ -52,6 +52,17 @@ class NarrowPhoneTest : ScreenTest() {
         sees(name)
 
         assertTrue(!layoutOf(name).hasVisualOverflow)
+    }
+
+    @Test
+    fun choicesTooLongToSitSideBySide_areStackedInsteadOfShrunk() {
+        val names = listOf("Everything received", "Everything spent", "Everything left")
+        show { SegmentedControl(names, names.first(), {}, { it }) }
+
+        val first = compose.onNodeWithText(names[0]).getUnclippedBoundsInRoot()
+        val second = compose.onNodeWithText(names[1]).getUnclippedBoundsInRoot()
+        assertTrue("$first $second", second.top >= first.bottom)
+        assertTrue(layoutOf(names[0]).layoutInput.style.fontSize.value >= 14f)
     }
 
     private fun layoutOf(words: String): TextLayoutResult {

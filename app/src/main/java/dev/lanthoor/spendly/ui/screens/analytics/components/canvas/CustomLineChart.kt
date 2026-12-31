@@ -22,10 +22,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.ui.format.formatMonthName
 import dev.lanthoor.spendly.core.ui.format.formatRupees
@@ -68,7 +66,7 @@ internal fun CustomLineChart(
     val colors = TrendLine.entries.map { it.color() }
     val gridColor = MaterialTheme.colorScheme.outline
     val ringColor = MaterialTheme.colorScheme.onSurface
-    val textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+    val textStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
 

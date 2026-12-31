@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -42,8 +43,13 @@ import dev.lanthoor.spendly.ui.theme.spendlyColors
 val CardShape = RoundedCornerShape(20.dp)
 private val SMALLEST_AMOUNT = 8.sp
 
-/** For short labels that must fit a fixed width. Only reached with the largest font settings. */
-internal val SMALLEST_LABEL = 6.sp
+/**
+ * As small as a label may get to fit a fixed width: never smaller on screen than 12sp is at the normal
+ * text size. Amounts, which can't wrap, may go smaller.
+ */
+internal val smallestLabel: TextUnit
+    @Composable get() = with(LocalDensity.current) { SMALLEST_LABEL_HEIGHT.toSp() }
+private val SMALLEST_LABEL_HEIGHT = 12.dp
 
 /** The white (or deep indigo) rounded card most content sits on. */
 @Composable

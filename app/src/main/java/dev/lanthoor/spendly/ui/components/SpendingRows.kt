@@ -119,7 +119,7 @@ fun CategoryChangeRow(
     val scheme = MaterialTheme.colorScheme
     val difference = change.difference
     val changeText = @Composable {
-        FittedText(
+        Text(
             text = when {
                 difference == 0L -> sameText
                 difference > 0 -> stringResource(R.string.spent_more, formatRupees(difference))

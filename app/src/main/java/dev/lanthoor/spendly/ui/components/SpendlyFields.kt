@@ -402,7 +402,7 @@ fun <T> SegmentedControl(
     isStacked: Boolean = false
 ) {
     val colors = MaterialTheme.spendlyColors
-    val track = modifier
+    val track = Modifier
         .fillMaxWidth()
         .background(
             if (surface == FieldSurface.SHEET) colors.segmentTrackInSheet else colors.segmentTrack,
@@ -432,19 +432,23 @@ fun <T> SegmentedControl(
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
-                    smallest = SMALLEST_LABEL
+                    smallest = smallestLabel
                 )
             }
     }
-    if (isStacked) {
-        Column(track) { options.forEach { segment(it, Modifier.fillMaxWidth().heightIn(min = 48.dp)) } }
-    } else {
-        Row(track.height(48.dp)) { options.forEach { segment(it, Modifier.weight(1f).fillMaxHeight()) } }
+    val labels = options.map { label(it) }
+    BoxWithConstraints(modifier) {
+        // Stacked where a name would otherwise have to get too small to read
+        if (isStacked || !segmentsFitBeside(labels, maxWidth)) {
+            Column(track) { options.forEach { segment(it, Modifier.fillMaxWidth().heightIn(min = 48.dp)) } }
+        } else {
+            Row(track.height(48.dp)) { options.forEach { segment(it, Modifier.weight(1f).fillMaxHeight()) } }
+        }
     }
 }
 
 /** How much wider than its room a segment's name may be, and shrink to fit, before segments are stacked. */
-private const val MOST_SHRINKING = 1.35f
+private const val MOST_SHRINKING = 14f / 12f
 private val SegmentPadding = 20.dp
 
 /** Whether [labels] can sit side by side in [width] and still be close to their full size. */

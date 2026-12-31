@@ -135,7 +135,8 @@ private fun MonthCell(
             text = formatShortMonth(month),
             style = MaterialTheme.typography.titleSmall,
             color = if (isSelected) scheme.onPrimary else scheme.onSurface,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            smallest = smallestLabel
         )
     }
 }
