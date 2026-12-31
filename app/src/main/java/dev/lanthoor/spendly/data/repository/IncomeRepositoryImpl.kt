@@ -73,16 +73,6 @@ class IncomeRepositoryImpl @Inject constructor(
         }
     }
 
-    override fun getRecurringIncome(): Flow<List<Income>> {
-        return incomeDao.getAllIncome().map { entities ->
-            entities.filter { it.isRecurring }.map { incomeFrom(it) }
-        }
-    }
-
-    override fun getTotalIncomeInRange(startDate: Long, endDate: Long): Flow<Long> {
-        return incomeDao.getTotalIncomeByDateRange(startDate, endDate).map { it ?: 0L }
-    }
-
     override fun getTotalIncomeBySource(
         source: IncomeSource,
         startDate: Long,

@@ -55,13 +55,6 @@ class RecurringTransactionRepositoryImpl @Inject constructor(
         }
     }
 
-    override fun getRecurringTransactionsByFrequency(frequency: String): Flow<List<RecurringTransaction>> {
-        // Filter in memory since DAO doesn't have this query
-        return getAllRecurringTransactions().map { transactions ->
-            transactions.filter { it.frequency.equals(frequency, ignoreCase = true) }
-        }
-    }
-
     // Entity to Domain Model mapping
 
     private fun modelFrom(entity: RecurringTransactionEntity): RecurringTransaction {

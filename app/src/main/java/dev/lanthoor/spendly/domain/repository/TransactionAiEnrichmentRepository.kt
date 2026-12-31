@@ -7,8 +7,6 @@ import dev.lanthoor.spendly.domain.model.TransactionAiEnrichmentUpdate
 import kotlinx.coroutines.flow.Flow
 
 interface TransactionAiEnrichmentRepository {
-    suspend fun upsert(entry: TransactionAiEnrichment)
-
     suspend fun upsertPending(
         transactionType: TransactionType,
         transactionId: Long,

@@ -5,7 +5,6 @@ import dev.lanthoor.spendly.data.local.entities.BudgetEntity
 import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.domain.repository.BudgetRepository
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -47,11 +46,6 @@ class BudgetRepositoryImpl @Inject constructor(
         return budgetDao.getOverallBudget(month, year).map { it?.toDomainModel() }
     }
 
-    override fun getCategoryBudget(categoryId: Long, month: Int, year: Int): Flow<Budget?> {
-        return budgetDao.getBudgetByCategoryAndMonth(categoryId, month, year)
-            .map { it?.toDomainModel() }
-    }
-
     override suspend fun markNotification75Sent(budgetId: Long) {
         budgetDao.updateNotification75Sent(budgetId, true)
     }
@@ -62,13 +56,6 @@ class BudgetRepositoryImpl @Inject constructor(
 
     override suspend fun resetMonthlyNotificationFlags() {
         budgetDao.resetAllNotificationFlags()
-    }
-
-    override suspend fun getBudgetProgress(budgetId: Long, currentSpent: Long): Float {
-        val budget = budgetDao.getBudgetById(budgetId).first()
-        return budget?.let {
-            it.toDomainModel().calculateProgress(currentSpent)
-        } ?: 0f
     }
 
     private fun BudgetEntity.toDomainModel(): Budget {

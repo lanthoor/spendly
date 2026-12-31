@@ -36,7 +36,6 @@ object DatabaseModule {
      * - Version 1 is the baseline (established 2025-12-14)
      * - Future schema changes MUST include proper migration logic
      * - No destructive migrations - all user data is preserved
-     * - See MIGRATIONS.md for detailed migration guide
      *
      * **Security Features**:
      * - Foreign key constraints explicitly enabled

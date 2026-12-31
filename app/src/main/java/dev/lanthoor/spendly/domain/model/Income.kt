@@ -1,6 +1,5 @@
 package dev.lanthoor.spendly.domain.model
 
-import dev.lanthoor.spendly.utils.CurrencyUtils
 import dev.lanthoor.spendly.core.model.finance.IncomeSource
 
 /**
@@ -28,29 +27,8 @@ data class Income(
     val isFromSms: Boolean get() = smsBody != null
 
     /**
-     * Converts paise amount to rupees (Double).
-     * @return Amount in rupees (e.g., 10050 paise = 100.50 rupees)
-     */
-    fun fromPaise(): Double = amount / 100.0
-
-    /**
-     * Formats the amount as a display string in INR format.
-     * @return Formatted string (e.g., "₹100.50")
-     */
-    fun displayAmount(): String = CurrencyUtils.formatPaise(amount)
-
-    /**
      * Checks if this income is a refund linked to an expense.
      * @return true if linkedExpenseId is not null
      */
     fun isRefund(): Boolean = linkedExpenseId != null
-
-    companion object {
-        /**
-         * Converts rupees string to paise (Long).
-         * @param rupeesString Amount in rupees as string
-         * @return Amount in paise
-         */
-        fun toPaise(rupeesString: String): Long = CurrencyUtils.parseRupeesToPaise(rupeesString)
-    }
 }

@@ -1,7 +1,5 @@
 package dev.lanthoor.spendly.domain.model
 
-import dev.lanthoor.spendly.utils.CurrencyUtils
-
 /**
  * Domain model representing a monthly budget.
  * Supports both category-specific and overall budgets.
@@ -16,12 +14,6 @@ data class Budget(
     val notification75Sent: Boolean = false,
     val notification100Sent: Boolean = false
 ) {
-    /**
-     * Formats the amount as a display string in INR format.
-     * @return Formatted string (e.g., "₹5,000.00")
-     */
-    fun displayAmount(): String = CurrencyUtils.formatPaise(amount)
-
     /**
      * Checks if this is an overall budget (not category-specific).
      * @return true if categoryId is null
@@ -56,16 +48,4 @@ data class Budget(
      */
     fun shouldNotify100(spent: Long): Boolean =
         !notification100Sent && calculateProgress(spent) >= 100f
-
-    companion object {
-        /**
-         * Budget alert threshold for 75% notification.
-         */
-        const val ALERT_THRESHOLD_75 = 75f
-
-        /**
-         * Budget alert threshold for 100% notification.
-         */
-        const val ALERT_THRESHOLD_100 = 100f
-    }
 }

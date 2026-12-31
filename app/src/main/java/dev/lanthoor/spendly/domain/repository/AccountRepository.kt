@@ -93,11 +93,4 @@ interface AccountRepository {
      * @return true if the name is unique
      */
     suspend fun isAccountNameUnique(name: String, excludeId: Long? = null): Boolean
-
-    /**
-     * Gets the count of transactions associated with an account.
-     * @param accountId The account ID
-     * @return Pair of (expense count, income count)
-     */
-    suspend fun getTransactionCount(accountId: Long): Pair<Int, Int>
 }

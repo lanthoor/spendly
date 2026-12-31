@@ -68,33 +68,6 @@ interface ExpenseRepository {
      */
     fun getExpensesByAccount(accountId: Long): Flow<List<Expense>>
 
-    // Aggregations (returns amounts in paise)
-
-    /**
-     * Calculates total spent within a date range.
-     * @param startDate Start date timestamp (inclusive)
-     * @param endDate End date timestamp (inclusive)
-     * @return Flow emitting total amount spent in paise
-     */
-    fun getTotalSpentInRange(startDate: Long, endDate: Long): Flow<Long>
-
-    /**
-     * Calculates total spent for a specific category within a date range.
-     * @param categoryId The category ID
-     * @param startDate Start date timestamp (inclusive)
-     * @param endDate End date timestamp (inclusive)
-     * @return Flow emitting total amount spent in paise
-     */
-    fun getTotalSpentByCategory(categoryId: Long, startDate: Long, endDate: Long): Flow<Long>
-
-    /**
-     * Gets spending breakdown by category within a date range.
-     * @param startDate Start date timestamp (inclusive)
-     * @param endDate End date timestamp (inclusive)
-     * @return Flow emitting map of category ID to total spent (in paise)
-     */
-    fun getCategorySpendingBreakdown(startDate: Long, endDate: Long): Flow<Map<Long, Long>>
-
     // Recent transactions
 
     /**

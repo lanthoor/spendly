@@ -32,11 +32,7 @@ class AppLockViewModel @Inject constructor(
      */
     private val _hasScreenLock = MutableStateFlow(screenLock.hasScreenLock())
 
-    /**
-     * Whether app lock is enabled in settings.
-     */
     private val _isLockEnabled = MutableStateFlow<Boolean?>(null)
-    val isLockEnabled: StateFlow<Boolean?> = _isLockEnabled
 
     /**
      * Current lock timeout setting.

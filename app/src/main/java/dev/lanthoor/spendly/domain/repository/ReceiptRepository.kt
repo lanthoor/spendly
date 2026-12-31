@@ -23,12 +23,6 @@ interface ReceiptRepository {
     suspend fun deleteReceipt(receipt: Receipt)
 
     /**
-     * Deletes a receipt by its ID.
-     * @param receiptId The receipt ID
-     */
-    suspend fun deleteReceiptById(receiptId: Long)
-
-    /**
      * Retrieves all receipts for a specific expense.
      * @param expenseId The expense ID
      * @return Flow emitting list of receipts

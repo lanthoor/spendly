@@ -104,12 +104,6 @@ class AccountRepositoryImpl @Inject constructor(
         return false
     }
 
-    override suspend fun getTransactionCount(accountId: Long): Pair<Int, Int> {
-        val expenseCount = accountDao.getExpenseCountByAccount(accountId)
-        val incomeCount = accountDao.getIncomeCountByAccount(accountId)
-        return Pair(expenseCount, incomeCount)
-    }
-
     // Entity to Domain Model mapping
 
     private fun AccountEntity.toDomainModel(): Account {

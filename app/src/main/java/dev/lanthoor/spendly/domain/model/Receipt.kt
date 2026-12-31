@@ -20,18 +20,6 @@ data class Receipt(
      */
     fun isImage(): Boolean = fileType.uppercase(Locale.ROOT) in listOf("JPG", "JPEG", "PNG", "WEBP")
 
-    /**
-     * Checks if the receipt file is a PDF.
-     * @return true if fileType is PDF
-     */
-    fun isPdf(): Boolean = fileType == "PDF"
-
-    /**
-     * Converts file size from bytes to megabytes.
-     * @return File size in MB (e.g., 2097152 bytes = 2.0 MB)
-     */
-    fun fileSizeMB(): Double = fileSizeBytes / (1024.0 * 1024.0)
-
     companion object {
         /**
          * Maximum allowed file size in bytes (5MB).

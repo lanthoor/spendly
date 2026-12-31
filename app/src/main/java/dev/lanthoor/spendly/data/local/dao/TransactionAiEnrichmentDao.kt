@@ -65,23 +65,6 @@ interface TransactionAiEnrichmentDao {
         """
         SELECT * FROM transaction_ai_enrichment
         WHERE status IN (:statuses)
-          AND transaction_type = :transactionType
-          AND transaction_id IN (:transactionIds)
-        ORDER BY modified_at ASC
-        LIMIT :limit
-        """
-    )
-    suspend fun getByStatusesForTransactions(
-        statuses: List<String>,
-        transactionType: String,
-        transactionIds: List<Long>,
-        limit: Int
-    ): List<TransactionAiEnrichmentEntity>
-
-    @Query(
-        """
-        SELECT * FROM transaction_ai_enrichment
-        WHERE status IN (:statuses)
           AND (
             (transaction_type = 'EXPENSE' AND transaction_id IN (:expenseIds))
             OR
@@ -97,9 +80,6 @@ interface TransactionAiEnrichmentDao {
         incomeIds: List<Long>,
         limit: Int
     ): List<TransactionAiEnrichmentEntity>
-
-    @Query("SELECT COUNT(*) FROM transaction_ai_enrichment WHERE status = :status")
-    suspend fun countByStatus(status: String): Int
 
     @Query("SELECT * FROM transaction_ai_enrichment ORDER BY modified_at DESC")
     suspend fun getAllSnapshot(): List<TransactionAiEnrichmentEntity>

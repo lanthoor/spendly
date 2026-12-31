@@ -61,15 +61,6 @@ interface BudgetRepository {
      */
     fun getOverallBudget(month: Int, year: Int): Flow<Budget?>
 
-    /**
-     * Retrieves the budget for a specific category in a given month and year.
-     * @param categoryId The category ID
-     * @param month The month (1-12)
-     * @param year The year (e.g., 2025)
-     * @return Flow emitting the category budget or null if not found
-     */
-    fun getCategoryBudget(categoryId: Long, month: Int, year: Int): Flow<Budget?>
-
     // Notification tracking
 
     /**
@@ -89,14 +80,4 @@ interface BudgetRepository {
      * Should be called on the first day of each month.
      */
     suspend fun resetMonthlyNotificationFlags()
-
-    // Budget vs actual calculation
-
-    /**
-     * Calculates the budget progress percentage.
-     * @param budgetId The budget ID
-     * @param currentSpent Current amount spent in paise
-     * @return Progress percentage (0.0 to 100.0+)
-     */
-    suspend fun getBudgetProgress(budgetId: Long, currentSpent: Long): Float
 }

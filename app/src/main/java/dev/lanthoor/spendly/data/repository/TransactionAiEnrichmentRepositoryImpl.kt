@@ -21,10 +21,6 @@ class TransactionAiEnrichmentRepositoryImpl @Inject constructor(
     private val dao: TransactionAiEnrichmentDao
 ) : TransactionAiEnrichmentRepository {
 
-    override suspend fun upsert(entry: TransactionAiEnrichment) {
-        dao.insert(entry.toEntity())
-    }
-
     override suspend fun upsertPending(
         transactionType: TransactionType,
         transactionId: Long,
