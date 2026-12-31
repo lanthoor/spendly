@@ -127,7 +127,7 @@ private fun MonthCell(
             .heightIn(min = 52.dp)
             .padding(vertical = 4.dp)
             .background(if (isSelected) scheme.primary else scheme.surface, shape)
-            .border(1.dp, if (isSelected) scheme.primary else scheme.outlineVariant, shape)
+            .border(1.dp, if (isSelected) scheme.primary else scheme.outline, shape)
             .heightIn(min = 44.dp),
         contentAlignment = Alignment.Center
     ) {

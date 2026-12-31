@@ -27,7 +27,7 @@ internal data class Tones(
     val primary: Color,
     val hero: Color,
     /** The line for the month before in a chart. */
-    val previousLine: Color = text.mix(surface, 0.55),
+    val previousLine: Color = text.mix(surface, 0.48),
     /** The dots of the cards that are not showing. */
     val inactiveDot: Color = text.mix(background, 0.45)
 )
@@ -77,7 +77,7 @@ private val Indigo = palette(
     dark = listOf(0xFF0F1122, 0xFF1B1F38, 0xFFE9EBFA, 0xFFA5AACB, 0xFFAAB6FF)
 ).run {
     copy(
-        light = light.copy(previousLine = Color(0xFF979AAD), inactiveDot = Color(0xFF7D81A0)),
+        light = light.copy(previousLine = Color(0xFF898CA0), inactiveDot = Color(0xFF7D81A0)),
         dark = dark.copy(previousLine = Color(0xFF7A7D92), inactiveDot = Color(0xFF878AA0))
     )
 }
@@ -196,7 +196,7 @@ private fun Palette.lightColors(): ThemeColors {
         noticeTitle = Color(0xFF6B4C05),
         noticeBody = Color(0xFF5C4A1D),
         noticeButton = Color(0xFF4A3808),
-        noticeOutline = Color(0xFFA98A3B),
+        noticeOutline = Color(0xFF9C7F36),
         dangerTile = dangerTile,
         successTile = Color(0xFFDFF1E4),
         previousLine = tones.previousLine,

@@ -68,10 +68,10 @@ class PaletteTest {
             spendly.noticeTitle to 0xFF6B4C05,
             spendly.noticeBody to 0xFF5C4A1D,
             spendly.noticeButton to 0xFF4A3808,
-            spendly.noticeOutline to 0xFFA98A3B,
+            spendly.noticeOutline to 0xFF9C7F36,
             spendly.dangerTile to 0xFFFBE6E0,
             spendly.successTile to 0xFFDFF1E4,
-            spendly.previousLine to 0xFF979AAD,
+            spendly.previousLine to 0xFF898CA0,
             spendly.budgetLine to 0xFFA9823A,
             spendly.budgetLabel to 0xFF7A5A14,
             spendly.inactiveDot to 0xFF7D81A0,
@@ -200,5 +200,27 @@ class PaletteTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun `outlines and lines that carry meaning can be seen in every scheme`() {
+        val faint = AppColorScheme.entries.flatMap { scheme ->
+            listOf(false, true).flatMap { isDark ->
+                val material = scheme.colors(isDark).material
+                val extra = scheme.colors(isDark).spendly
+                listOf(
+                    "outline on background" to (material.outline to material.background),
+                    "outline on surface" to (material.outline to material.surface),
+                    "previous line" to (extra.previousLine to material.surface),
+                    "budget line" to (extra.budgetLine to material.surface),
+                    "inactive dot" to (extra.inactiveDot to material.background),
+                    "notice outline" to (extra.noticeOutline to extra.notice)
+                ).mapNotNull { (name, pair) ->
+                    val ratio = contrastRatio(pair.first, pair.second)
+                    "$scheme dark=$isDark $name is $ratio".takeIf { ratio < 3f }
+                }
+            }
+        }
+        assertEquals(emptyList<String>(), faint)
     }
 }
