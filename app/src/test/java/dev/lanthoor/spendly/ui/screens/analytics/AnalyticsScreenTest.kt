@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.core.ui.format.formatMonthName
 import dev.lanthoor.spendly.core.ui.format.formatMonthYear
 import dev.lanthoor.spendly.core.ui.format.startMillis
 import dev.lanthoor.spendly.domain.model.Budget
@@ -141,6 +142,8 @@ class AnalyticsScreenTest : ScreenTest() {
 
         compose.onNodeWithContentDescription(text(R.string.cd_previous_month)).performClick()
         sees(text(R.string.total_spent_in, "₹300", formatMonthYear(before)))
+        sees(formatMonthName(before))
+        doesNotSee(text(R.string.label_month))
         doesNotSee(text(R.string.total_spent_month, "₹300"))
 
         compose.onNodeWithContentDescription(text(R.string.cd_previous_month)).performClick()

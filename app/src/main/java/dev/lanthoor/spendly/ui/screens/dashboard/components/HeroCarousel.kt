@@ -49,7 +49,8 @@ private const val YEARS_IN_CENTURY = 100
 /** The race grows with the card up to here, which is wider than a phone held upright gives it. */
 private val RACE_MAX_WIDTH = 420.dp
 
-private data class HeroCard(val title: String, val subtitle: String, val totals: PeriodTotals)
+/** [subtitle] says what the card covers, where [title] doesn't already. */
+private data class HeroCard(val title: String, val subtitle: String?, val totals: PeriodTotals)
 
 /** Month, calendar year and financial year as full-width cards, with a dash and dots underneath. */
 @Composable
@@ -62,11 +63,8 @@ fun HeroCarousel(overview: DashboardOverview, month: YearMonth, modifier: Modifi
     val cards = listOf(
         HeroCard(
             title = formatMonthYear(month),
-            subtitle = if (month == AppClock.thisMonth()) {
-                stringResource(R.string.label_this_month)
-            } else {
-                stringResource(R.string.label_month)
-            },
+            // Any other month is already named by the title
+            subtitle = if (month == AppClock.thisMonth()) stringResource(R.string.label_this_month) else null,
             totals = overview.month
         ),
         HeroCard(month.year.toString(), stringResource(R.string.label_calendar_year), overview.calendarYear),
@@ -88,7 +86,7 @@ fun HeroCarousel(overview: DashboardOverview, month: YearMonth, modifier: Modifi
             cards.forEachIndexed { index, card ->
                 PageDot(
                     isCurrent = index == pagerState.currentPage,
-                    label = stringResource(R.string.cd_show_card, "${card.title}, ${card.subtitle}"),
+                    label = stringResource(R.string.cd_show_card, listOfNotNull(card.title, card.subtitle).joinToString()),
                     onClick = { scope.launch { pagerState.animateScrollToPage(index) } }
                 )
             }
@@ -140,12 +138,14 @@ private fun HeroCardView(card: HeroCard, isActive: Boolean) {
                     .padding(end = 8.dp)
                     .semantics { heading() }
             )
-            Text(
-                text = card.subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.heroSecondary,
-                modifier = Modifier.align(Alignment.CenterVertically)
-            )
+            card.subtitle?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.heroSecondary,
+                    modifier = Modifier.align(Alignment.CenterVertically)
+                )
+            }
         }
         Column(Modifier.semantics(mergeDescendants = true) { }) {
             FlowRow(

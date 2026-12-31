@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.finance.BudgetWithProgress
 import dev.lanthoor.spendly.core.model.finance.RecentTransaction
+import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.core.ui.format.formatMonthName
 import dev.lanthoor.spendly.core.ui.format.formatMonthYear
 import dev.lanthoor.spendly.core.ui.format.formatRupees
@@ -140,7 +141,11 @@ fun TopSpendingCard(
         Column(verticalArrangement = RowGap) {
             if (changes.isEmpty()) {
                 Text(
-                    text = stringResource(R.string.msg_nothing_spent),
+                    text = if (month == AppClock.thisMonth()) {
+                        stringResource(R.string.msg_nothing_spent)
+                    } else {
+                        stringResource(R.string.msg_nothing_spent_in, formatMonthYear(month))
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

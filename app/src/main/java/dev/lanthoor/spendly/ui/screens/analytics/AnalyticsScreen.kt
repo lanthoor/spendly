@@ -57,14 +57,18 @@ fun AnalyticsScreen(onAddTransaction: (YearMonth?) -> Unit, viewModel: Analytics
             .fillMaxSize()
             .statusBarsPadding()
     ) {
-    val labels = AnalyticsPeriod.entries.map { it.label() }
+    // A month other than this one goes by its name
+    val otherMonth = (state as? AnalyticsUiState.Success)?.let { shownMonth(it.result) }
+        ?.takeIf { it != AppClock.thisMonth() }
+        ?.let { formatMonthName(it) }
+    val labels = AnalyticsPeriod.entries.map { it.label(otherMonth) }
     val isStacked = !segmentsFitBeside(labels, maxWidth - SIDE_SPACE * 4)
     val periods: @Composable (Modifier) -> Unit = { modifier ->
         SegmentedControl(
             options = AnalyticsPeriod.entries,
             selected = period,
             onSelect = viewModel::selectPeriod,
-            label = { it.label() },
+            label = { it.label(otherMonth) },
             modifier = modifier.padding(top = 12.dp, bottom = 8.dp),
             isStacked = isStacked
         )
@@ -150,13 +154,11 @@ private fun Comparison(
 }
 
 @Composable
-private fun AnalyticsPeriod.label(): String = stringResource(
-    when (this) {
-        AnalyticsPeriod.MONTH -> R.string.label_month
-        AnalyticsPeriod.CALENDAR_YEAR -> R.string.label_calendar_year
-        AnalyticsPeriod.FINANCIAL_YEAR -> R.string.label_financial_year
-    }
-)
+private fun AnalyticsPeriod.label(otherMonth: String?): String = when (this) {
+    AnalyticsPeriod.MONTH -> otherMonth ?: stringResource(R.string.label_month)
+    AnalyticsPeriod.CALENDAR_YEAR -> stringResource(R.string.label_calendar_year)
+    AnalyticsPeriod.FINANCIAL_YEAR -> stringResource(R.string.label_financial_year)
+}
 
 @Composable
 private fun Inset(content: @Composable () -> Unit) = Box(Modifier.padding(horizontal = SIDE_SPACE)) { content() }
