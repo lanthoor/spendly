@@ -81,6 +81,8 @@ fun SecondaryButton(
         shape = ButtonShape,
         contentPadding = ButtonPadding,
         border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+        // The default is the grey of secondary text, which reads as switched off
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
         modifier = modifier.heightIn(min = 48.dp)
     ) {
         Text(text = text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
