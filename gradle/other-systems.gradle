@@ -1,0 +1,16 @@
+// Used only when the checksums in verification-metadata.xml are written again (see CLAUDE.md).
+// aapt2 is a different file on each system and a build only asks for its own, so this asks for all
+// of them, at the versions already written down.
+projectsEvaluated {
+    def app = rootProject.findProject(':app')
+    if (app == null) return
+    def written = rootProject.file('gradle/verification-metadata.xml').text
+    def versions = (written =~ /name="aapt2" version="([^"]+)"/).collect { it[1] }
+    def files = versions.collectMany { version ->
+        ['linux', 'osx', 'windows'].collect { system ->
+            app.configurations.detachedConfiguration(
+                app.dependencies.create("com.android.tools.build:aapt2:$version:$system@jar"))
+        }
+    }
+    app.tasks.register('resolveOtherSystems') { doLast { files.each { it.files } } }
+}
