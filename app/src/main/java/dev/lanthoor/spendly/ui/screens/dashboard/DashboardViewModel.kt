@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.ui.screens.dashboard
 
+import dev.lanthoor.spendly.di.DefaultDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -43,7 +45,8 @@ class DashboardViewModel @Inject constructor(
     private val categoryRepository: CategoryRepository,
     private val accountRepository: AccountRepository,
     private val budgetRepository: BudgetRepository,
-    private val buildDashboardSummaryUseCase: BuildDashboardSummaryUseCase
+    private val buildDashboardSummaryUseCase: BuildDashboardSummaryUseCase,
+    @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
 
     // Selected month state (default to current month)
@@ -66,7 +69,7 @@ class DashboardViewModel @Inject constructor(
     // Combined dashboard state
     val dashboardState: StateFlow<DashboardUiState> = refreshCount.flatMapLatest { buildState() }
         // Loading and sorting every record would hold up the screen
-        .flowOn(Dispatchers.Default)
+        .flowOn(defaultDispatcher)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),

@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.ui.screens.settings
 
+import dev.lanthoor.spendly.di.DefaultDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -50,7 +52,8 @@ class SettingsViewModel @Inject constructor(
     recurringRepository: RecurringTransactionRepository,
     private val buildBudgetList: BuildBudgetListStateUseCase,
     private val screenLock: ScreenLockRepository,
-    private val smsScanner: SmsScanner
+    private val smsScanner: SmsScanner,
+    @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
     private val _hasScreenLock = MutableStateFlow(screenLock.hasScreenLock())
 
@@ -88,7 +91,7 @@ class SettingsViewModel @Inject constructor(
         summary
     }.catch { emit(null) }
         // Loading and sorting every record would hold up the screen
-        .flowOn(Dispatchers.Default)
+        .flowOn(defaultDispatcher)
         .asState(null)
 
     fun setTheme(theme: AppTheme) {

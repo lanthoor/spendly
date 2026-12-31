@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.workers
 
+import dev.lanthoor.spendly.di.IoDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.ContentResolver
@@ -56,7 +58,8 @@ class HistoricalSmsScanWorker @AssistedInject constructor(
     private val accountRepository: AccountRepository,
     private val preferencesRepository: PreferencesRepository,
     private val enrichSmsTransactionsUseCase: EnrichSmsTransactionsUseCase,
-    private val smsImportFilter: SmsImportFilter
+    private val smsImportFilter: SmsImportFilter,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : CoroutineWorker(appContext, workerParams) {
 
     companion object {
@@ -68,7 +71,7 @@ class HistoricalSmsScanWorker @AssistedInject constructor(
         const val ACTION_RESUME = "dev.lanthoor.spendly.ACTION_RESUME_SMS_SCAN"
     }
 
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+    override suspend fun doWork(): Result = withContext(ioDispatcher) {
         try {
             // Build foreground notification
             setForegroundAsync(createForegroundInfo(0, 0))

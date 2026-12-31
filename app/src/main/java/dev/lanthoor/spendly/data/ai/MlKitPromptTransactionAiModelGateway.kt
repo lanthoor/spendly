@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.data.ai
 
+import dev.lanthoor.spendly.di.IoDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
 import android.util.Log
 import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.common.FeatureStatus
@@ -10,7 +12,6 @@ import dev.lanthoor.spendly.domain.model.ai.AiGenerationResult
 import dev.lanthoor.spendly.domain.model.ai.AiModelAvailabilityResult
 import dev.lanthoor.spendly.domain.repository.TransactionAiModelGateway
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -20,12 +21,14 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class MlKitPromptTransactionAiModelGateway @Inject constructor() : TransactionAiModelGateway {
+class MlKitPromptTransactionAiModelGateway @Inject constructor(
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher
+) : TransactionAiModelGateway {
     companion object {
         private const val TAG = "MlKitAiGateway"
     }
 
-    private val gatewayScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val gatewayScope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val downloadMutex = Mutex()
     @Volatile
     private var isDownloadInProgress: Boolean = false

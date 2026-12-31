@@ -10,6 +10,9 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.lanthoor.spendly.data.local.settingsDataStore
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import javax.inject.Singleton
 
 /**
@@ -34,7 +37,7 @@ object DataStoreModule {
      */
     @Provides
     @Singleton
-    fun provideDataStore(@ApplicationContext context: Context): DataStore<Preferences> {
-        return settingsDataStore { context.preferencesDataStoreFile(SETTINGS_DATASTORE) }
+    fun provideDataStore(@ApplicationContext context: Context, @IoDispatcher ioDispatcher: CoroutineDispatcher): DataStore<Preferences> {
+        return settingsDataStore(CoroutineScope(ioDispatcher + SupervisorJob())) { context.preferencesDataStoreFile(SETTINGS_DATASTORE) }
     }
 }

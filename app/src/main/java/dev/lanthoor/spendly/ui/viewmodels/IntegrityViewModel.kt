@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.ui.viewmodels
 
+import dev.lanthoor.spendly.di.IoDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -17,6 +19,7 @@ import javax.inject.Inject
 @HiltViewModel
 class IntegrityViewModel @Inject constructor(
     private val repository: PlayIntegrityRepository,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
 
     private val _verdict = MutableStateFlow<IntegrityVerdict>(IntegrityVerdict.Unknown)
@@ -29,7 +32,7 @@ class IntegrityViewModel @Inject constructor(
     fun checkIntegrity() {
         viewModelScope.launch {
             _verdict.value = try {
-                withContext(Dispatchers.IO) {
+                withContext(ioDispatcher) {
                     repository.checkIntegrity()
                 }
             } catch (_: IntegrityUnavailableException) {

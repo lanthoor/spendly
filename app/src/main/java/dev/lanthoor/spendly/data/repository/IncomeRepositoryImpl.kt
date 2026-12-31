@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.data.repository
 
+import dev.lanthoor.spendly.di.IoDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
 import android.util.Log
 import dev.lanthoor.spendly.data.local.dao.IncomeDao
 import dev.lanthoor.spendly.data.local.entities.IncomeEntity
@@ -15,7 +17,8 @@ import javax.inject.Singleton
 
 @Singleton
 class IncomeRepositoryImpl @Inject constructor(
-    private val incomeDao: IncomeDao
+    private val incomeDao: IncomeDao,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : IncomeRepository {
 
     override suspend fun insertIncome(income: Income): Long {
@@ -30,7 +33,7 @@ class IncomeRepositoryImpl @Inject constructor(
         incomeDao.setSmsReviewed(id, reviewed)
     }
 
-    override suspend fun deleteIncome(income: Income) = withContext(Dispatchers.IO) {
+    override suspend fun deleteIncome(income: Income) = withContext(ioDispatcher) {
         try {
             incomeDao.delete(incomeEntityFrom(income))
         } catch (e: Exception) {

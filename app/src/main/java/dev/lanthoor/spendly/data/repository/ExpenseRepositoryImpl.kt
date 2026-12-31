@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.data.repository
 
+import dev.lanthoor.spendly.di.IoDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
 import android.content.Context
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -24,7 +26,8 @@ import javax.inject.Singleton
 class ExpenseRepositoryImpl @Inject constructor(
     private val expenseDao: ExpenseDao,
     private val receiptDao: ReceiptDao,
-    @param:ApplicationContext private val context: Context
+    @param:ApplicationContext private val context: Context,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ExpenseRepository {
 
     override suspend fun insertExpense(expense: Expense): Long {
@@ -39,7 +42,7 @@ class ExpenseRepositoryImpl @Inject constructor(
         expenseDao.setSmsReviewed(id, reviewed)
     }
 
-    override suspend fun deleteExpense(expense: Expense) = withContext(Dispatchers.IO) {
+    override suspend fun deleteExpense(expense: Expense) = withContext(ioDispatcher) {
         try {
             // Read before the expense goes, because its receipt records go with it
             val receipts = receiptDao.getReceiptsByExpense(expense.id).firstOrNull() ?: emptyList()

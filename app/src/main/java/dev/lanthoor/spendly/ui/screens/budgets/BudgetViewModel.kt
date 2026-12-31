@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.ui.screens.budgets
 
+import dev.lanthoor.spendly.di.DefaultDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -64,7 +66,8 @@ class BudgetViewModel @Inject constructor(
     private val budgetRepository: BudgetRepository,
     categoryRepository: CategoryRepository,
     expenseRepository: ExpenseRepository,
-    private val buildBudgetList: BuildBudgetListStateUseCase
+    private val buildBudgetList: BuildBudgetListStateUseCase,
+    @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
     private val attempt = MutableStateFlow(0)
 
@@ -94,7 +97,7 @@ class BudgetViewModel @Inject constructor(
         }
     }
         // Loading and sorting every record would hold up the screen
-        .flowOn(Dispatchers.Default)
+        .flowOn(defaultDispatcher)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), BudgetListState.Loading)
 
     private val _form = MutableStateFlow<BudgetForm?>(null)

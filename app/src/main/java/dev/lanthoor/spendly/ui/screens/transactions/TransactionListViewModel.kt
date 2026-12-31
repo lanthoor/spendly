@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.ui.screens.transactions
 
+import dev.lanthoor.spendly.di.DefaultDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -55,7 +57,8 @@ class TransactionListViewModel @Inject constructor(
     private val accountRepository: AccountRepository,
     private val preferencesRepository: PreferencesRepository,
     private val enrichmentRepository: TransactionAiEnrichmentRepository,
-    private val enrichSmsTransactionsUseCase: EnrichSmsTransactionsUseCase
+    private val enrichSmsTransactionsUseCase: EnrichSmsTransactionsUseCase,
+    @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
     private val refreshCount = MutableStateFlow(0)
     /** Saved, so the list stays narrowed when Android closes the app in the background. */
@@ -87,7 +90,7 @@ class TransactionListViewModel @Inject constructor(
     val transactionListState: StateFlow<TransactionListUiState> = refreshCount
         .flatMapLatest { buildState() }
         // Loading and sorting every record would hold up the screen
-        .flowOn(Dispatchers.Default)
+        .flowOn(defaultDispatcher)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),

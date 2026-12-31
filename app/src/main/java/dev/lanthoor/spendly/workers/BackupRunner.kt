@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.workers
 
+import dev.lanthoor.spendly.di.IoDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
 import android.util.Log
 import dev.lanthoor.spendly.di.ApplicationScope
 import dev.lanthoor.spendly.domain.repository.BackupProblem
@@ -30,7 +32,8 @@ class BackupRunner @Inject constructor(
     private val repository: ExportImportRepository,
     private val enrichSmsTransactionsUseCase: EnrichSmsTransactionsUseCase,
     private val phone: BackupPhone,
-    @param:ApplicationScope private val scope: CoroutineScope
+    @param:ApplicationScope private val scope: CoroutineScope,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     private val _exportProgress = MutableStateFlow<ExportProgress>(ExportProgress.Idle)
     val exportProgress: StateFlow<ExportProgress> = _exportProgress.asStateFlow()
@@ -96,7 +99,7 @@ class BackupRunner @Inject constructor(
     /** Holds the chosen file until [confirmImport] or [dismissImport]. Nothing is read or changed. */
     fun askToImport(uri: String) {
         if (_isRunning.value) return
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             _restoreToConfirm.value = PendingRestore(uri, phone.fileName(uri), isProtected(uri))
         }
     }
@@ -116,7 +119,7 @@ class BackupRunner @Inject constructor(
         if (password == null || password.isEmpty() || chosen.isChecking) return
         val checking = chosen.copy(isChecking = true, isWrongPassword = false)
         _restoreToConfirm.value = checking
-        scope.launch(Dispatchers.IO) { startIfOpened(checking, password, opens(chosen.uri, password)) }
+        scope.launch(ioDispatcher) { startIfOpened(checking, password, opens(chosen.uri, password)) }
     }
 
     @Synchronized
@@ -198,7 +201,7 @@ class BackupRunner @Inject constructor(
 
     /** Removes a file that was chosen for a backup that will not be made. */
     fun discard(uri: String) {
-        scope.launch(Dispatchers.IO) { phone.delete(uri) }
+        scope.launch(ioDispatcher) { phone.delete(uri) }
     }
 
     @Synchronized
@@ -211,7 +214,7 @@ class BackupRunner @Inject constructor(
         _isRunning.value = false
         clear()
         if (halfWritten != null) {
-            scope.launch(Dispatchers.IO) {
+            scope.launch(ioDispatcher) {
                 stopped?.join()
                 phone.delete(halfWritten)
                 phone.dropAccess(halfWritten)
@@ -246,7 +249,7 @@ class BackupRunner @Inject constructor(
         phone.note = note
         _isRunning.value = true
         phone.keepRunning()
-        job = scope.launch(Dispatchers.IO) {
+        job = scope.launch(ioDispatcher) {
             previous?.join()
             work(run)
         }
@@ -298,7 +301,7 @@ class BackupRunner @Inject constructor(
 
     /** Reading details out of messages takes long, and the restore is already saved by then. */
     private fun readDetailsLater() {
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             try {
                 enrichSmsTransactionsUseCase.runForAllSmsTransactions()
             } catch (e: CancellationException) {

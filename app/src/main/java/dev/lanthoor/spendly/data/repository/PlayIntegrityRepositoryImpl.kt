@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.data.repository
 
+import dev.lanthoor.spendly.di.IoDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
 import android.content.Context
 import android.util.Base64
 import com.google.android.play.core.integrity.IntegrityManagerFactory
@@ -52,9 +54,10 @@ internal fun toIntegrityFailure(
 class PlayIntegrityRepositoryImpl @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val backendApi: Lazy<BackendIntegrityApi>,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : PlayIntegrityRepository {
 
-    override suspend fun checkIntegrity(): IntegrityVerdict = withContext(Dispatchers.IO) {
+    override suspend fun checkIntegrity(): IntegrityVerdict = withContext(ioDispatcher) {
         if (BuildConfig.DEBUG) return@withContext IntegrityVerdict.Green
 
         val cloudProjectNumber = BuildConfig.CLOUD_PROJECT_NUMBER

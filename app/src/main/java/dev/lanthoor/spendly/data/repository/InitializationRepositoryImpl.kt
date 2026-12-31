@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.data.repository
 
+import dev.lanthoor.spendly.di.IoDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
 import dev.lanthoor.spendly.di.ApplicationScope
 import dev.lanthoor.spendly.domain.repository.AccountRepository
 import dev.lanthoor.spendly.domain.repository.CategoryRepository
@@ -34,7 +36,8 @@ class InitializationRepositoryImpl @Inject constructor(
     private val categoryRepository: CategoryRepository,
     private val accountRepository: AccountRepository,
     private val preferencesRepository: PreferencesRepository,
-    @param:ApplicationScope private val applicationScope: CoroutineScope
+    @param:ApplicationScope private val applicationScope: CoroutineScope,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : InitializationRepository {
 
     private val _isInitialized = MutableStateFlow(false)
@@ -94,7 +97,7 @@ class InitializationRepositoryImpl @Inject constructor(
                 )
             )
         }
-    }.flowOn(Dispatchers.IO) // Run on IO dispatcher for disk operations
+    }.flowOn(ioDispatcher) // Run on IO dispatcher for disk operations
 
     override suspend fun isInitialized(): Boolean = _isInitialized.value
 }

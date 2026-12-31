@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.ui.viewmodels
 
+import dev.lanthoor.spendly.di.IoDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -31,7 +33,8 @@ class InitializationViewModel @Inject constructor(
     private val initializationRepository: InitializationRepository,
     private val recurringTransactionProcessor: RecurringTransactionProcessor,
     private val leftoverReceiptCleaner: LeftoverReceiptCleaner,
-    savedState: SavedStateHandle
+    savedState: SavedStateHandle,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
 
     companion object {
@@ -71,7 +74,7 @@ class InitializationViewModel @Inject constructor(
 
     /** Runs in the background too: whatever is left is tried again at the next start. */
     private fun removeLeftoverReceipts() {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(ioDispatcher) {
             try {
                 leftoverReceiptCleaner.clean()
                 if (!isBroughtBack) leftoverReceiptCleaner.removeCachedPhotos()
@@ -85,7 +88,7 @@ class InitializationViewModel @Inject constructor(
 
     /** Runs in the background: the app is usable without it, so a failure is only logged. */
     private fun processRecurringTransactions() {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(ioDispatcher) {
             try {
                 recurringTransactionProcessor.processRecurringTransactions()
             } catch (e: Exception) {

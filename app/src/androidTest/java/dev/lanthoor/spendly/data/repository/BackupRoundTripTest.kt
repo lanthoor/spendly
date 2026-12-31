@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.data.repository
 
+import kotlinx.coroutines.Dispatchers
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -61,7 +62,7 @@ class BackupRoundTripTest {
                 PreferenceDataStoreFactory.create { File(folder.root, "test.preferences_pb") }
             ),
             TransactionAiEnrichmentRepositoryImpl(database.transactionAiEnrichmentDao()),
-            MlKitPromptTransactionAiModelGateway(),
+            MlKitPromptTransactionAiModelGateway(Dispatchers.IO),
             AiEnrichmentEngine()
         )
         repository = ExportImportRepositoryImpl(
