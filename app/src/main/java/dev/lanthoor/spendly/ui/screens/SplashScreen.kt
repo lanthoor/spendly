@@ -63,7 +63,7 @@ private fun Starting() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        AppLogo(size = 84.dp)
+        AppLogo(size = 120.dp)
         Text(
             text = stringResource(R.string.app_name),
             style = MaterialTheme.typography.headlineLarge,
