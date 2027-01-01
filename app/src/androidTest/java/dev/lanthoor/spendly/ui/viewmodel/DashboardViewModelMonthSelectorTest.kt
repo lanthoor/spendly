@@ -67,7 +67,7 @@ class DashboardViewModelMonthSelectorTest {
         // Initialize repositories
         expenseRepository = ExpenseRepositoryImpl(expenseDao, database.receiptDao(), context)
         incomeRepository = IncomeRepositoryImpl(incomeDao)
-        categoryRepository = CategoryRepositoryImpl(database.categoryDao())
+        categoryRepository = CategoryRepositoryImpl(database.categoryDao(), database)
         accountRepository = AccountRepositoryImpl(database.accountDao())
         budgetRepository = BudgetRepositoryImpl(database.budgetDao())
 
