@@ -6,12 +6,14 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.lanthoor.spendly.core.model.preferences.YearType
 import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.domain.repository.BudgetRepository
 import dev.lanthoor.spendly.domain.repository.CategoryRepository
 import dev.lanthoor.spendly.domain.repository.ExpenseRepository
 import dev.lanthoor.spendly.domain.repository.IncomeRepository
+import dev.lanthoor.spendly.domain.repository.PreferencesRepository
 import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsPeriod
 import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsStateInput
 import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsStateResult
@@ -32,6 +34,8 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
+private const val STOP_AFTER_MILLIS = 5_000L
+
 sealed interface AnalyticsUiState {
     data object Loading : AnalyticsUiState
     data object Error : AnalyticsUiState
@@ -45,12 +49,16 @@ class AnalyticsViewModel @Inject constructor(
     private val incomeRepository: IncomeRepository,
     private val categoryRepository: CategoryRepository,
     private val budgetRepository: BudgetRepository,
+    private val preferencesRepository: PreferencesRepository,
     private val buildAnalyticsState: BuildAnalyticsStateUseCase,
     @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
     private val _period = MutableStateFlow(AnalyticsPeriod.MONTH)
     val period: StateFlow<AnalyticsPeriod> = _period.asStateFlow()
     private val attempt = MutableStateFlow(0)
+
+    val yearType: StateFlow<YearType> = preferencesRepository.getYearType()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), YearType.FINANCIAL)
 
     /** Null is the current month, also after it changes. */
     private val month = MutableStateFlow<YearMonth?>(null)
@@ -63,11 +71,11 @@ class AnalyticsViewModel @Inject constructor(
                 incomeRepository.getAllIncome(),
                 categoryRepository.getAllCategories(),
                 budgetRepository.getAllBudgets(),
-                combine(_period, month, ::Pair)
-            ) { expenses, incomes, categories, budgets, (period, chosen) ->
+                combine(_period, month, preferencesRepository.getYearType(), ::Triple)
+            ) { expenses, incomes, categories, budgets, (period, chosen, yearType) ->
                 val today = AppClock.today()
                 val input = AnalyticsStateInput(
-                    expenses, incomes, categories, budgets, period, today, chosen ?: YearMonth.from(today)
+                    expenses, incomes, categories, budgets, period.under(yearType), today, chosen ?: YearMonth.from(today)
                 )
                 AnalyticsUiState.Success(buildAnalyticsState.execute(input), categories) as AnalyticsUiState
             }.catch { error ->
@@ -89,7 +97,4 @@ class AnalyticsViewModel @Inject constructor(
 
     fun retry() = attempt.update { it + 1 }
 
-    private companion object {
-        const val STOP_AFTER_MILLIS = 5_000L
-    }
 }

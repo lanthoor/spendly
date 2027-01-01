@@ -5,6 +5,7 @@ import dev.lanthoor.spendly.core.model.finance.IncomeSource
 import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.domain.model.Expense
 import dev.lanthoor.spendly.domain.model.Income
+import dev.lanthoor.spendly.core.model.preferences.YearType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -88,5 +89,10 @@ class DashboardOverviewCalculatorTest {
         assertNull(pace(limit = 100, spent = 150, today = "2026-12-23").perDay)
         assertEquals(-50L, pace(limit = 100, spent = 150, today = "2026-12-23").left)
         assertNull(pace(limit = 100, spent = 50, today = "2027-01-02").perDay)
+    }
+
+    @Test
+    fun `a January to December financial year starts with the calendar year`() {
+        assertEquals(2027, DashboardOverviewCalculator.financialYearStart(YearMonth.of(2027, 3), YearType.CALENDAR))
     }
 }

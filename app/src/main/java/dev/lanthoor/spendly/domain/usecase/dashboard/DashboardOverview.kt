@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.domain.usecase.dashboard
 
+import dev.lanthoor.spendly.core.model.preferences.YearType
 import dev.lanthoor.spendly.core.model.finance.BudgetWithProgress
 import dev.lanthoor.spendly.domain.model.Expense
 import dev.lanthoor.spendly.domain.model.Income
@@ -9,7 +10,6 @@ import java.time.YearMonth
 import java.time.ZoneId
 
 private const val PERCENT = 100
-private const val FINANCIAL_YEAR_FIRST_MONTH = 4
 private const val DECEMBER = 12
 
 /** Income and expenses of one card in the dashboard carousel. */
@@ -30,7 +30,8 @@ data class BudgetPace(val left: Long, val perDay: Long?, val daysLeft: Int)
 data class DashboardOverview(
     val month: PeriodTotals,
     val calendarYear: PeriodTotals,
-    val financialYear: PeriodTotals,
+    /** Null when the financial year is the calendar year, which is already there. */
+    val financialYear: PeriodTotals?,
     /** The year in which the shown financial year starts. */
     val financialYearStart: Int,
     val categoryChanges: List<CategoryChange>,
@@ -55,11 +56,16 @@ object DashboardOverviewCalculator {
         )
     }
 
-    fun financialYearStart(month: YearMonth): Int =
-        if (month.monthValue >= FINANCIAL_YEAR_FIRST_MONTH) month.year else month.year - 1
+    fun financialYearStart(month: YearMonth, yearType: YearType = YearType.FINANCIAL): Int =
+        if (month.monthValue >= yearType.firstMonth) month.year else month.year - 1
 
-    fun financialYearTotals(expenses: List<Expense>, incomes: List<Income>, month: YearMonth): PeriodTotals {
-        val first = YearMonth.of(financialYearStart(month), FINANCIAL_YEAR_FIRST_MONTH)
+    fun financialYearTotals(
+        expenses: List<Expense>,
+        incomes: List<Income>,
+        month: YearMonth,
+        yearType: YearType = YearType.FINANCIAL
+    ): PeriodTotals {
+        val first = YearMonth.of(financialYearStart(month, yearType), yearType.firstMonth)
         return totals(expenses, incomes, first, first.plusMonths(DECEMBER - 1L))
     }
 

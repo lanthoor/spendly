@@ -4,6 +4,7 @@ import dev.lanthoor.spendly.domain.usecase.transactions.AiEnrichmentEngine
 import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
 import androidx.lifecycle.SavedStateHandle
 import dev.lanthoor.spendly.core.model.finance.IncomeSource
+import dev.lanthoor.spendly.core.model.preferences.YearType
 import dev.lanthoor.spendly.core.model.preferences.AiEnrichmentSettings
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
 import dev.lanthoor.spendly.core.model.preferences.AppColorScheme
@@ -177,6 +178,9 @@ class FakePreferences : PreferencesRepository by unused() {
     override fun getLockTimeout() = timeout
     override suspend fun setLockTimeout(timeout: LockTimeout) { this.timeout.value = timeout }
     override fun getAiEnrichmentSettings() = ai
+    val year = MutableStateFlow(YearType.FINANCIAL)
+    override fun getYearType() = year
+    override suspend fun setYearType(yearType: YearType) { year.value = yearType }
     override suspend fun setAiEnrichmentEnabled(enabled: Boolean) = ai.update { it.copy(enabled = enabled) }
     override suspend fun setAiPromptVersion(promptVersion: Int) = ai.update { it.copy(promptVersion = promptVersion) }
     override suspend fun setAiModelAvailability(

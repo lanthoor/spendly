@@ -8,6 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.lanthoor.spendly.core.model.preferences.AppColorScheme
 import dev.lanthoor.spendly.core.model.preferences.AppTheme
 import dev.lanthoor.spendly.core.model.preferences.LockTimeout
+import dev.lanthoor.spendly.core.model.preferences.YearType
 import dev.lanthoor.spendly.core.model.preferences.isOffered
 import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.domain.repository.AccountRepository
@@ -80,6 +81,8 @@ class SettingsViewModel @Inject constructor(
         combine(preferences.getAppLockEnabled(), _hasScreenLock) { isOn, canLock -> isOn && canLock }.asState(false)
     val lockTimeout: StateFlow<LockTimeout> = preferences.getLockTimeout().asState(LockTimeout.IMMEDIATELY)
 
+    val yearType: StateFlow<YearType> = preferences.getYearType().asState(YearType.FINANCIAL)
+
     /** Null until it is known. The rows then simply say less. */
     val money: StateFlow<MoneySummary?> = combine(
         accountRepository.getAllAccounts(),
@@ -131,6 +134,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setReadsSms(isOn: Boolean) {
         viewModelScope.launch { preferences.setSmsAutoDetectionEnabled(isOn) }
+    }
+
+    fun setYearType(yearType: YearType) {
+        viewModelScope.launch { preferences.setYearType(yearType) }
     }
 
     fun startScan() = smsScanner.start()

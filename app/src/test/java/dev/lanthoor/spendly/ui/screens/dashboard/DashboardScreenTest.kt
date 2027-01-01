@@ -22,6 +22,8 @@ import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.domain.model.Expense
 import dev.lanthoor.spendly.domain.repository.ExpenseRepository
 import dev.lanthoor.spendly.domain.usecase.dashboard.BuildDashboardSummaryUseCase
+import dev.lanthoor.spendly.core.model.preferences.YearType
+import dev.lanthoor.spendly.testing.FakePreferences
 import dev.lanthoor.spendly.testing.FakeAccounts
 import dev.lanthoor.spendly.testing.FakeBudgets
 import dev.lanthoor.spendly.testing.FakeCategories
@@ -49,10 +51,11 @@ class DashboardScreenTest : ScreenTest() {
     private fun open(
         expenses: ExpenseRepository,
         incomes: FakeIncomes = FakeIncomes(),
-        budgets: FakeBudgets = FakeBudgets()
+        budgets: FakeBudgets = FakeBudgets(),
+        preferences: FakePreferences = FakePreferences()
     ) {
         val viewModel = DashboardViewModel(
-            expenses, incomes, FakeCategories(), FakeAccounts(), budgets, BuildDashboardSummaryUseCase()
+            expenses, incomes, FakeCategories(), FakeAccounts(), budgets, preferences, BuildDashboardSummaryUseCase()
         )
         show {
             DashboardScreen(
@@ -114,7 +117,7 @@ class DashboardScreenTest : ScreenTest() {
         val restoration = StateRestorationTester(compose)
         val viewModel = DashboardViewModel(
             FakeExpenses(expense(1, 400)), FakeIncomes(), FakeCategories(), FakeAccounts(), FakeBudgets(),
-            BuildDashboardSummaryUseCase()
+            FakePreferences(), BuildDashboardSummaryUseCase()
         )
         show(setContent = restoration::setContent) { DashboardScreen({}, {}, {}, {}, viewModel = viewModel) }
         tap(text(R.string.cd_choose_month, formatMonthYear(month)))
@@ -141,6 +144,15 @@ class DashboardScreenTest : ScreenTest() {
         button(yearDot).assertIsSelected()
         button(monthDot).assertIsNotSelected()
         sees(month.year.toString(), text(R.string.label_financial_year))
+    }
+
+    @Test
+    fun aJanuaryToDecemberFinancialYear_hasNoCardOfItsOwn() {
+        val preferences = FakePreferences().apply { year.value = YearType.CALENDAR }
+        open(FakeExpenses(expense(1, 400)), preferences = preferences)
+        sees(formatMonthYear(month))
+
+        doesNotSee(text(R.string.label_financial_year))
     }
 
     @Test

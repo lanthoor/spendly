@@ -346,6 +346,8 @@
     <string name="label_this_month">This month</string>
     <string name="label_calendar_year">Calendar year</string>
     <string name="label_financial_year">Financial year</string>
+    <string name="year_april_to_march">April to March</string>
+    <string name="year_january_to_december">January to December</string>
     <string name="financial_year_span">%1$d-%2$02d</string>
     <string name="percent_kept">%1$d%% kept</string>
     <string name="title_budgets">Budgets</string>
