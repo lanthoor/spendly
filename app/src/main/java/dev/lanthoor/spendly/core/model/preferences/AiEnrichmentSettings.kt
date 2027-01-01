@@ -23,3 +23,10 @@ val AiModelAvailability.isOnThisPhone: Boolean
     get() = this == AiModelAvailability.AVAILABLE ||
         this == AiModelAvailability.DOWNLOADABLE ||
         this == AiModelAvailability.DOWNLOADING
+
+/** True while the phone's AI refuses more work for now. */
+fun AiEnrichmentSettings.isRateLimited(): Boolean =
+    lastErrorCode == "QUOTA_EXCEEDED" || lastErrorCode == "RATE_LIMIT_EXCEEDED"
+
+/** True where the phone has the AI, even while it is only busy. */
+fun AiEnrichmentSettings.isOffered(): Boolean = availability.isOnThisPhone || isRateLimited()

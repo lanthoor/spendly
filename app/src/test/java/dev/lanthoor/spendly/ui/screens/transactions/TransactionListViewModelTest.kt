@@ -10,6 +10,7 @@ import dev.lanthoor.spendly.core.model.finance.RecentTransaction
 import dev.lanthoor.spendly.core.model.finance.TransactionType as MoneyDirection
 import dev.lanthoor.spendly.core.model.preferences.AiEnrichmentSettings
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
+import dev.lanthoor.spendly.core.model.preferences.isRateLimited
 import dev.lanthoor.spendly.domain.model.TransactionAiEnrichment
 import dev.lanthoor.spendly.domain.repository.ExpenseRepository
 import dev.lanthoor.spendly.domain.usecase.transactions.AiEnrichmentEngine

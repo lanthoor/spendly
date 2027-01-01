@@ -8,6 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.lanthoor.spendly.core.model.preferences.AppColorScheme
 import dev.lanthoor.spendly.core.model.preferences.AppTheme
 import dev.lanthoor.spendly.core.model.preferences.LockTimeout
+import dev.lanthoor.spendly.core.model.preferences.isOffered
 import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.domain.repository.AccountRepository
 import dev.lanthoor.spendly.domain.repository.BudgetRepository
@@ -18,6 +19,7 @@ import dev.lanthoor.spendly.domain.repository.ScreenLockRepository
 import dev.lanthoor.spendly.domain.repository.SmsScanner
 import dev.lanthoor.spendly.domain.usecase.budgets.BudgetListStateInput
 import dev.lanthoor.spendly.domain.usecase.budgets.BuildBudgetListStateUseCase
+import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
 import java.time.YearMonth
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +31,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -53,6 +56,7 @@ class SettingsViewModel @Inject constructor(
     private val buildBudgetList: BuildBudgetListStateUseCase,
     private val screenLock: ScreenLockRepository,
     private val smsScanner: SmsScanner,
+    private val enrichSmsTransactions: EnrichSmsTransactionsUseCase,
     @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
     private val _hasScreenLock = MutableStateFlow(screenLock.hasScreenLock())
@@ -62,6 +66,11 @@ class SettingsViewModel @Inject constructor(
     val readsSms: StateFlow<Boolean> = preferences.getSmsAutoDetectionEnabled().asState(false)
 
     val isScanning: StateFlow<Boolean> = smsScanner.isScanning.asState(false)
+
+    /** Whether AI details are turned on, or null on a phone that has no AI to turn on. */
+    val aiDetails: StateFlow<Boolean?> = preferences.getAiEnrichmentSettings()
+        .map { if (it.isOffered()) it.enabled else null }
+        .asState(null)
 
     /** Whether the phone has the PIN, pattern or password that the app lock asks for. */
     val hasScreenLock: StateFlow<Boolean> = _hasScreenLock.asStateFlow()
@@ -93,6 +102,24 @@ class SettingsViewModel @Inject constructor(
         // Loading and sorting every record would hold up the screen
         .flowOn(defaultDispatcher)
         .asState(null)
+
+    init {
+        checkAi()
+    }
+
+    fun setAiDetails(isOn: Boolean) {
+        viewModelScope.launch {
+            preferences.setAiEnrichmentEnabled(isOn)
+            // Turned back on, a model that was never fetched can be fetched now
+            if (isOn) checkAi()
+        }
+    }
+
+    private fun checkAi() {
+        viewModelScope.launch {
+            runCatching { enrichSmsTransactions.refreshModelAvailability() }
+        }
+    }
 
     fun setTheme(theme: AppTheme) {
         viewModelScope.launch { preferences.setTheme(theme) }

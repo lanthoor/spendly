@@ -33,7 +33,7 @@ class MlKitPromptTransactionAiModelGateway @Inject constructor(
     @Volatile
     private var isDownloadInProgress: Boolean = false
 
-    override suspend fun checkAvailability(): AiModelAvailabilityResult {
+    override suspend fun checkAvailability(mayDownload: Boolean): AiModelAvailabilityResult {
         return try {
             val client = Generation.getClient()
 
@@ -47,7 +47,7 @@ class MlKitPromptTransactionAiModelGateway @Inject constructor(
                 else -> AiModelAvailability.UNKNOWN
             }
 
-            val resolvedAvailability = if (initialAvailability == AiModelAvailability.DOWNLOADABLE) {
+            val resolvedAvailability = if (initialAvailability == AiModelAvailability.DOWNLOADABLE && mayDownload) {
                 startModelDownloadIfNeeded(client)
                 AiModelAvailability.DOWNLOADING
             } else {

@@ -66,8 +66,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.finance.RecentTransaction
 import dev.lanthoor.spendly.core.model.preferences.AiEnrichmentSettings
+import dev.lanthoor.spendly.core.model.preferences.isOffered
+import dev.lanthoor.spendly.core.model.preferences.isRateLimited
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
-import dev.lanthoor.spendly.core.model.preferences.isOnThisPhone
 import dev.lanthoor.spendly.core.ui.format.formatRupees
 import dev.lanthoor.spendly.core.ui.format.toLocalDate
 import dev.lanthoor.spendly.domain.model.Category
@@ -132,7 +133,7 @@ fun TransactionListScreen(
 
         val title = stringResource(R.string.nav_transactions)
         val actions: @Composable () -> Unit = {
-            if (aiSettings.availability.isOnThisPhone || aiSettings.isRateLimited()) {
+            if (aiSettings.isOffered() && aiSettings.enabled) {
                 AiDetailsButton(
                     settings = aiSettings,
                     isRunning = isEnriching,

@@ -122,6 +122,8 @@
     <string name="section_sms_auto_detection">Bank SMS</string>
     <string name="settings_enable_sms_auto_detection">Read bank SMS</string>
     <string name="settings_enable_sms_auto_detection_desc">Adds transactions for you to check</string>
+    <string name="settings_ai_details">AI details</string>
+    <string name="settings_ai_details_desc">The phone’s own AI improves names and categories from messages</string>
     <string name="settings_scan_historical_sms">Scan older messages</string>
     <string name="settings_scan_historical_sms_desc">Runs in the background</string>
     <string name="settings_scan_needs_reading_on">Turn on Read bank SMS to scan</string>

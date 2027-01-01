@@ -17,6 +17,7 @@ import dev.lanthoor.spendly.domain.usecase.budgets.BuildBudgetListStateUseCase
 import dev.lanthoor.spendly.domain.usecase.dashboard.BuildDashboardSummaryUseCase
 import dev.lanthoor.spendly.domain.usecase.transactions.AiEnrichmentEngine
 import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
+import dev.lanthoor.spendly.testing.fakeEnrichment
 import dev.lanthoor.spendly.testing.FakeAccounts
 import dev.lanthoor.spendly.testing.FakeAi
 import dev.lanthoor.spendly.testing.FakeAiDetails
@@ -187,7 +188,7 @@ abstract class ScreenshotTest(private val size: String) : ScreenTest() {
     fun settings() {
         val viewModel = SettingsViewModel(
             preferences, accounts, budgets, expenses, FakeRecurring(), BuildBudgetListStateUseCase(),
-            FakeScreenLock(), FakeSmsScanner()
+            FakeScreenLock(), FakeSmsScanner(), fakeEnrichment(FakePreferences())
         )
         picture(
             "settings",

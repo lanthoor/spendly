@@ -4,6 +4,8 @@ import dev.lanthoor.spendly.core.model.finance.AiEnrichmentStatus
 import dev.lanthoor.spendly.core.model.finance.TransactionType
 import dev.lanthoor.spendly.core.model.preferences.AiEnrichmentSettings
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
+import dev.lanthoor.spendly.testing.FakePreferences
+import dev.lanthoor.spendly.testing.fakeEnrichment
 import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.domain.model.Expense
 import dev.lanthoor.spendly.domain.model.Income
@@ -156,6 +158,39 @@ class EnrichSmsTransactionsUseCaseTest {
     }
 
 
+    @Test
+    fun `turned off, nothing is marked to be read`() = runBlocking {
+        val preferences = FakePreferences()
+        preferences.setAiEnrichmentEnabled(false)
+        // The fake for the AI details fails when anything is written to it
+        val useCase = fakeEnrichment(preferences)
+
+        useCase.markPending(TransactionType.EXPENSE, 1)
+        useCase.markImportedPendingIfMissing()
+    }
+
+    @Test
+    fun `turning it off stops a run that is under way`() = runBlocking {
+        val prefs = FakePreferencesRepository(AiModelAvailability.AVAILABLE, enabled = true, batchSize = 1, promptVersion = 1)
+        var asked = 0
+        val useCase = EnrichSmsTransactionsUseCase(
+            categoryRepository = FakeCategoryRepository(listOf(category(13L, "Others"))),
+            expenseRepository = FakeExpenseRepository(listOf(expense(1L, "one"), expense(2L, "two"))),
+            incomeRepository = FakeIncomeRepository(emptyList()),
+            preferencesRepository = prefs,
+            enrichmentRepository = FakeEnrichmentRepository(),
+            aiGateway = FakeAiGateway(AiModelAvailability.AVAILABLE, "") {
+                asked++
+                prefs.setAiEnrichmentEnabled(false)
+            },
+            aiEnrichmentEngine = AiEnrichmentEngine()
+        )
+
+        useCase.runForTransactionIds(expenseIds = listOf(1L, 2L), incomeIds = emptyList())
+
+        assertEquals(1, asked)
+    }
+
     private fun category(id: Long, name: String): Category {
         return Category(
             id = id,
@@ -185,13 +220,15 @@ class EnrichSmsTransactionsUseCaseTest {
 
     private class FakeAiGateway(
         private val availability: AiModelAvailability,
-        private val responseText: String
+        private val responseText: String,
+        private val onGenerate: suspend () -> Unit = {}
     ) : TransactionAiModelGateway {
-        override suspend fun checkAvailability(): AiModelAvailabilityResult {
+        override suspend fun checkAvailability(mayDownload: Boolean): AiModelAvailabilityResult {
             return AiModelAvailabilityResult(availability, "nano", null)
         }
 
         override suspend fun generate(prompt: String): AiGenerationResult {
+            onGenerate()
             return AiGenerationResult(responseText = responseText, modelName = "nano")
         }
     }

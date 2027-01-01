@@ -40,7 +40,8 @@ class EnrichSmsTransactionsUseCase @Inject constructor(
     }
 
     suspend fun refreshModelAvailability() {
-        val availabilityResult = aiGateway.checkAvailability()
+        // Turned off, the phone is still asked whether it has the AI, but nothing is fetched for it
+        val availabilityResult = aiGateway.checkAvailability(mayDownload = isTurnedOn())
         preferencesRepository.setAiModelAvailability(
             availability = availabilityResult.availability,
             checkedAt = System.currentTimeMillis(),
@@ -48,6 +49,8 @@ class EnrichSmsTransactionsUseCase @Inject constructor(
             lastErrorCode = availabilityResult.errorCode
         )
     }
+
+    private suspend fun isTurnedOn() = preferencesRepository.getAiEnrichmentSettings().first().enabled
 
     suspend fun runForTransactionIds(
         expenseIds: List<Long>,
@@ -89,7 +92,9 @@ class EnrichSmsTransactionsUseCase @Inject constructor(
 
         val batches = aiEnrichmentEngine.splitIntoBatches(pendingCandidates, settings.batchSize)
         log.info("runForTransactionIds: batches=${batches.size}")
-        batches.forEachIndexed { index, batch ->
+        for ((index, batch) in batches.withIndex()) {
+            // It can be turned off while a long run is under way
+            if (!isTurnedOn()) break
             val batchId = "${System.currentTimeMillis()}-$index"
             val prompt = AiEnrichmentPromptBuilder.buildPrompt(batchId, batch, allowedCategories)
             attempted += batch.size
@@ -157,6 +162,7 @@ class EnrichSmsTransactionsUseCase @Inject constructor(
 
     suspend fun markImportedPendingIfMissing() {
         val settings = normalizeSettings(preferencesRepository.getAiEnrichmentSettings().first())
+        if (!settings.enabled) return
         val expenses = expenseRepository.getSmsLinkedExpensesSince(0L)
         val incomes = incomeRepository.getSmsLinkedIncomeSince(0L)
 
@@ -178,6 +184,7 @@ class EnrichSmsTransactionsUseCase @Inject constructor(
 
     suspend fun markPending(transactionType: TransactionType, transactionId: Long) {
         val settings = normalizeSettings(preferencesRepository.getAiEnrichmentSettings().first())
+        if (!settings.enabled) return
         enrichmentRepository.upsertPending(
             transactionType = transactionType,
             transactionId = transactionId,

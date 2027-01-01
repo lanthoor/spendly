@@ -5,6 +5,9 @@ import dev.lanthoor.spendly.core.model.preferences.AppTheme
 import dev.lanthoor.spendly.core.model.preferences.LockTimeout
 import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.domain.usecase.budgets.BuildBudgetListStateUseCase
+import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
+import dev.lanthoor.spendly.testing.FakeAi
+import dev.lanthoor.spendly.testing.fakeEnrichment
 import dev.lanthoor.spendly.testing.FakeAccounts
 import dev.lanthoor.spendly.testing.FakeBudgets
 import dev.lanthoor.spendly.testing.FakeExpenses
@@ -36,6 +39,7 @@ class SettingsViewModelTest {
     private val preferences = FakePreferences()
     private val screenLock = FakeScreenLock()
     private val scanner = FakeSmsScanner()
+    private val ai = FakeAi()
     private val viewModel by lazy {
         SettingsViewModel(
             preferences,
@@ -48,8 +52,29 @@ class SettingsViewModelTest {
             FakeRecurring(recurring(1)),
             BuildBudgetListStateUseCase(),
             screenLock,
-            scanner
+            scanner,
+            fakeEnrichment(preferences, ai)
         )
+    }
+
+    @Test
+    fun `a phone without AI has no AI details to turn on`() {
+        assertNull(runBlocking { withTimeoutOrNull(500) { viewModel.aiDetails.first { it != null } } })
+    }
+
+    @Test
+    fun `turning AI details off fetches nothing, and turning them on may`() {
+        ai.availability = AiModelAvailability.DOWNLOADABLE
+        assertEquals(true, viewModel.aiDetails.await { it != null })
+
+        viewModel.setAiDetails(false)
+        assertEquals(false, viewModel.aiDetails.await { it == false })
+        runBlocking { fakeEnrichment(preferences, ai).refreshModelAvailability() }
+        assertEquals(false, ai.askedToDownload.last())
+
+        viewModel.setAiDetails(true)
+        viewModel.aiDetails.await { it == true }
+        assertEquals(true, ai.askedToDownload.last())
     }
 
     @Test
