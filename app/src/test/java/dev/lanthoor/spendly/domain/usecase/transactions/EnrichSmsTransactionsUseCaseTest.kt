@@ -282,14 +282,14 @@ class EnrichSmsTransactionsUseCaseTest {
     ) : CategoryRepository {
         override suspend fun insertCategory(category: Category): Long = 0L
         override suspend fun updateCategory(category: Category) = Unit
-        override suspend fun deleteCategory(categoryId: Long, replacementCategoryId: Long) = Unit
+        override suspend fun deleteCategory(categoryId: Long, replacementCategoryId: Long, combineBudgets: Boolean) = Unit
         override fun getCategoryById(id: Long): Flow<Category?> = flowOf(categories.firstOrNull { it.id == id })
         override fun getAllCategories(): Flow<List<Category>> = flowOf(categories)
         override fun getPredefinedCategories(): Flow<List<Category>> = flowOf(categories)
         override fun getCustomCategories(): Flow<List<Category>> = flowOf(emptyList())
         override suspend fun seedPredefinedCategories() = Unit
         override suspend fun isPredefinedSeeded(): Boolean = true
-        override suspend fun isCategoryNameUnique(name: String): Boolean = true
+        override suspend fun isCategoryNameUnique(name: String, excludingId: Long): Boolean = true
     }
 
     private class FakePreferencesRepository(

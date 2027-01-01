@@ -21,6 +21,7 @@ import dev.lanthoor.spendly.testing.FakeAi
 import dev.lanthoor.spendly.testing.fakeEnrichment
 import dev.lanthoor.spendly.testing.FakeAccounts
 import dev.lanthoor.spendly.testing.FakeBudgets
+import dev.lanthoor.spendly.testing.FakeCategories
 import dev.lanthoor.spendly.testing.FakeExpenses
 import dev.lanthoor.spendly.testing.FakePreferences
 import dev.lanthoor.spendly.testing.FakeRecurring
@@ -48,11 +49,12 @@ class SettingsScreensTest : ScreenTest() {
 
     private fun open(budgets: FakeBudgets = FakeBudgets(), recurring: FakeRecurring = FakeRecurring()) {
         val viewModel = SettingsViewModel(
-            preferences, FakeAccounts(), budgets, FakeExpenses(expense(1, 300)), recurring,
+            preferences, FakeAccounts(), budgets, FakeExpenses(expense(1, 300)), recurring, FakeCategories(),
             BuildBudgetListStateUseCase(), screenLock, scanner, fakeEnrichment(preferences, ai)
         )
         val links = SettingsLinks(
             onAccounts = { visited += "accounts" },
+            onCategories = { visited += "categories" },
             onBudgets = { visited += "budgets" },
             onRecurring = { visited += "recurring" },
             onImportExport = { visited += "backup" },

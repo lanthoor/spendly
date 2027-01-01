@@ -482,6 +482,66 @@
     <!-- Settings, accounts, budgets and recurring transactions -->
     <string name="title_settings">Settings</string>
     <string name="section_money">Money</string>
+    <string name="title_categories">Categories</string>
+    <plurals name="category_count">
+        <item quantity="one">%d category</item>
+        <item quantity="other">%d categories</item>
+    </plurals>
+    <string name="section_your_categories">Your categories</string>
+    <string name="section_built_in_categories">Built in</string>
+    <string name="msg_no_own_categories">You haven’t added any yet.</string>
+    <string name="cd_add_category">Add category</string>
+    <string name="title_add_category">Add category</string>
+    <string name="title_edit_category">Edit category</string>
+    <string name="cd_delete_category">Delete category</string>
+    <string name="label_icon">Icon</string>
+    <string name="hint_category_name">For example, Pets</string>
+    <string name="error_category_name_taken">There is already a category with this name</string>
+    <string name="msg_category_added">Category added</string>
+    <string name="msg_category_updated">Category updated</string>
+    <string name="msg_category_deleted">Category deleted</string>
+    <string name="error_delete_category">Couldn’t delete the category</string>
+    <string name="error_load_categories">Couldn’t load your categories</string>
+    <plurals name="msg_category_transactions_move">
+        <item quantity="one">%d transaction will move to Others.</item>
+        <item quantity="other">%d transactions will move to Others.</item>
+    </plurals>
+    <plurals name="msg_category_recurring_move">
+        <item quantity="one">%d recurring transaction will use Others.</item>
+        <item quantity="other">%d recurring transactions will use Others.</item>
+    </plurals>
+    <plurals name="category_budget_months">
+        <item quantity="one">Its budget for %d month</item>
+        <item quantity="other">Its budgets for %d months</item>
+    </plurals>
+    <string name="option_combine_budget">Add to the Others budget</string>
+    <string name="option_combine_budget_detail">A month without one gets this budget</string>
+    <string name="option_delete_budget">Delete the budget</string>
+    <string name="msg_category_only_budget">It has no transactions.</string>
+    <string name="icon_tag">Tag</string>
+    <string name="icon_cutlery">Fork and knife</string>
+    <string name="icon_coffee">Coffee cup</string>
+    <string name="icon_bag">Shopping bag</string>
+    <string name="icon_cart">Shopping cart</string>
+    <string name="icon_gift">Gift</string>
+    <string name="icon_plane">Aeroplane</string>
+    <string name="icon_car">Car</string>
+    <string name="icon_fuel">Fuel pump</string>
+    <string name="icon_house">House</string>
+    <string name="icon_bulb">Light bulb</string>
+    <string name="icon_wrench">Wrench</string>
+    <string name="icon_phone">Mobile phone</string>
+    <string name="icon_film">Film clapper</string>
+    <string name="icon_game">Game controller</string>
+    <string name="icon_first_aid">First aid kit</string>
+    <string name="icon_dumbbell">Dumbbell</string>
+    <string name="icon_heart">Heart</string>
+    <string name="icon_baby">Baby</string>
+    <string name="icon_paw">Paw print</string>
+    <string name="icon_cap">Graduation cap</string>
+    <string name="icon_briefcase">Briefcase</string>
+    <string name="icon_trend">Rising arrow</string>
+    <string name="icon_bank">Bank</string>
     <string name="title_accounts">Accounts</string>
     <plurals name="account_count">
         <item quantity="one">%d account</item>

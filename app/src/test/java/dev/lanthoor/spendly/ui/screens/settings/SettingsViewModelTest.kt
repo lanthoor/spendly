@@ -10,6 +10,7 @@ import dev.lanthoor.spendly.testing.FakeAi
 import dev.lanthoor.spendly.testing.fakeEnrichment
 import dev.lanthoor.spendly.testing.FakeAccounts
 import dev.lanthoor.spendly.testing.FakeBudgets
+import dev.lanthoor.spendly.testing.FakeCategories
 import dev.lanthoor.spendly.testing.FakeExpenses
 import dev.lanthoor.spendly.testing.FakePreferences
 import dev.lanthoor.spendly.testing.FakeRecurring
@@ -50,6 +51,7 @@ class SettingsViewModelTest {
             ),
             expenses,
             FakeRecurring(recurring(1)),
+            FakeCategories(),
             BuildBudgetListStateUseCase(),
             screenLock,
             scanner,
@@ -79,7 +81,7 @@ class SettingsViewModelTest {
 
     @Test
     fun `the rows sum up the money settings`() {
-        val expected = MoneySummary(accounts.table.all.size, budgetCount = 2, budgetLeft = 70_000, recurringCount = 1)
+        val expected = MoneySummary(accounts.table.all.size, budgetCount = 2, budgetLeft = 70_000, recurringCount = 1, categoryCount = 19)
         assertEquals(expected, viewModel.money.await { it != null })
     }
 

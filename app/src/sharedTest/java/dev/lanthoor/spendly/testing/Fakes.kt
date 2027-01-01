@@ -157,6 +157,21 @@ class FakeRecurring(vararg rows: RecurringTransaction) : RecurringTransactionRep
 class FakeCategories : CategoryRepository by unused() {
     val table = Table(Category.PREDEFINED) { it.id }
     override fun getAllCategories() = table.flow
+    override fun getCategoryById(id: Long) = table.find(id)
+    override suspend fun insertCategory(category: Category): Long {
+        table.add(category.copy(id = NEW_ID))
+        return NEW_ID
+    }
+    override suspend fun updateCategory(category: Category) = table.replace(category)
+    override suspend fun isCategoryNameUnique(name: String, excludingId: Long) =
+        table.all.none { it.id != excludingId && it.name.equals(name, ignoreCase = true) }
+
+    /** What was deleted, what took over, and whether the budgets were combined. */
+    var deleted: Triple<Long, Long, Boolean>? = null
+    override suspend fun deleteCategory(categoryId: Long, replacementCategoryId: Long, combineBudgets: Boolean) {
+        table.remove(categoryId)
+        deleted = Triple(categoryId, replacementCategoryId, combineBudgets)
+    }
 }
 
 /** Settings kept in memory. The phone has AI only when [ai] says so. */

@@ -16,6 +16,7 @@ import dev.lanthoor.spendly.feature.transactions.api.TransactionsFeatureEntry
 import dev.lanthoor.spendly.ui.screens.accounts.AccountListScreen
 import dev.lanthoor.spendly.ui.screens.analytics.AnalyticsScreen
 import dev.lanthoor.spendly.ui.screens.budgets.BudgetListScreen
+import dev.lanthoor.spendly.ui.screens.categories.CategoryListScreen
 import dev.lanthoor.spendly.ui.screens.datamanagement.DataManagementScreen
 import dev.lanthoor.spendly.ui.screens.recurring.RecurringTransactionListScreen
 import dev.lanthoor.spendly.ui.screens.settings.AboutScreen
@@ -90,6 +91,7 @@ internal fun NavGraphBuilder.spendlyDestinations(
         SettingsScreen(
             SettingsLinks(
                 onAccounts = { navController.navigate(Screen.AccountList) },
+                onCategories = { navController.navigate(Screen.CategoryList) },
                 onBudgets = { navController.navigate(Screen.BudgetList) },
                 onRecurring = { navController.navigate(Screen.RecurringTransactionList) },
                 onImportExport = { navController.navigate(Screen.DataManagement) },
@@ -101,6 +103,8 @@ internal fun NavGraphBuilder.spendlyDestinations(
     page<Screen.About> { entry -> AboutScreen(onBack = { navController.close(entry) }) }
 
     page<Screen.AccountList> { entry -> AccountListScreen(onBack = { navController.close(entry) }) }
+
+    page<Screen.CategoryList> { entry -> CategoryListScreen(onBack = { navController.close(entry) }) }
 
     page<Screen.BudgetList> { entry -> BudgetListScreen(onBack = { navController.close(entry) }) }
 
