@@ -12,7 +12,6 @@ import dev.lanthoor.spendly.core.model.finance.TransactionType
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
 import dev.lanthoor.spendly.core.model.preferences.AppTheme
 import dev.lanthoor.spendly.core.time.AppClock
-import dev.lanthoor.spendly.core.ui.format.startMillis
 import dev.lanthoor.spendly.domain.repository.InitializationState
 import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.domain.model.Category
@@ -73,7 +72,8 @@ import org.robolectric.annotation.GraphicsMode
 private val ZONE = ZoneId.of("Asia/Kolkata")
 private val TODAY = LocalDate.of(2026, 3, 18)
 
-private fun day(daysAgo: Long) = TODAY.minusDays(daysAgo).startMillis()
+// In ZONE, not the machine's own: the rows are made before the test sets the time zone
+private fun day(daysAgo: Long) = TODAY.minusDays(daysAgo).atStartOfDay(ZONE).toInstant().toEpochMilli()
 
 private fun spent(id: Long, rupees: Long, name: String, category: Long, daysAgo: Long): Expense =
     expense(id, rupees, categoryId = category, date = day(daysAgo)).copy(description = name)
