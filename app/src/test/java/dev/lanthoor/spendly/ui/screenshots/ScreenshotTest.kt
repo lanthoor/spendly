@@ -8,6 +8,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.core.model.finance.TransactionType
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
 import dev.lanthoor.spendly.core.model.preferences.AppTheme
 import dev.lanthoor.spendly.core.time.AppClock
@@ -47,6 +48,7 @@ import dev.lanthoor.spendly.ui.screens.categories.CategoryViewModel
 import dev.lanthoor.spendly.ui.screens.dashboard.DashboardScreen
 import dev.lanthoor.spendly.ui.screens.dashboard.DashboardViewModel
 import dev.lanthoor.spendly.ui.screens.editor.AddTransactionScreen
+import dev.lanthoor.spendly.ui.screens.editor.EditTransactionScreen
 import dev.lanthoor.spendly.ui.screens.editor.TransactionEditorViewModel
 import dev.lanthoor.spendly.ui.screens.settings.SettingsLinks
 import dev.lanthoor.spendly.ui.screens.settings.SettingsScreen
@@ -176,11 +178,10 @@ abstract class ScreenshotTest(private val size: String) : ScreenTest() {
         picture("analytics", "₹") { AnalyticsScreen({}, viewModel) }
     }
 
-    @Test
-    fun add() {
+    private fun editorViewModel(vararg route: Pair<String, Any>): TransactionEditorViewModel {
         val receipts = FakeReceipts()
-        val viewModel = TransactionEditorViewModel(
-            savedState = SavedStateHandle(),
+        return TransactionEditorViewModel(
+            savedState = SavedStateHandle(route.toMap()),
             expenseRepository = expenses,
             incomeRepository = incomes,
             receiptRepository = receipts,
@@ -191,7 +192,32 @@ abstract class ScreenshotTest(private val size: String) : ScreenTest() {
             accountRepository = accounts,
             budgetRepository = budgets
         )
+    }
+
+    @Test
+    fun add() {
+        val viewModel = editorViewModel()
         picture("add", "Travel", "My Account") { AddTransactionScreen({}, viewModel) }
+    }
+
+    @Test
+    fun addRefund() {
+        val viewModel = editorViewModel()
+        show { AddTransactionScreen({}, viewModel) }
+        seesPart("Travel")
+        tap(text(R.string.label_received))
+        tap("Refund")
+        compose.waitForIdle()
+        compose.onNode(isRoot()).captureRoboImage("src/test/screenshots/add_refund_$size.png")
+    }
+
+    @Test
+    fun refundedExpense() {
+        incomes.table.add(received(8, 150, "Money back", 2).copy(categoryId = 108, linkedExpenseId = 1))
+        val viewModel = editorViewModel(TransactionEditorViewModel.ARG_EXPENSE_ID to 1L)
+        picture("refunded_expense", "Dinner", "My Account") {
+            EditTransactionScreen(TransactionType.EXPENSE, {}, viewModel)
+        }
     }
 
     @Test
