@@ -21,9 +21,11 @@ import dev.lanthoor.spendly.domain.repository.TransactionAiModelGateway
 import dev.lanthoor.spendly.domain.repository.TransactionAiEnrichmentRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EnrichSmsTransactionsUseCaseTest {
@@ -191,6 +193,33 @@ class EnrichSmsTransactionsUseCaseTest {
         assertEquals(1, asked)
     }
 
+    @Test
+    fun `a category of your own can be picked for a transaction`() = runBlocking {
+        val expenses = FakeExpenseRepository(listOf(expense(1L, "paid to Happy Paws")))
+        val preferences = FakePreferencesRepository(AiModelAvailability.AVAILABLE, enabled = true, batchSize = 10, promptVersion = 1)
+        var asked = ""
+        val useCase = EnrichSmsTransactionsUseCase(
+            categoryRepository = FakeCategoryRepository(listOf(category(13L, "Others"), category(110L, "Pet care"))),
+            expenseRepository = expenses,
+            incomeRepository = FakeIncomeRepository(emptyList()),
+            preferencesRepository = preferences,
+            enrichmentRepository = FakeEnrichmentRepository(),
+            aiGateway = FakeAiGateway(
+                AiModelAvailability.AVAILABLE,
+                """{"schema_version":1,"results":[{"tx_key":"EXPENSE:1","status":"ENRICHED",""" +
+                    """"display_description":null,"counterparty_name":null,"counterparty_role":"MERCHANT",""" +
+                    """"counterparty_type":"BUSINESS","identifier_type":"NONE","identifier_value":null,""" +
+                    """"payment_rail":"UPI","category_name":"Pet care","confidence":0.9,"reason":null}]}"""
+            ) { prompt -> asked = prompt },
+            aiEnrichmentEngine = AiEnrichmentEngine()
+        )
+
+        useCase.runForTransactionIds(expenseIds = listOf(1L), incomeIds = emptyList())
+
+        assertTrue(asked.contains("\"pet care\""))
+        assertEquals(110L, expenses.getAllExpenses().first().single().categoryId)
+    }
+
     private fun category(id: Long, name: String): Category {
         return Category(
             id = id,
@@ -221,14 +250,14 @@ class EnrichSmsTransactionsUseCaseTest {
     private class FakeAiGateway(
         private val availability: AiModelAvailability,
         private val responseText: String,
-        private val onGenerate: suspend () -> Unit = {}
+        private val onGenerate: suspend (String) -> Unit = {}
     ) : TransactionAiModelGateway {
         override suspend fun checkAvailability(mayDownload: Boolean): AiModelAvailabilityResult {
             return AiModelAvailabilityResult(availability, "nano", null)
         }
 
         override suspend fun generate(prompt: String): AiGenerationResult {
-            onGenerate()
+            onGenerate(prompt)
             return AiGenerationResult(responseText = responseText, modelName = "nano")
         }
     }

@@ -217,6 +217,28 @@ class BackupRoundTripTest {
         assertEquals(PICTURE, File(context.filesDir, restored.filePath).readText())
     }
 
+    @Test
+    fun ownCategory_comesBackWithWhatUsesIt() = runBlocking {
+        val own = TestDataBuilders.createTestCategoryEntity(name = "Pets", isCustom = true)
+        val id = database.categoryDao().insert(own)
+        database.accountDao().insert(TestDataBuilders.createTestAccountEntity(id = 1))
+        database.expenseDao().insert(TestDataBuilders.createTestExpenseEntity(categoryId = id))
+        database.incomeDao().insert(TestDataBuilders.createTestIncomeEntity(categoryId = id))
+        database.budgetDao().insert(TestDataBuilders.createTestBudgetEntity(categoryId = id))
+        database.recurringTransactionDao().insert(TestDataBuilders.createTestRecurringTransactionEntity(categoryId = id))
+        val backup = export()
+        database.categoryDao().update(own.copy(id = id, name = "Renamed later"))
+
+        assertTrue(import(backup) is ImportResult.Success)
+
+        val restored = database.categoryDao().getAllSnapshot().single { it.isCustom }
+        assertEquals(own.copy(id = restored.id), restored)
+        assertEquals(restored.id, database.expenseDao().getAllSnapshot().single().categoryId)
+        assertEquals(restored.id, database.incomeDao().getAllSnapshot().single().categoryId)
+        assertEquals(restored.id, database.budgetDao().getAllSnapshot().single().categoryId)
+        assertEquals(restored.id, database.recurringTransactionDao().getAllSnapshot().single().categoryId)
+    }
+
     private fun receiptFiles() = File(context.filesDir, "receipts").list().orEmpty().sorted()
 
     private suspend fun addSmsExpense() {

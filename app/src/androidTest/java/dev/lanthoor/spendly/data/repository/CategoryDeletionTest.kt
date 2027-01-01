@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.lanthoor.spendly.data.local.SpendlyDatabase
 import dev.lanthoor.spendly.utils.TestDataBuilders
 import dev.lanthoor.spendly.utils.createTestDatabase
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -76,8 +77,40 @@ class CategoryDeletionTest {
         )
     }
 
+    @Test
+    fun deleteCategory_canLeaveItsBudgetsToGoWithIt() = runBlocking {
+        budget(gone, amount = 200, month = 1, year = 2027, alerted = false)
+        budget(kept, amount = 500, month = 1, year = 2027, alerted = false)
+
+        repository.deleteCategory(gone, kept, combineBudgets = false)
+
+        assertEquals(listOf(kept to 500L), database.budgetDao().getAllSnapshot().map { it.categoryId to it.amount })
+    }
+
+    @Test
+    fun renamingACategory_renamesOnlyTheDescriptionsThatWereItsName() = runBlocking {
+        val expenses = database.expenseDao()
+        expenses.insert(TestDataBuilders.createTestExpenseEntity(categoryId = gone, description = "Pets"))
+        expenses.insert(TestDataBuilders.createTestExpenseEntity(categoryId = gone, description = "Vet"))
+        expenses.insert(TestDataBuilders.createTestExpenseEntity(categoryId = kept, description = "Pets"))
+        database.incomeDao().insert(TestDataBuilders.createTestIncomeEntity(categoryId = gone, description = "Pets"))
+        database.recurringTransactionDao().insert(
+            TestDataBuilders.createTestRecurringTransactionEntity(categoryId = gone, description = "Pets")
+        )
+        val stored = repository.getCategoryById(gone).first()!!
+
+        repository.updateCategory(stored.copy(name = "Animals"))
+
+        assertEquals(
+            listOf("Animals", "Pets", "Vet"),
+            expenses.getAllSnapshot().map { it.description }.sorted(),
+        )
+        assertEquals("Animals", database.incomeDao().getAllSnapshot().single().description)
+        assertEquals("Animals", database.recurringTransactionDao().getAllSnapshot().single().description)
+    }
+
     private suspend fun category(name: String) =
-        database.categoryDao().insert(TestDataBuilders.createTestCategoryEntity(name = name))
+        database.categoryDao().insert(TestDataBuilders.createTestCategoryEntity(name = name, isCustom = true))
 
     private suspend fun budget(categoryId: Long?, amount: Long, month: Int, year: Int, alerted: Boolean) {
         database.budgetDao().insert(
