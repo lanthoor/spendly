@@ -72,6 +72,7 @@ import dev.lanthoor.spendly.core.ui.format.toLocalDate
 import dev.lanthoor.spendly.core.ui.format.withDate
 import dev.lanthoor.spendly.domain.model.Account
 import dev.lanthoor.spendly.domain.model.Category
+import dev.lanthoor.spendly.domain.model.Expense
 import dev.lanthoor.spendly.ui.components.AccountSheet
 import dev.lanthoor.spendly.ui.components.AskBeforeDiscarding
 import dev.lanthoor.spendly.ui.components.DatePickerPopup
@@ -91,11 +92,12 @@ import dev.lanthoor.spendly.ui.components.shortDay
 import dev.lanthoor.spendly.ui.screens.editor.components.CategoryLayout
 import dev.lanthoor.spendly.ui.screens.editor.components.CategoryTiles
 import dev.lanthoor.spendly.ui.screens.editor.components.ReceiptAdder
+import dev.lanthoor.spendly.ui.screens.editor.components.RefundSheet
 import kotlinx.coroutines.delay
 
 private val DetailShape = RoundedCornerShape(14.dp)
 
-private enum class AddPicker { DATE, ACCOUNT, RECEIPT }
+private enum class AddPicker { DATE, ACCOUNT, RECEIPT, REFUND }
 
 /** Amount first: a keypad, the categories and a save button that says what it will save. */
 @Composable
@@ -139,7 +141,8 @@ fun AddTransactionScreen(onClose: () -> Unit, viewModel: TransactionEditorViewMo
             )
         }
         val details = @Composable {
-            Details(form, choices.accounts, pendingReceipts.size, { picker = it }) { note ->
+            val refunded = choices.expenses.find { it.id == form.refundForId }
+            Details(form, choices.accounts, refunded, pendingReceipts.size, { picker = it }) { note ->
                 viewModel.update { it.copy(note = note.take(MAX_NOTE_LENGTH)) }
             }
         }
@@ -255,6 +258,16 @@ fun AddTransactionScreen(onClose: () -> Unit, viewModel: TransactionEditorViewMo
             onDismiss = close
         )
 
+        AddPicker.REFUND -> RefundSheet(
+            expenses = choices.expenses,
+            categories = choices.categories,
+            onPick = { picked ->
+                viewModel.update { it.copy(refundForId = picked?.id) }
+                close()
+            },
+            onDismiss = close
+        )
+
         AddPicker.RECEIPT, null -> Unit
     }
     ReceiptAdder(
@@ -342,11 +355,12 @@ private fun AmountAndHint(amount: String, category: Category?, hint: String) {
     }
 }
 
-/** The date, account, receipt and note. */
+/** The date, account, receipt or refunded expense, and note. */
 @Composable
 private fun Details(
     form: TransactionForm,
     accounts: List<Account>,
+    refunded: Expense?,
     receiptCount: Int,
     onPick: (AddPicker) -> Unit,
     onNoteChange: (String) -> Unit
@@ -363,6 +377,15 @@ private fun Details(
             val share = Modifier
                 .weight(1f)
                 .width(IntrinsicSize.Max)
+            // First, so that it is the one in sight on a small phone, above the keypad
+            if (form.canLinkExpense) {
+                DetailButton(
+                    refunded?.let { stringResource(R.string.label_refund_for_named, it.description) }
+                        ?: stringResource(R.string.label_refund_for),
+                    SpendlyIcons.Shopping,
+                    share
+                ) { onPick(AddPicker.REFUND) }
+            }
             DetailButton(shortDay(form.date.toLocalDate()), SpendlyIcons.Calendar, share) {
                 onPick(AddPicker.DATE)
             }
