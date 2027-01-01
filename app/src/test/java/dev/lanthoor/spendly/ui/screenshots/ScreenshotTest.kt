@@ -9,6 +9,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
+import dev.lanthoor.spendly.core.model.preferences.AppTheme
 import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.core.ui.format.startMillis
 import dev.lanthoor.spendly.domain.repository.InitializationState
@@ -134,9 +135,10 @@ abstract class ScreenshotTest(private val size: String) : ScreenTest() {
         name: String,
         vararg ready: String,
         arrived: () -> Boolean = { true },
+        theme: AppTheme = AppTheme.LIGHT,
         screen: @Composable () -> Unit
     ) {
-        show { screen() }
+        show(theme = theme) { screen() }
         ready.forEach { seesPart(it) }
         compose.waitUntil(timeoutMillis = 30_000) { arrived() }
         compose.waitForIdle()
@@ -222,6 +224,14 @@ abstract class ScreenshotTest(private val size: String) : ScreenTest() {
     fun categories() {
         val viewModel = categoryViewModel()
         picture("categories", "Pets", "Commute", "Food") { CategoryListScreen({}, viewModel) }
+    }
+
+    @Test
+    fun categoriesInTheDark() {
+        val viewModel = categoryViewModel()
+        picture("categories_dark", "Pets", "Commute", "Food", theme = AppTheme.DARK) {
+            CategoryListScreen({}, viewModel)
+        }
     }
 
     @Test
