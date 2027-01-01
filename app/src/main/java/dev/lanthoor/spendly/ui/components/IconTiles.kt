@@ -133,7 +133,7 @@ fun AppLogo(size: Dp, modifier: Modifier = Modifier) {
     ) {
         val fullImage = Modifier.requiredSize(size * ICON_BLEED)
         Image(painterResource(R.drawable.ic_launcher_background), contentDescription = null, modifier = fullImage)
-        Image(painterResource(R.mipmap.ic_launcher_foreground), contentDescription = null, modifier = fullImage)
+        Image(painterResource(R.drawable.logo_pig), contentDescription = null, modifier = fullImage)
     }
 }
 

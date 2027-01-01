@@ -9,6 +9,7 @@ import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
 import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.core.ui.format.startMillis
+import dev.lanthoor.spendly.domain.repository.InitializationState
 import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.domain.model.Expense
 import dev.lanthoor.spendly.domain.model.Income
@@ -33,6 +34,7 @@ import dev.lanthoor.spendly.testing.FakeSmsScanner
 import dev.lanthoor.spendly.testing.ScreenTest
 import dev.lanthoor.spendly.testing.expense
 import dev.lanthoor.spendly.testing.income
+import dev.lanthoor.spendly.ui.screens.SplashScreen
 import dev.lanthoor.spendly.ui.screens.analytics.AnalyticsScreen
 import dev.lanthoor.spendly.ui.screens.analytics.AnalyticsViewModel
 import dev.lanthoor.spendly.ui.screens.dashboard.DashboardScreen
@@ -183,6 +185,9 @@ abstract class ScreenshotTest(private val size: String) : ScreenTest() {
         )
         picture("add", "Travel", "My Account") { AddTransactionScreen({}, viewModel) }
     }
+
+    @Test
+    fun splash() = picture("splash", "Spendly") { SplashScreen(InitializationState.Loading) {} }
 
     @Test
     fun settings() {
