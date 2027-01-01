@@ -6,6 +6,31 @@ From 2027, versions are dated: year, month and which release of that month it is
 
 ---
 
+## [2027.1.1] - 2027-01-01
+
+### Added
+- Choose whether the financial year runs April to March or January to December ([#250](https://github.com/lanthoor/spendly/pull/250))
+- A setting to turn AI details off, on phones that have the AI ([#242](https://github.com/lanthoor/spendly/pull/242))
+
+### Changed
+- Pick a month with one tap, with a "This month" shortcut ([#246](https://github.com/lanthoor/spendly/pull/246))
+- Budgets has its own piggy bank icon ([#243](https://github.com/lanthoor/spendly/pull/243))
+- Versions are now dated: year, month and release of the month ([#253](https://github.com/lanthoor/spendly/pull/253))
+
+### Fixed
+- HDFC card payments are dated by when you paid, not when the message arrived ([#252](https://github.com/lanthoor/spendly/pull/252))
+- Small labels, outlines, lines, buttons and overspending in the dark theme are easier to see ([#233](https://github.com/lanthoor/spendly/pull/233), [#234](https://github.com/lanthoor/spendly/pull/234), [#236](https://github.com/lanthoor/spendly/pull/236), [#237](https://github.com/lanthoor/spendly/pull/237))
+- The page dots are easier to tap ([#235](https://github.com/lanthoor/spendly/pull/235))
+- Other months are named instead of being called this month ([#238](https://github.com/lanthoor/spendly/pull/238))
+- The default account shows its count and is marked once ([#239](https://github.com/lanthoor/spendly/pull/239))
+- A transaction titled by its category doesn't repeat it underneath ([#240](https://github.com/lanthoor/spendly/pull/240))
+- The AI button only shows on phones that can use it ([#241](https://github.com/lanthoor/spendly/pull/241))
+- Messages no longer sit too high on pages without the bottom bar ([#245](https://github.com/lanthoor/spendly/pull/245))
+- The month picker's title is in sentence case ([#247](https://github.com/lanthoor/spendly/pull/247))
+- The start screen's piggy bank is sharp ([#249](https://github.com/lanthoor/spendly/pull/249), [#251](https://github.com/lanthoor/spendly/pull/251))
+
+---
+
 ## [1.5.0] - 2026-12-31
 
 ### Changed
@@ -317,6 +342,7 @@ From 2027, versions are dated: year, month and which release of that month it is
 
 ---
 
+[2027.1.1]: https://github.com/lanthoor/spendly/releases/tag/v2027.1.1
 [1.5.0]: https://github.com/lanthoor/spendly/releases/tag/v1.5.0
 [1.4.0]: https://github.com/lanthoor/spendly/releases/tag/v1.4.0
 [1.3.0]: https://github.com/lanthoor/spendly/releases/tag/v1.3.0
