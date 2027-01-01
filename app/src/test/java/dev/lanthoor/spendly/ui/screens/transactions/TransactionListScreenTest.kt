@@ -481,8 +481,7 @@ class TransactionListScreenTest : ScreenTest() {
     fun theAiButton_saysWhyItCannotHelp() {
         val reasons = mapOf(
             AiModelAvailability.DOWNLOADABLE to R.string.msg_ai_enrichment_model_downloadable,
-            AiModelAvailability.DOWNLOADING to R.string.msg_ai_enrichment_model_downloading,
-            AiModelAvailability.UNAVAILABLE to R.string.msg_ai_enrichment_unavailable
+            AiModelAvailability.DOWNLOADING to R.string.msg_ai_enrichment_model_downloading
         )
         val viewModel = openUsual()
         sees("Dinner")
@@ -498,6 +497,21 @@ class TransactionListScreenTest : ScreenTest() {
         compose.waitUntil { viewModel.aiSettings.value.isRateLimited() }
         tap(text(R.string.cd_ai_enrich_transactions))
         sees(text(R.string.msg_ai_enrichment_rate_limited))
+    }
+
+    @Test
+    fun aPhoneWithoutAi_hasNoAiButton() {
+        val viewModel = openUsual()
+        sees("Dinner")
+        doesNotSee(text(R.string.cd_ai_enrich_transactions))
+
+        preferences.ai.value = preferences.ai.value.copy(availability = AiModelAvailability.AVAILABLE)
+        compose.waitUntil { viewModel.aiSettings.value.availability == AiModelAvailability.AVAILABLE }
+        sees(text(R.string.cd_ai_enrich_transactions))
+
+        preferences.ai.value = preferences.ai.value.copy(availability = AiModelAvailability.UNAVAILABLE)
+        compose.waitUntil { viewModel.aiSettings.value.availability == AiModelAvailability.UNAVAILABLE }
+        doesNotSee(text(R.string.cd_ai_enrich_transactions))
     }
 
     @Test
