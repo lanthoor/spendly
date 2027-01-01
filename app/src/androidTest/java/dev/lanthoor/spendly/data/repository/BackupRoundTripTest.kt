@@ -239,6 +239,20 @@ class BackupRoundTripTest {
         assertEquals(restored.id, database.recurringTransactionDao().getAllSnapshot().single().categoryId)
     }
 
+    @Test
+    fun linkedRefund_stillPointsAtItsExpense() = runBlocking {
+        addSmsExpense()
+        val expense = database.expenseDao().getAllSnapshot().single()
+        database.incomeDao().insert(
+            TestDataBuilders.createTestIncomeEntity(categoryId = null).copy(linkedExpenseId = expense.id)
+        )
+
+        assertTrue(import(export()) is ImportResult.Success)
+
+        val restored = database.expenseDao().getAllSnapshot().single()
+        assertEquals(restored.id, database.incomeDao().getAllSnapshot().single().linkedExpenseId)
+    }
+
     private fun receiptFiles() = File(context.filesDir, "receipts").list().orEmpty().sorted()
 
     private suspend fun addSmsExpense() {

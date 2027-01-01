@@ -377,6 +377,15 @@ private fun Details(
             val share = Modifier
                 .weight(1f)
                 .width(IntrinsicSize.Max)
+            // First, so that it is the one in sight on a small phone, above the keypad
+            if (form.canLinkExpense) {
+                DetailButton(
+                    refunded?.let { stringResource(R.string.label_refund_for_named, it.description) }
+                        ?: stringResource(R.string.label_refund_for),
+                    SpendlyIcons.Shopping,
+                    share
+                ) { onPick(AddPicker.REFUND) }
+            }
             DetailButton(shortDay(form.date.toLocalDate()), SpendlyIcons.Calendar, share) {
                 onPick(AddPicker.DATE)
             }
@@ -395,14 +404,6 @@ private fun Details(
                     SpendlyIcons.Receipt,
                     share
                 ) { onPick(AddPicker.RECEIPT) }
-            }
-            if (form.canLinkExpense) {
-                DetailButton(
-                    refunded?.let { stringResource(R.string.label_refund_for_named, it.description) }
-                        ?: stringResource(R.string.label_refund_for),
-                    SpendlyIcons.Shopping,
-                    share
-                ) { onPick(AddPicker.REFUND) }
             }
         }
         NoteField(form.note, onNoteChange)
