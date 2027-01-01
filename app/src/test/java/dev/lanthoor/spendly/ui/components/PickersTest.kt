@@ -6,14 +6,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.core.ui.format.formatMonthYear
 import dev.lanthoor.spendly.testing.ScreenTest
 import java.time.LocalDate
+import java.time.YearMonth
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,6 +38,29 @@ class PickersTest : ScreenTest() {
             val bounds = button(text(arrow)).getUnclippedBoundsInRoot()
             assertTrue("${bounds.width} x ${bounds.height}", bounds.width.value >= 48f && bounds.height.value >= 48f)
         }
+    }
+
+    @Test
+    fun monthsPastTheNewest_cannotBePicked() {
+        var picked: YearMonth? = null
+        val latest = YearMonth.now().minusMonths(1)
+        show { MonthPickerDialog(latest.year, latest.monthValue, { y, m -> picked = YearMonth.of(y, m) }, {}, latest = latest) }
+
+        button(text(R.string.label_this_month)).assertIsNotEnabled()
+        tap(formatMonthYear(latest))
+        assertEquals(latest, picked)
+        // In the newest month's year, unless that is December, the month after it is there and off
+        if (latest.monthValue < 12) button(formatMonthYear(latest.plusMonths(1))).assertIsNotEnabled()
+    }
+
+    @Test
+    fun thisMonth_canBePicked_whenItIsTheNewest() {
+        var picked: YearMonth? = null
+        val now = YearMonth.now()
+        show { MonthPickerDialog(2020, 3, { y, m -> picked = YearMonth.of(y, m) }, {}, latest = now) }
+
+        tap(text(R.string.label_this_month))
+        assertEquals(now, picked)
     }
 
     @Test

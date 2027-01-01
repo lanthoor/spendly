@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.core.ui.format.formatMonthYear
 import dev.lanthoor.spendly.core.ui.format.formatShortMonth
 import java.time.YearMonth
@@ -42,7 +43,7 @@ private const val MONTHS_PER_ROW_WHEN_SHORT = 6
 private const val MONTHS_PER_YEAR = 12
 private const val DISABLED_ALPHA = 0.38f
 
-/** Lets someone jump to any month. */
+/** Lets someone jump to any month: a tap on one picks it. */
 @Composable
 fun MonthPickerDialog(
     selectedYear: Int,
@@ -53,7 +54,11 @@ fun MonthPickerDialog(
     latest: YearMonth? = null
 ) {
     var year by rememberSaveable { mutableIntStateOf(selectedYear) }
-    var month by rememberSaveable { mutableIntStateOf(selectedMonth) }
+    val thisMonth = AppClock.thisMonth()
+    fun pick(month: YearMonth) {
+        onMonthSelected(month.year, month.monthValue)
+        onDismiss()
+    }
 
     // On a phone on its side, two rows of six show the whole year at once
     val perRow = if (isWindowShort()) MONTHS_PER_ROW_WHEN_SHORT else MONTHS_PER_ROW
@@ -64,14 +69,9 @@ fun MonthPickerDialog(
         buttons = {
             QuietButton(stringResource(R.string.button_cancel), onDismiss)
             QuietButton(
-                text = stringResource(R.string.button_ok),
-                onClick = {
-                    // Another year can leave a month chosen that is past the limit
-                    val chosen = YearMonth.of(year, month)
-                    val allowed = if (latest != null && chosen > latest) latest else chosen
-                    onMonthSelected(allowed.year, allowed.monthValue)
-                    onDismiss()
-                }
+                text = stringResource(R.string.label_this_month),
+                onClick = { pick(thisMonth) },
+                enabled = latest == null || thisMonth <= latest
             )
         }
     ) {
@@ -94,11 +94,12 @@ fun MonthPickerDialog(
         (1..MONTHS_PER_YEAR).chunked(perRow).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(if (perRow > MONTHS_PER_ROW) 4.dp else 8.dp)) {
                 row.forEach { value ->
+                    val month = YearMonth.of(year, value)
                     MonthCell(
-                        month = YearMonth.of(year, value),
-                        isSelected = value == month,
-                        onClick = { month = value },
-                        isEnabled = latest == null || YearMonth.of(year, value) <= latest,
+                        month = month,
+                        isSelected = year == selectedYear && value == selectedMonth,
+                        onClick = { pick(month) },
+                        isEnabled = latest == null || month <= latest,
                         modifier = Modifier.weight(1f)
                     )
                 }

@@ -118,11 +118,11 @@ class DashboardScreenTest : ScreenTest() {
         )
         show(setContent = restoration::setContent) { DashboardScreen({}, {}, {}, {}, viewModel = viewModel) }
         tap(text(R.string.cd_choose_month, formatMonthYear(month)))
-        sees(text(R.string.button_ok))
+        sees(text(R.string.title_select_month))
 
         restoration.emulateSavedInstanceStateRestore()
 
-        sees(text(R.string.button_ok))
+        sees(text(R.string.title_select_month))
     }
 
     @Test
@@ -256,10 +256,14 @@ class DashboardScreenTest : ScreenTest() {
         tap(text(R.string.cd_previous_year))
         val picked = YearMonth.of(month.year - 1, 3)
         tap(formatMonthYear(picked))
-        button(formatMonthYear(picked)).assertIsSelected()
-        tap(text(R.string.button_ok))
         doesNotSee(text(R.string.title_select_month))
         sees(text(R.string.cd_choose_month, formatMonthYear(picked)))
+
+        tap(text(R.string.cd_choose_month, formatMonthYear(picked)))
+        button(formatMonthYear(picked)).assertIsSelected()
+        tap(text(R.string.label_this_month))
+        doesNotSee(text(R.string.title_select_month))
+        sees(text(R.string.cd_choose_month, formatMonthYear(month)))
     }
 
     @Test
