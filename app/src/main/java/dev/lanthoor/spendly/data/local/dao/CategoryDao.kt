@@ -62,6 +62,17 @@ interface CategoryDao {
     @Query("SELECT COUNT(*) FROM categories WHERE name = :name COLLATE NOCASE AND id != :excludingId")
     suspend fun countNamed(name: String, excludingId: Long): Int
 
+    // A transaction saved without a note carries its category's name as the description, so it
+    // follows a rename. A note that says something else stays as it was typed.
+    @Query("UPDATE expenses SET description = :to WHERE category_id = :categoryId AND description = :from")
+    suspend fun renameExpenseDescriptions(categoryId: Long, from: String, to: String)
+
+    @Query("UPDATE income SET description = :to WHERE category_id = :categoryId AND description = :from")
+    suspend fun renameIncomeDescriptions(categoryId: Long, from: String, to: String)
+
+    @Query("UPDATE recurring_transactions SET description = :to WHERE category_id = :categoryId AND description = :from")
+    suspend fun renameRecurringDescriptions(categoryId: Long, from: String, to: String)
+
     @Query("UPDATE expenses SET category_id = :to WHERE category_id = :from")
     suspend fun moveExpenses(from: Long, to: Long)
 

@@ -22,9 +22,16 @@ class CategoryRepositoryImpl @Inject constructor(
     }
 
     override suspend fun updateCategory(category: Category) {
-        val stored = categoryDao.findById(category.id) ?: return
-        require(stored.isCustom) { "Only your own categories can be changed" }
-        categoryDao.update(category.toEntity().copy(isCustom = true))
+        database.withTransaction {
+            val stored = categoryDao.findById(category.id) ?: return@withTransaction
+            require(stored.isCustom) { "Only your own categories can be changed" }
+            categoryDao.update(category.toEntity().copy(isCustom = true))
+            if (stored.name != category.name) {
+                categoryDao.renameExpenseDescriptions(category.id, stored.name, category.name)
+                categoryDao.renameIncomeDescriptions(category.id, stored.name, category.name)
+                categoryDao.renameRecurringDescriptions(category.id, stored.name, category.name)
+            }
+        }
     }
 
     override suspend fun deleteCategory(categoryId: Long, replacementCategoryId: Long, combineBudgets: Boolean) {

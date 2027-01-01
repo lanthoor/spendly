@@ -21,6 +21,15 @@ class CategoryRepositoryImplTest {
         override suspend fun countNamed(name: String, excludingId: Long) = if (name == "Taken") 1 else 0
         override suspend fun update(category: CategoryEntity) { calls += "update ${category.id} ${category.isCustom}" }
         override suspend fun findById(categoryId: Long) = categories.find { it.id == categoryId }
+        override suspend fun renameExpenseDescriptions(categoryId: Long, from: String, to: String) {
+            calls += "expenses $categoryId $from to $to"
+        }
+        override suspend fun renameIncomeDescriptions(categoryId: Long, from: String, to: String) {
+            calls += "income $categoryId $from to $to"
+        }
+        override suspend fun renameRecurringDescriptions(categoryId: Long, from: String, to: String) {
+            calls += "recurring $categoryId $from to $to"
+        }
         override suspend fun moveExpenses(from: Long, to: Long) { calls += "expenses $from $to" }
         override suspend fun moveIncome(from: Long, to: Long) { calls += "income $from $to" }
         override suspend fun moveRecurringTransactions(from: Long, to: Long) { calls += "recurring $from $to" }
@@ -62,6 +71,21 @@ class CategoryRepositoryImplTest {
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking { repository.updateCategory(Category(1, "Food", "pets", 0, isCustom = true, sortOrder = 1)) }
         }
+
+        assertEquals(
+            listOf(
+                "update 20 true",
+                "expenses 20 Category 20 to Pets",
+                "income 20 Category 20 to Pets",
+                "recurring 20 Category 20 to Pets",
+            ),
+            calls,
+        )
+    }
+
+    @Test
+    fun `a change that keeps the name leaves descriptions alone`() = runBlocking {
+        repository.updateCategory(Category(20, "Category 20", "pets", 0, isCustom = true, sortOrder = 1))
 
         assertEquals(listOf("update 20 true"), calls)
     }
