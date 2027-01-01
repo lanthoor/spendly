@@ -606,6 +606,32 @@ class TransactionEditorScreensTest : ScreenTest() {
     }
 
     @Test
+    fun aNewRefund_canBeLinkedWhileItIsAdded() {
+        openNew()
+        tap(text(R.string.label_received))
+        doesNotSee(text(R.string.label_refund_for))
+        tap("Refund")
+        tap(text(R.string.label_refund_for))
+        tap("Bus")
+        sees(text(R.string.label_refund_for_named, "Bus"))
+        "90".forEach { tap(it.toString()) }
+        tap(text(R.string.button_save_amount, "₹90"))
+        compose.waitUntil { incomes.table.all.size == 2 }
+        assertEquals(3L, incomes.table.all.last().linkedExpenseId)
+    }
+
+    @Test
+    fun anExpense_showsWhatWasRefunded() {
+        incomes.table.add(income(8, 40).copy(description = "Money back", linkedExpenseId = 3))
+        incomes.table.add(income(9, 10).copy(description = "Cashback", linkedExpenseId = 3))
+        openExpense(3)
+        sees(text(R.string.header_refunded, "₹50"))
+        sees("Money back", "Cashback")
+        tap(text(R.string.cd_delete_expense))
+        seesPart(plural(R.plurals.msg_delete_refunds_stay, 2, 2))
+    }
+
+    @Test
     fun deletingAnIncome_asksFirst() {
         openIncome()
         tap(text(R.string.cd_delete_income))

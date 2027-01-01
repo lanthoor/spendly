@@ -31,6 +31,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.core.ui.format.toLocalDate
+import androidx.compose.ui.semantics.semantics
+import dev.lanthoor.spendly.ui.components.GroupCard
+import dev.lanthoor.spendly.core.ui.format.formatDate
+import dev.lanthoor.spendly.ui.components.ListRow
+import dev.lanthoor.spendly.domain.model.Income
 import dev.lanthoor.spendly.core.model.finance.TransactionType
 import dev.lanthoor.spendly.core.ui.format.formatRupees
 import dev.lanthoor.spendly.domain.model.Category
@@ -117,6 +123,7 @@ private fun ColumnScope.EditForm(viewModel: TransactionEditorViewModel, onOpen: 
     val form by viewModel.form.collectAsStateWithLifecycle()
     val choices by viewModel.choices.collectAsStateWithLifecycle()
     val receipts by viewModel.receipts.collectAsStateWithLifecycle()
+    val refunds by viewModel.refunds.collectAsStateWithLifecycle()
     val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
     val isExpense = form.type == TransactionType.EXPENSE
 
@@ -166,6 +173,7 @@ private fun ColumnScope.EditForm(viewModel: TransactionEditorViewModel, onOpen: 
             onValueChange = { note -> viewModel.update { it.copy(note = note.take(MAX_NOTE_LENGTH)) } },
             placeholder = stringResource(R.string.hint_add_note)
         )
+        if (isExpense && refunds.isNotEmpty()) Refunds(refunds)
         if (isExpense) {
             SectionLabel(stringResource(R.string.header_receipts))
             ReceiptTiles(receipts, viewModel::deleteReceipt, onAdd = { onOpen(EditPicker.RECEIPT) })
@@ -182,6 +190,25 @@ private fun ColumnScope.EditForm(viewModel: TransactionEditorViewModel, onOpen: 
             .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp)
             .heightIn(min = 52.dp)
     )
+}
+
+/** What has been paid back of this expense. It changes nothing here: each refund is its own income. */
+@Composable
+private fun Refunds(refunds: List<Income>) {
+    Column {
+        SectionLabel(stringResource(R.string.header_refunded, formatRupees(refunds.sumOf { it.amount })))
+        GroupCard {
+            refunds.forEach { refund ->
+                ListRow(
+                    title = refund.description,
+                    subtitle = formatDate(refund.date.toLocalDate()),
+                    // One stop for a screen reader: what it was, when and how much
+                    modifier = Modifier.semantics(mergeDescendants = true) {},
+                    trailing = { Text(formatRupees(refund.amount), style = MaterialTheme.typography.titleSmall) }
+                )
+            }
+        }
+    }
 }
 
 /** Says where the transaction came from, with the message itself to check the details against. */
@@ -239,6 +266,7 @@ private fun EditPickers(viewModel: TransactionEditorViewModel, picker: EditPicke
 
         EditPicker.DELETE -> DeleteTransactionDialog(
             form = form,
+            refundCount = viewModel.refunds.collectAsStateWithLifecycle().value.size,
             receiptCount = viewModel.receipts.collectAsStateWithLifecycle().value.size,
             onConfirm = {
                 onClose()
@@ -256,6 +284,7 @@ private fun EditPickers(viewModel: TransactionEditorViewModel, picker: EditPicke
 private fun DeleteTransactionDialog(
     form: TransactionForm,
     receiptCount: Int,
+    refundCount: Int,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -263,17 +292,14 @@ private fun DeleteTransactionDialog(
     val amount = formatRupees(form.amountInPaise ?: 0)
     DeleteDialog(
         title = stringResource(if (isExpense) R.string.title_delete_expense else R.string.title_delete_income),
-        message = if (receiptCount > 0) {
-            pluralStringResource(
-                R.plurals.msg_delete_with_receipts,
-                receiptCount,
-                form.note,
-                amount,
-                receiptCount
-            )
-        } else {
-            stringResource(R.string.msg_delete_transaction, form.note, amount)
-        },
+        message = listOfNotNull(
+            if (receiptCount > 0) {
+                pluralStringResource(R.plurals.msg_delete_with_receipts, receiptCount, form.note, amount, receiptCount)
+            } else {
+                stringResource(R.string.msg_delete_transaction, form.note, amount)
+            },
+            if (refundCount > 0) pluralStringResource(R.plurals.msg_delete_refunds_stay, refundCount, refundCount) else null
+        ).joinToString(" "),
         onConfirm = onConfirm,
         onDismiss = onDismiss
     )

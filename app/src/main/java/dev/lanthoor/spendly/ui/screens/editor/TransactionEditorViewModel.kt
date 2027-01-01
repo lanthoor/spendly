@@ -48,6 +48,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -59,7 +60,9 @@ data class EditorChoices(
     val categories: List<Category> = emptyList(),
     val accounts: List<Account> = emptyList(),
     val expenses: List<Expense> = emptyList(),
-    val budgets: List<Budget> = emptyList()
+    val budgets: List<Budget> = emptyList(),
+    /** Income linked to an expense it pays back, newest first. */
+    val refunds: List<Income> = emptyList()
 )
 
 enum class EditorStatus { LOADING, READY, NOT_FOUND }
@@ -117,6 +120,12 @@ class TransactionEditorViewModel @Inject constructor(
         MutableStateFlow<List<Uri>>(savedState.get<ArrayList<Uri>>(KEY_RECEIPTS).orEmpty())
     val pendingReceipts: StateFlow<List<Uri>> = _pendingReceipts.asStateFlow()
 
+    /** The refunds of the expense being edited. */
+    val refunds: StateFlow<List<Income>> by lazy {
+        choices.map { choices -> choices.refunds.filter { it.linkedExpenseId == expenseId && expenseId != null } }
+            .asState(emptyList())
+    }
+
     val receipts: StateFlow<List<Receipt>> =
         (expenseId?.let(receiptRepository::getReceiptsByExpense) ?: flowOf(emptyList())).asState(emptyList())
 
@@ -125,6 +134,7 @@ class TransactionEditorViewModel @Inject constructor(
         accountRepository.getAllAccounts(),
         expenseRepository.getAllExpenses(),
         budgetRepository.getAllBudgets(),
+        incomeRepository.getAllIncome().map { incomes -> incomes.filter { it.linkedExpenseId != null } },
         ::EditorChoices
     )
         // Loading and sorting every record would hold up the screen

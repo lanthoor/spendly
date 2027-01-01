@@ -389,6 +389,8 @@
     <string name="label_amount_received">Amount received</string>
     <string name="label_refund_for">Refund for</string>
     <string name="label_no_linked_expense">No linked expense</string>
+    <string name="label_refund_for_named">Refund for %1$s</string>
+    <string name="header_refunded">Refunded %1$s</string>
     <string name="label_created_from_sms">Created from a bank SMS</string>
     <string name="button_enter_amount">Enter an amount</string>
     <string name="button_enter_name">Enter a name</string>
@@ -410,6 +412,10 @@
     <string name="hint_fit_receipt">Fit the whole receipt in the frame</string>
     <string name="title_delete_income">Delete this income?</string>
     <string name="msg_delete_transaction">%1$s, %2$s will be deleted. You can’t undo this.</string>
+    <plurals name="msg_delete_refunds_stay">
+        <item quantity="one">Its refund stays, without the link.</item>
+        <item quantity="other">Its %1$d refunds stay, without the link.</item>
+    </plurals>
     <plurals name="msg_delete_with_receipts">
         <item quantity="one">%1$s, %2$s and its receipt will be deleted. You can’t undo this.</item>
         <item quantity="other">%1$s, %2$s and its %3$d receipts will be deleted. You can’t undo this.</item>
