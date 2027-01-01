@@ -26,10 +26,10 @@ class YearTypeEnumTest {
 
     @Test
     fun yearType_fromStringOrDefault_usesDefaultForInvalid() {
-        assertEquals(YearType.CALENDAR, YearType.fromStringOrDefault("INVALID"))
+        assertEquals(YearType.FINANCIAL, YearType.fromStringOrDefault("INVALID"))
         assertEquals(
-            YearType.FINANCIAL,
-            YearType.fromStringOrDefault("INVALID", YearType.FINANCIAL)
+            YearType.CALENDAR,
+            YearType.fromStringOrDefault("INVALID", YearType.CALENDAR)
         )
         assertEquals(YearType.CALENDAR, YearType.fromStringOrDefault("CALENDAR"))
     }
