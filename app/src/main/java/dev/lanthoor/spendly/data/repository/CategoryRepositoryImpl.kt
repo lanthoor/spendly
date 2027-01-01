@@ -1,18 +1,20 @@
 package dev.lanthoor.spendly.data.repository
 
+import androidx.room.withTransaction
+import dev.lanthoor.spendly.data.local.SpendlyDatabase
 import dev.lanthoor.spendly.data.local.dao.CategoryDao
 import dev.lanthoor.spendly.data.local.entities.CategoryEntity
 import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.domain.repository.CategoryRepository
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class CategoryRepositoryImpl @Inject constructor(
-    private val categoryDao: CategoryDao
+    private val categoryDao: CategoryDao,
+    private val database: SpendlyDatabase
 ) : CategoryRepository {
 
     override suspend fun insertCategory(category: Category): Long {
@@ -24,8 +26,17 @@ class CategoryRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deleteCategory(categoryId: Long, replacementCategoryId: Long) {
-        val category = categoryDao.getCategoryById(categoryId).firstOrNull()
-        if (category != null) {
+        require(categoryId != replacementCategoryId) { "A category cannot replace itself" }
+        database.withTransaction {
+            val category = categoryDao.findById(categoryId) ?: return@withTransaction
+            require(category.isCustom) { "Only your own categories can be deleted" }
+            requireNotNull(categoryDao.findById(replacementCategoryId)) { "No category to move to" }
+
+            categoryDao.moveExpenses(categoryId, replacementCategoryId)
+            categoryDao.moveIncome(categoryId, replacementCategoryId)
+            categoryDao.moveRecurringTransactions(categoryId, replacementCategoryId)
+            categoryDao.addBudgetAmounts(categoryId, replacementCategoryId)
+            categoryDao.moveBudgets(categoryId, replacementCategoryId)
             categoryDao.delete(category)
         }
     }

@@ -46,13 +46,43 @@ interface CategoryDao {
     suspend fun update(category: CategoryEntity)
 
     /**
-     * Delete a category.
-     * Note: Related expenses will have categoryId set to null (SET_NULL FK).
+     * Delete a category. The foreign keys leave its expenses and income without a category and
+     * remove its budgets and recurring transactions, so move those away first.
      *
      * @param category Category to delete
      */
     @Delete
     suspend fun delete(category: CategoryEntity)
+
+    /** The category with this ID, or null, read once. */
+    @Query("SELECT * FROM categories WHERE id = :categoryId")
+    suspend fun findById(categoryId: Long): CategoryEntity?
+
+    @Query("UPDATE expenses SET category_id = :to WHERE category_id = :from")
+    suspend fun moveExpenses(from: Long, to: Long)
+
+    @Query("UPDATE income SET category_id = :to WHERE category_id = :from")
+    suspend fun moveIncome(from: Long, to: Long)
+
+    @Query("UPDATE recurring_transactions SET category_id = :to WHERE category_id = :from")
+    suspend fun moveRecurringTransactions(from: Long, to: Long)
+
+    /**
+     * Where both categories have a budget for a month, adds the amount of [from]'s to [to]'s.
+     * The total can now cross a threshold again, so its alerts start over.
+     */
+    @Query(
+        "UPDATE budgets SET amount = amount + (SELECT gone.amount FROM budgets AS gone " +
+            "WHERE gone.category_id = :from AND gone.month = budgets.month AND gone.year = budgets.year), " +
+            "notification_75_sent = 0, notification_100_sent = 0 " +
+            "WHERE category_id = :to AND EXISTS (SELECT 1 FROM budgets AS gone " +
+            "WHERE gone.category_id = :from AND gone.month = budgets.month AND gone.year = budgets.year)"
+    )
+    suspend fun addBudgetAmounts(from: Long, to: Long)
+
+    /** Moves the budgets of the months where [to] has none. The others stay with [from]. */
+    @Query("UPDATE OR IGNORE budgets SET category_id = :to WHERE category_id = :from")
+    suspend fun moveBudgets(from: Long, to: Long)
 
     /**
      * Get all categories ordered by sort order.

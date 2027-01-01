@@ -55,7 +55,7 @@ class BackupRoundTripTest {
             override fun getApplicationContext(): Context = this
         }
         val enrich = EnrichSmsTransactionsUseCase(
-            CategoryRepositoryImpl(database.categoryDao()),
+            CategoryRepositoryImpl(database.categoryDao(), database),
             ExpenseRepositoryImpl(database.expenseDao(), database.receiptDao(), context),
             IncomeRepositoryImpl(database.incomeDao()),
             PreferencesRepositoryImpl(

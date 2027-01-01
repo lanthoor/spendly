@@ -31,7 +31,7 @@ class DefaultCategoryTest {
     fun setUp() {
         database = createTestDatabase()
 
-        categoryRepository = CategoryRepositoryImpl(database.categoryDao())
+        categoryRepository = CategoryRepositoryImpl(database.categoryDao(), database)
     }
 
     @After

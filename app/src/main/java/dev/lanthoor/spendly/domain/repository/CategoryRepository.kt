@@ -25,9 +25,13 @@ interface CategoryRepository {
     suspend fun updateCategory(category: Category)
 
     /**
-     * Deletes a category and reassigns all transactions to a replacement category.
+     * Deletes one of the user's own categories. Its expenses, income, recurring transactions and
+     * budgets move to the replacement; where both have a budget for a month, the amounts are added.
+     * Nothing happens if the category is already gone.
      * @param categoryId The ID of the category to delete
-     * @param replacementCategoryId The ID of the category to reassign transactions to
+     * @param replacementCategoryId The ID of the category that takes over
+     * @throws IllegalArgumentException if the category is a predefined one or the replacement is
+     * the same category or does not exist
      */
     suspend fun deleteCategory(categoryId: Long, replacementCategoryId: Long)
 

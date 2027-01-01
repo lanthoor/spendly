@@ -87,7 +87,7 @@ class BackupMomentTest {
         database.receiptDao(), database.budgetDao(), database.recurringTransactionDao(),
         database.transactionAiEnrichmentDao(), database.importedSmsDao(),
         EnrichSmsTransactionsUseCase(
-            CategoryRepositoryImpl(database.categoryDao()),
+            CategoryRepositoryImpl(database.categoryDao(), database),
             ExpenseRepositoryImpl(database.expenseDao(), database.receiptDao(), context),
             IncomeRepositoryImpl(database.incomeDao()),
             PreferencesRepositoryImpl(

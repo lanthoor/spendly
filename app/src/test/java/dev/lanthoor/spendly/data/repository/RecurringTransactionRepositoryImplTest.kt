@@ -1,21 +1,12 @@
 package dev.lanthoor.spendly.data.repository
 
-import androidx.room.InvalidationTracker
+import dev.lanthoor.spendly.testing.RecordingDatabase
 import dev.lanthoor.spendly.data.exportimport.RecurringTransactionExport
-import dev.lanthoor.spendly.data.local.SpendlyDatabase
-import dev.lanthoor.spendly.data.local.dao.AccountDao
-import dev.lanthoor.spendly.data.local.dao.BudgetDao
-import dev.lanthoor.spendly.data.local.dao.CategoryDao
-import dev.lanthoor.spendly.data.local.dao.ExpenseDao
-import dev.lanthoor.spendly.data.local.dao.IncomeDao
-import dev.lanthoor.spendly.data.local.dao.ReceiptDao
 import dev.lanthoor.spendly.data.local.dao.RecurringTransactionDao
-import dev.lanthoor.spendly.data.local.dao.TransactionAiEnrichmentDao
 import dev.lanthoor.spendly.data.local.entities.RecurringTransactionEntity
 import dev.lanthoor.spendly.testing.recurring
 import dev.lanthoor.spendly.testing.unused
 import java.io.IOException
-import java.util.concurrent.Executor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -79,29 +70,4 @@ class RecurringTransactionRepositoryImplTest {
     }
 
     /** Notes where a transaction starts and ends. */
-    private class RecordingDatabase : SpendlyDatabase() {
-        val steps = mutableListOf<String>()
-        override val transactionExecutor = Executor { it.run() }
-
-        @Deprecated("Deprecated in Room")
-        override fun beginTransaction() { steps += "begin" }
-
-        @Deprecated("Deprecated in Room")
-        override fun setTransactionSuccessful() { steps += "commit" }
-
-        @Deprecated("Deprecated in Room")
-        override fun endTransaction() { steps += "end" }
-
-        override fun categoryDao() = unused<CategoryDao>()
-        override fun expenseDao() = unused<ExpenseDao>()
-        override fun receiptDao() = unused<ReceiptDao>()
-        override fun incomeDao() = unused<IncomeDao>()
-        override fun budgetDao() = unused<BudgetDao>()
-        override fun recurringTransactionDao() = unused<RecurringTransactionDao>()
-        override fun accountDao() = unused<AccountDao>()
-        override fun importedSmsDao() = unused<dev.lanthoor.spendly.data.local.dao.ImportedSmsDao>()
-        override fun transactionAiEnrichmentDao() = unused<TransactionAiEnrichmentDao>()
-        override fun createInvalidationTracker(): InvalidationTracker = InvalidationTracker(this, "unused")
-        override fun clearAllTables() = Unit
-    }
 }
