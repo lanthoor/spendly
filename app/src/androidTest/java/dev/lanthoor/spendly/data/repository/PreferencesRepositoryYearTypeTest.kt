@@ -55,10 +55,10 @@ class PreferencesRepositoryYearTypeTest {
     }
 
     @Test
-    fun getYearType_defaultsToCalendar() = runTest(timeout = 10.seconds) {
+    fun getYearType_defaultsToAprilToMarch() = runTest(timeout = 10.seconds) {
         // Act & Assert
         repository.getYearType().test {
-            assertEquals(YearType.CALENDAR, awaitItem())
+            assertEquals(YearType.FINANCIAL, awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
     }
