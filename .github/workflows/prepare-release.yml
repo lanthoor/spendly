@@ -131,7 +131,8 @@ jobs:
               '### Changed',
           ]
           for subject in commits:
-              new_section_lines.append(f'- {subject}')
+              linked = re.sub(r'#(\d+)\b', r'[#\1](https://github.com/lanthoor/spendly/pull/\1)', subject)
+              new_section_lines.append(f'- {linked}')
           new_section = '\n'.join(new_section_lines) + '\n\n---\n\n'
 
           insert_at = changelog_text.find('## [')
