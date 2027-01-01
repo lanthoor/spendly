@@ -107,7 +107,7 @@
 
     <!-- New settings and UI strings -->
 
-    <string name="title_select_month">Select Month</string>
+    <string name="title_select_month">Select month</string>
     <string name="cd_previous_year">Previous year</string>
     <string name="cd_next_year">Next year</string>
 
