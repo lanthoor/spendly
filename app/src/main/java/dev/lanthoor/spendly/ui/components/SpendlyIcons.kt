@@ -35,6 +35,7 @@ import com.adamglin.phosphoricons.regular.MagnifyingGlassPlus
 import com.adamglin.phosphoricons.regular.Money
 import com.adamglin.phosphoricons.regular.NotePencil
 import com.adamglin.phosphoricons.regular.Paperclip
+import com.adamglin.phosphoricons.regular.PiggyBank
 import com.adamglin.phosphoricons.regular.Plus
 import com.adamglin.phosphoricons.regular.Repeat
 import com.adamglin.phosphoricons.regular.Scan
@@ -87,7 +88,7 @@ object SpendlyIcons {
     val Scan get() = PhosphorIcons.Regular.Scan
     val SecurityFailed get() = PhosphorIcons.Regular.ShieldWarning
     val Recurring get() = PhosphorIcons.Regular.Repeat
-    val Budgets get() = PhosphorIcons.Regular.ChartBar
+    val Budgets get() = PhosphorIcons.Regular.PiggyBank
     val Bank get() = PhosphorIcons.Regular.Bank
     val Card get() = PhosphorIcons.Regular.CreditCard
     val Wallet get() = PhosphorIcons.Regular.Wallet
