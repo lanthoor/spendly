@@ -1,6 +1,10 @@
 package dev.lanthoor.spendly.domain.sms.parsers
 
 import dev.lanthoor.spendly.core.model.finance.TransactionType
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+private val INDIA = ZoneId.of("Asia/Kolkata")
 
 /**
  * Parser for HDFC Bank SMS.
@@ -18,6 +22,9 @@ class HdfcParser : BaseBankParser() {
         """\btowards\s+(?!your\b)(.+?)(?:\s+from\b|\s+UMRN\b|\s+ID:|\.(?:\s|$)|\s*\n|$)""",
         RegexOption.IGNORE_CASE
     )
+
+    // A card alert writes when it was paid as 2026-12-28:08:26:20, in India's time
+    private val cardTime = Regex("""\bOn\s+(\d{4})-(\d{2})-(\d{2}):(\d{2}):(\d{2}):(\d{2})(?!\d)""", RegexOption.IGNORE_CASE)
 
     // A notice of a payment still to come says "will be deducted"
     private val deducted = Regex("""\bdeducted\b""", RegexOption.IGNORE_CASE)
@@ -46,8 +53,20 @@ class HdfcParser : BaseBankParser() {
 
     override fun extractDate(smsBody: String, smsTimestamp: Long): Long? {
         val hdfcPattern = Regex("""(\d{1,2})-([A-Za-z]{3})-(\d{2})""")
-        return hdfcPattern.find(smsBody)?.let { parseDateFromMatch(it, smsTimestamp) }
+        return cardTime.find(smsBody)?.let { indiaTime(it) }
+            ?: hdfcPattern.find(smsBody)?.let { parseDateFromMatch(it, smsTimestamp) }
             ?: super.extractDate(smsBody, smsTimestamp)
+    }
+
+    /** Null for a date or time that does not exist. */
+    private fun indiaTime(match: MatchResult): Long? {
+        val (year, month, day, hour, minute) = match.destructured
+        val second = match.groupValues[6]
+        return runCatching {
+            LocalDateTime.of(
+                year.toInt(), month.toInt(), day.toInt(), hour.toInt(), minute.toInt(), second.toInt()
+            ).atZone(INDIA).toInstant().toEpochMilli()
+        }.getOrNull()
     }
 
     override fun getDefaultDescription(type: TransactionType?): String {
