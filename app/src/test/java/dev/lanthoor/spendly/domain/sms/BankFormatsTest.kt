@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.OffsetDateTime
 import java.util.Calendar
 import java.util.GregorianCalendar
 
@@ -189,6 +190,15 @@ class BankFormatsTest {
         check(
             "VM-HDFCBK-S",
             "Spent Rs.572.25 On HDFC Bank Card 1234 At ..TEST STORE On 2026-12-20:08:26:20.Not You?",
+            57_225, "1234", "TEST STORE", date = OffsetDateTime.parse("2026-12-20T08:26:20+05:30").toInstant().toEpochMilli()
+        )
+    }
+
+    @Test
+    fun `an HDFC card date that does not exist leaves the time the message came`() {
+        check(
+            "VM-HDFCBK-S",
+            "Spent Rs.572.25 On HDFC Bank Card 1234 At ..TEST STORE On 2026-13-20:08:26:20.Not You?",
             57_225, "1234", "TEST STORE", date = received
         )
     }

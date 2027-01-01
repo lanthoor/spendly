@@ -145,5 +145,14 @@ class SmsImportFilterTest {
         assertFalse(scan.read(body))
     }
 
+    @Test
+    fun `a card alert saved under the day it arrived is not added again now its date is read`() {
+        val card = "Spent Rs.572.25 On HDFC Bank Card 1234 At ..TEST STORE On 2026-09-01:08:26:20.Not You?"
+        // Saved before the record of messages, so only the transaction can stop it
+        val scan = run().apply { preload(listOf(saved(card, sentAt)), emptyList()) }
+
+        assertFalse(scan.read(card))
+    }
+
     private fun hash(body: String) = dev.lanthoor.spendly.data.local.SmsBodyHash.of(body)
 }
