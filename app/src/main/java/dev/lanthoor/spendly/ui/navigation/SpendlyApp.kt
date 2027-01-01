@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -35,12 +36,17 @@ private val MainDestination.screen: Screen
         MainDestination.SETTINGS -> Screen.Settings
     }
 
+private fun NavDestination.isEditor() =
+    hasRoute(Screen.AddTransaction::class) || hasRoute(Screen.EditExpense::class) || hasRoute(Screen.EditIncome::class)
+
 /** The screens, with the floating bar over the four main ones and messages above everything. */
 @Composable
 fun SpendlyApp(navController: NavHostController = rememberNavController()) {
     val entry by navController.currentBackStackEntryAsState()
     val current = MainDestination.entries.firstOrNull { entry?.destination?.hasRoute(it.screen::class) == true }
     val toaster = remember { Toaster() }
+    // The floating bar, or the save button an editor keeps in its place
+    val isBottomTaken = current != null || entry?.destination?.isEditor() == true
     val openAdd = { month: YearMonth? ->
         navController.navigate(Screen.AddTransaction.from(month)) { launchSingleTop = true }
     }
@@ -72,7 +78,7 @@ fun SpendlyApp(navController: NavHostController = rememberNavController()) {
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .imePadding()
-                    .padding(start = 16.dp, end = 16.dp, bottom = 82.dp)
+                    .padding(start = 16.dp, end = 16.dp, bottom = if (isBottomTaken) 82.dp else 16.dp)
             )
         }
     }
