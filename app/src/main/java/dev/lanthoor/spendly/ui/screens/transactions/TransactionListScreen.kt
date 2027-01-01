@@ -67,6 +67,7 @@ import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.finance.RecentTransaction
 import dev.lanthoor.spendly.core.model.preferences.AiEnrichmentSettings
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
+import dev.lanthoor.spendly.core.model.preferences.isOnThisPhone
 import dev.lanthoor.spendly.core.ui.format.formatRupees
 import dev.lanthoor.spendly.core.ui.format.toLocalDate
 import dev.lanthoor.spendly.domain.model.Category
@@ -131,11 +132,13 @@ fun TransactionListScreen(
 
         val title = stringResource(R.string.nav_transactions)
         val actions: @Composable () -> Unit = {
-            AiDetailsButton(
-                settings = aiSettings,
-                isRunning = isEnriching,
-                onRun = { success?.let { viewModel.enrichTransactions(it.transactions) } }
-            )
+            if (aiSettings.availability.isOnThisPhone || aiSettings.isRateLimited()) {
+                AiDetailsButton(
+                    settings = aiSettings,
+                    isRunning = isEnriching,
+                    onRun = { success?.let { viewModel.enrichTransactions(it.transactions) } }
+                )
+            }
             FilterButton(filters.hasSheetFilters, onClick = { openSheet = OpenSheet.FILTERS })
         }
 
@@ -610,12 +613,10 @@ private fun AiDetailsButton(settings: AiEnrichmentSettings, isRunning: Boolean, 
     val downloadable = stringResource(R.string.msg_ai_enrichment_model_downloadable)
     val downloading = stringResource(R.string.msg_ai_enrichment_model_downloading)
     val busy = stringResource(R.string.msg_ai_enrichment_rate_limited)
-    val unavailable = stringResource(R.string.msg_ai_enrichment_unavailable)
     val problem: Pair<String, ImageVector>? = when {
         settings.availability == AiModelAvailability.DOWNLOADABLE -> downloadable to SpendlyIcons.Import
         settings.availability == AiModelAvailability.DOWNLOADING -> downloading to SpendlyIcons.Clock
         settings.isRateLimited() -> busy to SpendlyIcons.Clock
-        settings.availability != AiModelAvailability.AVAILABLE -> unavailable to SpendlyIcons.Info
         else -> null
     }
     SpendlyIconButton(

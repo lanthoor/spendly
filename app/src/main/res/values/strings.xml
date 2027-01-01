@@ -100,7 +100,6 @@
     <string name="msg_ai_enrichment_model_downloadable">The AI model is ready to download</string>
     <string name="msg_ai_enrichment_model_downloading">The AI model is downloading</string>
     <string name="msg_ai_enrichment_rate_limited">AI is busy. Try again later</string>
-    <string name="msg_ai_enrichment_unavailable">AI isn’t available on this phone</string>
 
     <!-- AddExpense strings -->
 
