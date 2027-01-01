@@ -139,24 +139,27 @@ fun AppLogo(size: Dp, modifier: Modifier = Modifier) {
 
 @Composable
 fun CategoryTile(category: Category?, modifier: Modifier = Modifier, size: Dp = 40.dp) {
+    val background = categoryTileColor(category)
     IconTile(
         icon = IconMapper.getIcon(category?.icon ?: "category"),
         modifier = modifier,
         size = size,
-        tint = categoryColor(category),
-        background = categoryTileColor(category)
+        // The tile is tinted with the same colour, so it has to be readable on that, not on the screen
+        tint = categoryColor(category).readableOn(background),
+        background = background
     )
 }
 
 @Composable
 fun AccountTile(account: Account, modifier: Modifier = Modifier, size: Dp = 40.dp) {
     val color = accountColor(account)
+    val background = color.tileOn(MaterialTheme.colorScheme.surface)
     IconTile(
         icon = account.type.icon(),
         modifier = modifier,
         size = size,
-        tint = color,
-        background = color.tileOn(MaterialTheme.colorScheme.surface)
+        tint = color.readableOn(background),
+        background = background
     )
 }
 

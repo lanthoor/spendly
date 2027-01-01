@@ -43,81 +43,78 @@ import com.adamglin.phosphoricons.regular.Wrench
  * Used to resolve category icons stored as string names in the database.
  */
 object IconMapper {
+    private val icons: Map<String, ImageVector> = mapOf(
+        // Food & Dining
+        "restaurant" to PhosphorIcons.Regular.ForkKnife,
+
+        // Travel
+        "flight" to PhosphorIcons.Regular.Airplane,
+
+        // Home/Rent
+        "home" to PhosphorIcons.Regular.House,
+
+        // Utilities
+        "lightbulb" to PhosphorIcons.Regular.Lightbulb,
+
+        // Services
+        "build" to PhosphorIcons.Regular.Wrench,
+
+        // Shopping
+        "shopping_cart" to PhosphorIcons.Regular.ShoppingCart,
+
+        // Entertainment
+        "movie" to PhosphorIcons.Regular.FilmSlate,
+
+        // Healthcare
+        "local_hospital" to PhosphorIcons.Regular.FirstAid,
+
+        // Gifts
+        "card_giftcard" to PhosphorIcons.Regular.Gift,
+
+        // Education
+        "school" to PhosphorIcons.Regular.GraduationCap,
+
+        // Investments
+        "trending_up" to PhosphorIcons.Regular.TrendUp,
+
+        // Groceries
+        "local_grocery_store" to PhosphorIcons.Regular.ShoppingBag,
+
+        // Others
+        "more_horiz" to PhosphorIcons.Regular.DotsThree,
+
+        // Others (default)
+        "category" to PhosphorIcons.Regular.Tag,
+
+        // Income/Money icon
+        "attach_money" to PhosphorIcons.Regular.CurrencyDollar,
+
+        // Income category icons
+        "briefcase" to PhosphorIcons.Regular.Briefcase,
+        "laptop" to PhosphorIcons.Regular.Laptop,
+        "storefront" to PhosphorIcons.Regular.Storefront,
+        "bank" to PhosphorIcons.Regular.Bank,
+        "receipt" to PhosphorIcons.Regular.Receipt,
+        "gift" to PhosphorIcons.Regular.Gift,
+
+        // Account type icons
+        "creditcard" to PhosphorIcons.Regular.CreditCard,
+        "wallet" to PhosphorIcons.Regular.Wallet,
+        "money" to PhosphorIcons.Regular.Money,
+        "trendingup" to PhosphorIcons.Regular.TrendUp,
+
+        // For the user's own categories
+        "car" to PhosphorIcons.Regular.Car,
+        "fuel" to PhosphorIcons.Regular.GasPump,
+        "coffee" to PhosphorIcons.Regular.Coffee,
+        "phone" to PhosphorIcons.Regular.DeviceMobile,
+        "game" to PhosphorIcons.Regular.GameController,
+        "fitness" to PhosphorIcons.Regular.Barbell,
+        "heart" to PhosphorIcons.Regular.Heart,
+        "child" to PhosphorIcons.Regular.Baby,
+        "pets" to PhosphorIcons.Regular.PawPrint
+    )
+
     @Composable
-    fun getIcon(iconName: String): ImageVector {
-        return when (iconName.lowercase()) {
-            // Food & Dining
-            "restaurant" -> PhosphorIcons.Regular.ForkKnife
-
-            // Travel
-            "flight" -> PhosphorIcons.Regular.Airplane
-
-            // Home/Rent
-            "home" -> PhosphorIcons.Regular.House
-
-            // Utilities
-            "lightbulb" -> PhosphorIcons.Regular.Lightbulb
-
-            // Services
-            "build" -> PhosphorIcons.Regular.Wrench
-
-            // Shopping
-            "shopping_cart" -> PhosphorIcons.Regular.ShoppingCart
-
-            // Entertainment
-            "movie" -> PhosphorIcons.Regular.FilmSlate
-
-            // Healthcare
-            "local_hospital" -> PhosphorIcons.Regular.FirstAid
-
-            // Gifts
-            "card_giftcard" -> PhosphorIcons.Regular.Gift
-
-            // Education
-            "school" -> PhosphorIcons.Regular.GraduationCap
-
-            // Investments
-            "trending_up" -> PhosphorIcons.Regular.TrendUp
-
-            // Groceries
-            "local_grocery_store" -> PhosphorIcons.Regular.ShoppingBag
-
-            // Others
-            "more_horiz" -> PhosphorIcons.Regular.DotsThree
-
-            // Others (default)
-            "category" -> PhosphorIcons.Regular.Tag
-
-            // Income/Money icon
-            "attach_money" -> PhosphorIcons.Regular.CurrencyDollar
-
-            // Income category icons
-            "briefcase" -> PhosphorIcons.Regular.Briefcase
-            "laptop" -> PhosphorIcons.Regular.Laptop
-            "storefront" -> PhosphorIcons.Regular.Storefront
-            "bank" -> PhosphorIcons.Regular.Bank
-            "receipt" -> PhosphorIcons.Regular.Receipt
-            "gift" -> PhosphorIcons.Regular.Gift
-
-            // Account type icons
-            "creditcard" -> PhosphorIcons.Regular.CreditCard
-            "wallet" -> PhosphorIcons.Regular.Wallet
-            "money" -> PhosphorIcons.Regular.Money
-            "trendingup" -> PhosphorIcons.Regular.TrendUp
-
-            // For the user's own categories
-            "car" -> PhosphorIcons.Regular.Car
-            "fuel" -> PhosphorIcons.Regular.GasPump
-            "coffee" -> PhosphorIcons.Regular.Coffee
-            "phone" -> PhosphorIcons.Regular.DeviceMobile
-            "game" -> PhosphorIcons.Regular.GameController
-            "fitness" -> PhosphorIcons.Regular.Barbell
-            "heart" -> PhosphorIcons.Regular.Heart
-            "child" -> PhosphorIcons.Regular.Baby
-            "pets" -> PhosphorIcons.Regular.PawPrint
-
-            // Fallback
-            else -> PhosphorIcons.Regular.Question
-        }
-    }
+    fun getIcon(iconName: String): ImageVector = icons[iconName.lowercase()] ?: PhosphorIcons.Regular.Question
 }
