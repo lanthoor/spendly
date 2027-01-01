@@ -40,6 +40,10 @@ class AppNavigationTest {
 
     private fun sees(id: Int) = waitFor(reads(text(id)))
 
+    private fun waitUntilGone(words: String) = compose.waitUntil("No longer shows $words", 60_000) {
+        compose.onAllNodes(reads(words)).fetchSemanticsNodes().isEmpty()
+    }
+
     private fun tap(words: String) {
         val matcher = reads(words) and hasClickAction()
         waitFor(matcher)
@@ -91,6 +95,8 @@ class AppNavigationTest {
             tap(R.string.cd_add_transaction)
             tap("7")
             tap("Save ₹7")
+            // The editor also shows "Others", and can still be on screen while it closes
+            waitUntilGone("Save ₹7")
 
             // The saved row, on both screens that list it
             tap("Others")
