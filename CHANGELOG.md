@@ -2,6 +2,8 @@
 
 All notable changes to Spendly will be documented in this file.
 
+From 2027, versions are dated: year, month and which release of that month it is. Earlier releases keep their numbers.
+
 ---
 
 ## [1.5.0] - 2026-12-31
