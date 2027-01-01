@@ -15,6 +15,9 @@ import dev.lanthoor.spendly.core.model.preferences.AppTheme
 import dev.lanthoor.spendly.core.model.preferences.LockTimeout
 import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.domain.usecase.budgets.BuildBudgetListStateUseCase
+import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
+import dev.lanthoor.spendly.testing.FakeAi
+import dev.lanthoor.spendly.testing.fakeEnrichment
 import dev.lanthoor.spendly.testing.FakeAccounts
 import dev.lanthoor.spendly.testing.FakeBudgets
 import dev.lanthoor.spendly.testing.FakeExpenses
@@ -36,6 +39,7 @@ class SettingsScreensTest : ScreenTest() {
     private val preferences = FakePreferences()
     private val screenLock = FakeScreenLock()
     private val scanner = FakeSmsScanner()
+    private val ai = FakeAi()
     private val visited = mutableListOf<String>()
 
     private fun budget(id: Long, categoryId: Long?, rupees: Long) =
@@ -44,7 +48,7 @@ class SettingsScreensTest : ScreenTest() {
     private fun open(budgets: FakeBudgets = FakeBudgets(), recurring: FakeRecurring = FakeRecurring()) {
         val viewModel = SettingsViewModel(
             preferences, FakeAccounts(), budgets, FakeExpenses(expense(1, 300)), recurring,
-            BuildBudgetListStateUseCase(), screenLock, scanner
+            BuildBudgetListStateUseCase(), screenLock, scanner, fakeEnrichment(preferences, ai)
         )
         val links = SettingsLinks(
             onAccounts = { visited += "accounts" },
@@ -54,6 +58,25 @@ class SettingsScreensTest : ScreenTest() {
             onAbout = { visited += "about" }
         )
         show { SettingsScreen(links, viewModel) }
+    }
+
+    @Test
+    fun aiDetails_canBeTurnedOffAndOn_onAPhoneThatHasTheAi() {
+        ai.availability = AiModelAvailability.AVAILABLE
+        open()
+        sees(text(R.string.settings_ai_details))
+
+        tap(text(R.string.settings_ai_details))
+        compose.waitUntil { !preferences.ai.value.enabled }
+        tap(text(R.string.settings_ai_details))
+        compose.waitUntil { preferences.ai.value.enabled }
+    }
+
+    @Test
+    fun aPhoneWithoutAi_isNotAskedAboutAiDetails() {
+        open()
+        sees(text(R.string.title_accounts))
+        doesNotSee(text(R.string.settings_ai_details))
     }
 
     @Test

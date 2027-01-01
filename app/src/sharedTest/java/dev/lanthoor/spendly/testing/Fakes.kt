@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.testing
 
+import dev.lanthoor.spendly.domain.usecase.transactions.AiEnrichmentEngine
+import dev.lanthoor.spendly.domain.usecase.transactions.EnrichSmsTransactionsUseCase
 import androidx.lifecycle.SavedStateHandle
 import dev.lanthoor.spendly.core.model.finance.IncomeSource
 import dev.lanthoor.spendly.core.model.preferences.AiEnrichmentSettings
@@ -175,6 +177,7 @@ class FakePreferences : PreferencesRepository by unused() {
     override fun getLockTimeout() = timeout
     override suspend fun setLockTimeout(timeout: LockTimeout) { this.timeout.value = timeout }
     override fun getAiEnrichmentSettings() = ai
+    override suspend fun setAiEnrichmentEnabled(enabled: Boolean) = ai.update { it.copy(enabled = enabled) }
     override suspend fun setAiPromptVersion(promptVersion: Int) = ai.update { it.copy(promptVersion = promptVersion) }
     override suspend fun setAiModelAvailability(
         availability: AiModelAvailability,
@@ -194,8 +197,17 @@ class FakeAi(
     var availability: AiModelAvailability = AiModelAvailability.UNAVAILABLE,
     var errorCode: String? = null
 ) : TransactionAiModelGateway by unused() {
-    override suspend fun checkAvailability() = AiModelAvailabilityResult(availability, null, errorCode)
+    val askedToDownload = mutableListOf<Boolean>()
+    override suspend fun checkAvailability(mayDownload: Boolean): AiModelAvailabilityResult {
+        askedToDownload += mayDownload
+        return AiModelAvailabilityResult(availability, null, errorCode)
+    }
 }
+
+/** The use case behind the AI details, over [preferences] and the phone's [ai]. */
+fun fakeEnrichment(preferences: FakePreferences, ai: FakeAi = FakeAi()) = EnrichSmsTransactionsUseCase(
+    FakeCategories(), FakeExpenses(), FakeIncomes(), preferences, FakeAiDetails(), ai, AiEnrichmentEngine()
+)
 
 class FakeReceipts(vararg rows: Receipt) : ReceiptRepository by unused() {
     val table = Table(rows.toList()) { it.id }

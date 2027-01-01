@@ -35,6 +35,7 @@ import dev.lanthoor.spendly.core.model.finance.CounterpartyType
 import dev.lanthoor.spendly.core.model.finance.PaymentRail
 import dev.lanthoor.spendly.core.model.finance.TransactionType as MoneyDirection
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
+import dev.lanthoor.spendly.core.model.preferences.isRateLimited
 import dev.lanthoor.spendly.core.ui.format.formatDate
 import dev.lanthoor.spendly.core.ui.format.formatLongDay
 import dev.lanthoor.spendly.domain.model.Account
@@ -511,6 +512,17 @@ class TransactionListScreenTest : ScreenTest() {
 
         preferences.ai.value = preferences.ai.value.copy(availability = AiModelAvailability.UNAVAILABLE)
         compose.waitUntil { viewModel.aiSettings.value.availability == AiModelAvailability.UNAVAILABLE }
+        doesNotSee(text(R.string.cd_ai_enrich_transactions))
+    }
+
+    @Test
+    fun aiDetailsTurnedOff_takeTheAiButtonAway() {
+        ai.availability = AiModelAvailability.AVAILABLE
+        val viewModel = openUsual()
+        sees(text(R.string.cd_ai_enrich_transactions))
+
+        preferences.ai.value = preferences.ai.value.copy(enabled = false)
+        compose.waitUntil { !viewModel.aiSettings.value.enabled }
         doesNotSee(text(R.string.cd_ai_enrich_transactions))
     }
 

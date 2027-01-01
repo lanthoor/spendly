@@ -11,6 +11,7 @@ import dev.lanthoor.spendly.core.model.finance.AiEnrichmentStatus
 import dev.lanthoor.spendly.core.model.finance.RecentTransaction
 import dev.lanthoor.spendly.core.model.preferences.AiEnrichmentSettings
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
+import dev.lanthoor.spendly.core.model.preferences.isRateLimited
 import dev.lanthoor.spendly.core.model.preferences.AiPromptVersion
 import dev.lanthoor.spendly.domain.model.Account
 import dev.lanthoor.spendly.domain.model.Category
@@ -281,9 +282,6 @@ class TransactionListViewModel @Inject constructor(
     }
 }
 
-/** True while the phone's AI refuses more work for now. */
-fun AiEnrichmentSettings.isRateLimited(): Boolean =
-    lastErrorCode == "QUOTA_EXCEEDED" || lastErrorCode == "RATE_LIMIT_EXCEEDED"
 
 /** What the "New from SMS" list shows. */
 sealed interface SmsReviewState {

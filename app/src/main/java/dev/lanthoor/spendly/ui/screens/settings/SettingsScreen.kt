@@ -214,6 +214,7 @@ private fun SmsSettings(viewModel: SettingsViewModel, onDenied: () -> Unit) {
     }
     val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
     val scanRow = ScanRow.of(readsSms, hasAccess, isScanning)
+    val aiDetails by viewModel.aiDetails.collectAsStateWithLifecycle()
 
     SectionLabel(stringResource(R.string.section_sms_auto_detection))
     GroupCard {
@@ -224,6 +225,15 @@ private fun SmsSettings(viewModel: SettingsViewModel, onDenied: () -> Unit) {
             isOn = readsSms,
             onChange = { isOn -> if (isOn) turnOn.launch(smsPermissions) else viewModel.setReadsSms(false) }
         )
+        aiDetails?.let {
+            SwitchRow(
+                icon = SpendlyIcons.AiDetails,
+                title = stringResource(R.string.settings_ai_details),
+                subtitle = stringResource(R.string.settings_ai_details_desc),
+                isOn = it,
+                onChange = viewModel::setAiDetails
+            )
+        }
         ListRow(
             title = stringResource(R.string.settings_scan_historical_sms),
             subtitle = stringResource(scanRow.note),
