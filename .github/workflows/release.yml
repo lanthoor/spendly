@@ -191,7 +191,7 @@ jobs:
             This release has been automatically published to the Internal Testing track.
 
             ### Changes
-            See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md#${{ needs.release.outputs.version }}) for details.
+            See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/${{ needs.release.outputs.tag_name }}/CHANGELOG.md) for details.
           files: |
             release-files/apk/release/app-release.apk
             release-files/bundle/release/app-release.aab

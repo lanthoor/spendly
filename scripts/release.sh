@@ -1,12 +1,12 @@
 #!/bin/bash
-# Usage: ./scripts/release.sh 0.5.0
+# Usage: ./scripts/release.sh 2027.1.1 (year.month.release of that month)
 
 VERSION="$1"
 TAG="v$VERSION"
 
 if [ -z "$VERSION" ]; then
   echo "Usage: $0 <version>"
-  echo "Example: $0 0.5.0"
+  echo "Example: $0 2027.1.1"
   exit 1
 fi
 

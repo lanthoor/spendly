@@ -223,9 +223,9 @@ For architecture migration work, use `chore(architecture): phase <n> <scope>`.
      3. `./scripts/database-tests.sh`. If it says the device does not look like an emulator, set `ANDROID_SERIAL` to the name `adb devices` shows.
      4. `lim android delete ID`, always, whether the tests passed or not.
    - The run uninstalls the app from the emulator, with its data.
-2. Update `versionName` and `versionCode` in `app/build.gradle.kts`
-3. Commit: `chore: bump version to X.Y.Z`
-4. Tag: `git tag vX.Y.Z && git push origin vX.Y.Z`
+2. Update `versionName` and `versionCode` in `app/build.gradle.kts`. The name is `YYYY.M.N`: year, month and which release of that month this is, with no leading zeros (`2027.1.1`). `versionCode` goes up by one each release.
+3. Commit: `chore: bump version to YYYY.M.N`
+4. Tag: `git tag vYYYY.M.N && git push origin vYYYY.M.N`
 5. GitHub Actions builds the tag and uploads it to Play internal testing and a GitHub release, once the run is approved
 
 ## Known Limitations
