@@ -3,6 +3,7 @@ package dev.lanthoor.spendly.ui.screens.analytics
 import dev.lanthoor.spendly.core.ui.format.startMillis
 import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsPeriod
 import dev.lanthoor.spendly.domain.usecase.analytics.BuildAnalyticsStateUseCase
+import dev.lanthoor.spendly.testing.FakePreferences
 import dev.lanthoor.spendly.testing.FakeBudgets
 import dev.lanthoor.spendly.testing.FakeCategories
 import dev.lanthoor.spendly.testing.FakeExpenses
@@ -24,7 +25,7 @@ class AnalyticsViewModelTest {
     private val expenses = FakeExpenses(expense(1, 100), expense(2, 900, date = lastYear))
     private val viewModel by lazy {
         AnalyticsViewModel(
-            expenses, FakeIncomes(), FakeCategories(), FakeBudgets(), BuildAnalyticsStateUseCase()
+            expenses, FakeIncomes(), FakeCategories(), FakeBudgets(), FakePreferences(), BuildAnalyticsStateUseCase()
         )
     }
 

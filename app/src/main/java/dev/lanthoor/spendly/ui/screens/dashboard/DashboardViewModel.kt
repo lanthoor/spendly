@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.lanthoor.spendly.core.time.AppClock
+import dev.lanthoor.spendly.domain.repository.PreferencesRepository
 import dev.lanthoor.spendly.domain.usecase.dashboard.BuildDashboardSummaryUseCase
 import dev.lanthoor.spendly.domain.usecase.dashboard.DashboardSummaryInput
 import dev.lanthoor.spendly.domain.model.Account
@@ -45,6 +46,7 @@ class DashboardViewModel @Inject constructor(
     private val categoryRepository: CategoryRepository,
     private val accountRepository: AccountRepository,
     private val budgetRepository: BudgetRepository,
+    private val preferencesRepository: PreferencesRepository,
     private val buildDashboardSummaryUseCase: BuildDashboardSummaryUseCase,
     @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
@@ -86,8 +88,9 @@ class DashboardViewModel @Inject constructor(
         ) { expenses, incomes, categories, accounts, allBudgets ->
             arrayOf(expenses, incomes, categories, accounts, allBudgets)
         },
-        combine(_selectedMonth, _selectedYear) { month, year -> month to year }
-    ) { dataArray, selectionData ->
+        combine(_selectedMonth, _selectedYear) { month, year -> month to year },
+        preferencesRepository.getYearType()
+    ) { dataArray, selectionData, yearType ->
         @Suppress("UNCHECKED_CAST")
         val expenses = dataArray[0] as List<Expense>
         @Suppress("UNCHECKED_CAST")
@@ -108,7 +111,8 @@ class DashboardViewModel @Inject constructor(
                 categories = categories,
                 allBudgets = allBudgets,
                 selectedMonth = selectedMonth,
-                selectedYear = selectedYear
+                selectedYear = selectedYear,
+                yearType = yearType
             )
         )
 

@@ -34,7 +34,7 @@ class PreferencesRepositoryImpl @Inject constructor(
         private val THEME_KEY = stringPreferencesKey("app_theme")
         private val COLOR_SCHEME_KEY = stringPreferencesKey("color_scheme")
         private val SMS_AUTO_DETECTION_KEY = booleanPreferencesKey("sms_auto_detection")
-        private val YEAR_TYPE_KEY = stringPreferencesKey("year_type")
+        private val YEAR_TYPE_KEY = stringPreferencesKey("financial_year_type")
         private val LOCK_TIMEOUT_KEY = stringPreferencesKey("lock_timeout")
         private val ANALYTICS_TIME_PERIOD_KEY = stringPreferencesKey("analytics_time_period")
         private val AI_ENRICHMENT_ENABLED_KEY = booleanPreferencesKey("ai_enrichment_enabled")
@@ -91,8 +91,8 @@ class PreferencesRepositoryImpl @Inject constructor(
 
     override fun getYearType(): Flow<YearType> {
         return settings.map { preferences ->
-            val typeName = preferences[YEAR_TYPE_KEY] ?: YearType.CALENDAR.name
-            YearType.fromStringOrDefault(typeName, YearType.CALENDAR)
+            val typeName = preferences[YEAR_TYPE_KEY] ?: YearType.FINANCIAL.name
+            YearType.fromStringOrDefault(typeName)
         }
     }
 

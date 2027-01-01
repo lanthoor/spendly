@@ -138,7 +138,7 @@ abstract class ScreenshotTest(private val size: String) : ScreenTest() {
     @Test
     fun dashboard() {
         val viewModel = DashboardViewModel(
-            expenses, incomes, categories, accounts, budgets, BuildDashboardSummaryUseCase()
+            expenses, incomes, categories, accounts, budgets, preferences, BuildDashboardSummaryUseCase()
         )
         picture("dashboard", "₹") { DashboardScreen({}, {}, {}, {}, viewModel = viewModel) }
     }
@@ -162,7 +162,7 @@ abstract class ScreenshotTest(private val size: String) : ScreenTest() {
 
     @Test
     fun analytics() {
-        val viewModel = AnalyticsViewModel(expenses, incomes, categories, budgets, BuildAnalyticsStateUseCase())
+        val viewModel = AnalyticsViewModel(expenses, incomes, categories, budgets, preferences, BuildAnalyticsStateUseCase())
         picture("analytics", "₹") { AnalyticsScreen({}, viewModel) }
     }
 

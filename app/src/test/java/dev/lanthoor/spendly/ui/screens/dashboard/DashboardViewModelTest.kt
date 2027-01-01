@@ -2,6 +2,7 @@ package dev.lanthoor.spendly.ui.screens.dashboard
 
 import dev.lanthoor.spendly.core.ui.format.startMillis
 import dev.lanthoor.spendly.domain.model.Budget
+import dev.lanthoor.spendly.testing.FakePreferences
 import dev.lanthoor.spendly.testing.FakeAccounts
 import dev.lanthoor.spendly.testing.FakeBudgets
 import dev.lanthoor.spendly.testing.FakeCategories
@@ -35,7 +36,7 @@ class DashboardViewModelTest {
             FakeCategories(),
             FakeAccounts(),
             FakeBudgets(Budget(1, null, 50_000, 5, 2025)),
-            BuildDashboardSummaryUseCase()
+            FakePreferences(), BuildDashboardSummaryUseCase()
         )
     }
 
@@ -48,7 +49,7 @@ class DashboardViewModelTest {
         val june = success { it.overview.month.income == 100_000L }
         assertEquals(40_000L, june.overview.month.expenses)
         assertEquals(70_000L, june.overview.calendarYear.expenses)
-        assertEquals(60_000L, june.overview.financialYear.expenses)
+        assertEquals(60_000L, june.overview.financialYear!!.expenses)
         assertEquals(2025, june.overview.financialYearStart)
         // May's budget carries on into June
         assertEquals(listOf(40_000L), june.budgets.map { it.currentSpent })

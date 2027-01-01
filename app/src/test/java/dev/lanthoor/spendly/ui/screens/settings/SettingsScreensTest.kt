@@ -16,6 +16,7 @@ import dev.lanthoor.spendly.core.model.preferences.LockTimeout
 import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.domain.usecase.budgets.BuildBudgetListStateUseCase
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
+import dev.lanthoor.spendly.core.model.preferences.YearType
 import dev.lanthoor.spendly.testing.FakeAi
 import dev.lanthoor.spendly.testing.fakeEnrichment
 import dev.lanthoor.spendly.testing.FakeAccounts
@@ -77,6 +78,17 @@ class SettingsScreensTest : ScreenTest() {
         open()
         sees(text(R.string.title_accounts))
         doesNotSee(text(R.string.settings_ai_details))
+    }
+
+    @Test
+    fun theFinancialYear_canBeChosen() {
+        open()
+        sees(text(R.string.year_april_to_march))
+
+        tap(text(R.string.label_financial_year))
+        tap(text(R.string.year_january_to_december))
+        compose.waitUntil { preferences.year.value == YearType.CALENDAR }
+        sees(text(R.string.year_january_to_december))
     }
 
     @Test

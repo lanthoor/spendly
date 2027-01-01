@@ -52,7 +52,7 @@ private val RACE_MAX_WIDTH = 420.dp
 /** [subtitle] says what the card covers, where [title] doesn't already. */
 private data class HeroCard(val title: String, val subtitle: String?, val totals: PeriodTotals)
 
-/** Month, calendar year and financial year as full-width cards, with a dash and dots underneath. */
+/** Month, calendar year and, where it differs, financial year as full-width cards, with a dash and dots underneath. */
 @Composable
 fun HeroCarousel(overview: DashboardOverview, month: YearMonth, modifier: Modifier = Modifier) {
     val financialYear = stringResource(
@@ -60,7 +60,7 @@ fun HeroCarousel(overview: DashboardOverview, month: YearMonth, modifier: Modifi
         overview.financialYearStart,
         (overview.financialYearStart + 1) % YEARS_IN_CENTURY
     )
-    val cards = listOf(
+    val cards = listOfNotNull(
         HeroCard(
             title = formatMonthYear(month),
             // Any other month is already named by the title
@@ -68,7 +68,7 @@ fun HeroCarousel(overview: DashboardOverview, month: YearMonth, modifier: Modifi
             totals = overview.month
         ),
         HeroCard(month.year.toString(), stringResource(R.string.label_calendar_year), overview.calendarYear),
-        HeroCard(financialYear, stringResource(R.string.label_financial_year), overview.financialYear)
+        overview.financialYear?.let { HeroCard(financialYear, stringResource(R.string.label_financial_year), it) }
     )
     val pagerState = rememberPagerState { cards.size }
     val scope = rememberCoroutineScope()

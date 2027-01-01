@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
+import dev.lanthoor.spendly.testing.FakePreferences
 import dev.lanthoor.spendly.data.local.SpendlyDatabase
 import dev.lanthoor.spendly.data.repository.AccountRepositoryImpl
 import dev.lanthoor.spendly.data.repository.BudgetRepositoryImpl
@@ -77,6 +78,7 @@ class DashboardViewModelMonthSelectorTest {
             categoryRepository = categoryRepository,
             accountRepository = accountRepository,
             budgetRepository = budgetRepository,
+            preferencesRepository = FakePreferences(),
             buildDashboardSummaryUseCase = BuildDashboardSummaryUseCase()
         )
     }
@@ -199,7 +201,7 @@ class DashboardViewModelMonthSelectorTest {
             val state = awaitItem()
             if (state is DashboardUiState.Success) {
                 assertEquals(10000L, state.overview.month.expenses) // March only
-                assertEquals(18000L, state.overview.financialYear.expenses)  // Apr + Jan + Mar
+                assertEquals(18000L, state.overview.financialYear!!.expenses)  // Apr + Jan + Mar
             }
             cancelAndIgnoreRemainingEvents()
         }
@@ -225,7 +227,7 @@ class DashboardViewModelMonthSelectorTest {
                 val state = awaitItem()
                 if (state is DashboardUiState.Success) {
                     assertEquals(10000L, state.overview.month.expenses)
-                    assertEquals(10000L, state.overview.financialYear.expenses)
+                    assertEquals(10000L, state.overview.financialYear!!.expenses)
                 }
                 cancelAndIgnoreRemainingEvents()
             }

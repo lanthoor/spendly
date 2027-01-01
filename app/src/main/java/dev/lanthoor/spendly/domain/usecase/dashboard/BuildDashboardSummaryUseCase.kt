@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.domain.usecase.dashboard
 
+import dev.lanthoor.spendly.core.model.preferences.YearType
 import dev.lanthoor.spendly.core.model.finance.BudgetWithProgress
 import dev.lanthoor.spendly.core.model.finance.RecentTransaction
 import dev.lanthoor.spendly.core.time.AppClock
@@ -18,6 +19,7 @@ data class DashboardSummaryInput(
     val allBudgets: List<Budget>,
     val selectedMonth: Int,
     val selectedYear: Int,
+    val yearType: YearType = YearType.FINANCIAL,
     val today: LocalDate = AppClock.today()
 )
 
@@ -61,8 +63,10 @@ class BuildDashboardSummaryUseCase {
     ) = DashboardOverview(
         month = DashboardOverviewCalculator.totals(input.expenses, input.incomes, month, month),
         calendarYear = DashboardOverviewCalculator.calendarYearTotals(input.expenses, input.incomes, month),
-        financialYear = DashboardOverviewCalculator.financialYearTotals(input.expenses, input.incomes, month),
-        financialYearStart = DashboardOverviewCalculator.financialYearStart(month),
+        financialYear = input.yearType.takeIf { it == YearType.FINANCIAL }?.let {
+            DashboardOverviewCalculator.financialYearTotals(input.expenses, input.incomes, month, it)
+        },
+        financialYearStart = DashboardOverviewCalculator.financialYearStart(month, input.yearType),
         categoryChanges = SpendingComparison.byCategory(
             expenses = input.expenses,
             categories = input.categories,

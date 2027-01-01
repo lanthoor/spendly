@@ -51,6 +51,7 @@ private val SIDE_SPACE = 8.dp
 fun AnalyticsScreen(onAddTransaction: (YearMonth?) -> Unit, viewModel: AnalyticsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val period by viewModel.period.collectAsStateWithLifecycle()
+    val yearType by viewModel.yearType.collectAsStateWithLifecycle()
 
     BoxWithConstraints(
         Modifier
@@ -61,12 +62,13 @@ fun AnalyticsScreen(onAddTransaction: (YearMonth?) -> Unit, viewModel: Analytics
     val otherMonth = (state as? AnalyticsUiState.Success)?.let { shownMonth(it.result) }
         ?.takeIf { it != AppClock.thisMonth() }
         ?.let { formatMonthName(it) }
-    val labels = AnalyticsPeriod.entries.map { it.label(otherMonth) }
+    val choices = AnalyticsPeriod.choices(yearType)
+    val labels = choices.map { it.label(otherMonth) }
     val isStacked = !segmentsFitBeside(labels, maxWidth - SIDE_SPACE * 4)
     val periods: @Composable (Modifier) -> Unit = { modifier ->
         SegmentedControl(
-            options = AnalyticsPeriod.entries,
-            selected = period,
+            options = choices,
+            selected = period.under(yearType),
             onSelect = viewModel::selectPeriod,
             label = { it.label(otherMonth) },
             modifier = modifier.padding(top = 12.dp, bottom = 8.dp),

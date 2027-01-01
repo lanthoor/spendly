@@ -34,6 +34,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.core.model.preferences.YearType
 import dev.lanthoor.spendly.core.model.preferences.AppTheme
 import dev.lanthoor.spendly.core.model.preferences.LockTimeout
 import dev.lanthoor.spendly.core.ui.format.formatRupees
@@ -56,7 +57,7 @@ import dev.lanthoor.spendly.ui.screens.settings.components.ColorSchemePicker
 
 private val smsPermissions = arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS)
 
-private enum class SettingsPopup { SMS_ACCESS, SCREEN_LOCK, LOCK_AFTER }
+private enum class SettingsPopup { SMS_ACCESS, SCREEN_LOCK, LOCK_AFTER, FINANCIAL_YEAR }
 
 /** Where the rows of the Settings screen lead. */
 data class SettingsLinks(
@@ -83,7 +84,7 @@ fun SettingsScreen(links: SettingsLinks, viewModel: SettingsViewModel = hiltView
                     .padding(horizontal = 16.dp)
                     .padding(floatingBarPadding())
             ) {
-                MoneyLinks(viewModel, links)
+                MoneyLinks(viewModel, links, onYear = { popup = SettingsPopup.FINANCIAL_YEAR })
                 SmsSettings(viewModel, onDenied = { popup = SettingsPopup.SMS_ACCESS })
                 LockSettings(viewModel, onOpen = { popup = it })
                 SectionLabel(stringResource(R.string.label_theme))
@@ -139,6 +140,7 @@ fun SettingsScreen(links: SettingsLinks, viewModel: SettingsViewModel = hiltView
         )
 
         SettingsPopup.LOCK_AFTER -> LockAfterSheet(viewModel, close)
+        SettingsPopup.FINANCIAL_YEAR -> FinancialYearSheet(viewModel, close)
         null -> Unit
     }
 }
@@ -149,8 +151,9 @@ private fun LinkRow(icon: ImageVector, title: String, subtitle: String?, onClick
 }
 
 @Composable
-private fun MoneyLinks(viewModel: SettingsViewModel, links: SettingsLinks) {
+private fun MoneyLinks(viewModel: SettingsViewModel, links: SettingsLinks, onYear: () -> Unit) {
     val money by viewModel.money.collectAsStateWithLifecycle()
+    val yearType by viewModel.yearType.collectAsStateWithLifecycle()
     SectionLabel(stringResource(R.string.section_money), topPadding = 4.dp)
     GroupCard {
         LinkRow(
@@ -173,6 +176,7 @@ private fun MoneyLinks(viewModel: SettingsViewModel, links: SettingsLinks) {
             },
             links.onRecurring
         )
+        LinkRow(SpendlyIcons.Calendar, stringResource(R.string.label_financial_year), yearType.months(), onYear)
     }
 }
 
@@ -299,6 +303,28 @@ private fun LockAfterSheet(viewModel: SettingsViewModel, onDismiss: () -> Unit) 
         }
     }
 }
+
+@Composable
+private fun FinancialYearSheet(viewModel: SettingsViewModel, onDismiss: () -> Unit) {
+    val selected by viewModel.yearType.collectAsStateWithLifecycle()
+    SpendlySheet(title = stringResource(R.string.label_financial_year), onDismiss = onDismiss) {
+        listOf(YearType.FINANCIAL, YearType.CALENDAR).forEach { yearType ->
+            OptionRow(
+                title = yearType.months(),
+                isSelected = yearType == selected,
+                onClick = {
+                    viewModel.setYearType(yearType)
+                    onDismiss()
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun YearType.months(): String = stringResource(
+    if (this == YearType.FINANCIAL) R.string.year_april_to_march else R.string.year_january_to_december
+)
 
 private fun Context.canReadSms(): Boolean = smsPermissions.all {
     ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED

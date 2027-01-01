@@ -42,8 +42,8 @@ interface PreferencesRepository {
     suspend fun setSmsAutoDetectionEnabled(enabled: Boolean)
 
     /**
-     * Get year type preference as a Flow.
-     * Returns CALENDAR as default if no preference is set.
+     * The months a financial year covers, as a Flow.
+     * April to March (FINANCIAL) if nothing is chosen.
      */
     fun getYearType(): Flow<YearType>
 

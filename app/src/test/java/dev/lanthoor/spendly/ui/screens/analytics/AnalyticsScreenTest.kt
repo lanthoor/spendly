@@ -35,6 +35,8 @@ import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsPeriod
 import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsStateInput
 import dev.lanthoor.spendly.domain.usecase.analytics.AnalyticsStateResult
 import dev.lanthoor.spendly.domain.usecase.analytics.BuildAnalyticsStateUseCase
+import dev.lanthoor.spendly.core.model.preferences.YearType
+import dev.lanthoor.spendly.testing.FakePreferences
 import dev.lanthoor.spendly.testing.FakeBudgets
 import dev.lanthoor.spendly.testing.FakeCategories
 import dev.lanthoor.spendly.testing.FakeExpenses
@@ -62,12 +64,25 @@ class AnalyticsScreenTest : ScreenTest() {
     private val lastMonth = month.minusMonths(1).atDay(1).startMillis()
     private val lastYear = LocalDate.of(month.year - 1, 1, 1).startMillis()
     private val added = mutableListOf<YearMonth?>()
+    private val preferences = FakePreferences()
 
     private fun open(expenses: ExpenseRepository, incomes: FakeIncomes = FakeIncomes()) {
         val viewModel = AnalyticsViewModel(
-            expenses, incomes, FakeCategories(), FakeBudgets(), BuildAnalyticsStateUseCase()
+            expenses, incomes, FakeCategories(), FakeBudgets(), preferences, BuildAnalyticsStateUseCase()
         )
         show { AnalyticsScreen({ added += it }, viewModel) }
+    }
+
+    @Test
+    fun aJanuaryToDecemberFinancialYear_isNotOfferedAsWellAsTheCalendarYear() {
+        open(FakeExpenses(expense(1, 400)))
+        tap(text(R.string.label_financial_year))
+        sees(text(R.string.total_spent_financial_year, "₹400"))
+
+        preferences.year.value = YearType.CALENDAR
+
+        sees(text(R.string.total_spent_year, "₹400"))
+        
     }
 
     @Test
