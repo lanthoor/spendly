@@ -51,14 +51,15 @@ jobs:
         accept-android-sdk-licenses: false
         packages: ''
 
-    - name: Cache Gradle packages
+    # Only Test & Lint saves this cache: a job that needs fewer files would save an incomplete one
+    - name: Restore Gradle packages
       if: matrix.language == 'java-kotlin'
-      uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+      uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
       with:
         path: |
           ~/.gradle/caches
           ~/.gradle/wrapper
-        key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+        key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml', 'gradle/verification-metadata.xml') }}
         restore-keys: |
           ${{ runner.os }}-gradle-
 
