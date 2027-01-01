@@ -22,10 +22,12 @@ class CategoryRepositoryImpl @Inject constructor(
     }
 
     override suspend fun updateCategory(category: Category) {
-        categoryDao.update(category.toEntity())
+        val stored = categoryDao.findById(category.id) ?: return
+        require(stored.isCustom) { "Only your own categories can be changed" }
+        categoryDao.update(category.toEntity().copy(isCustom = true))
     }
 
-    override suspend fun deleteCategory(categoryId: Long, replacementCategoryId: Long) {
+    override suspend fun deleteCategory(categoryId: Long, replacementCategoryId: Long, combineBudgets: Boolean) {
         require(categoryId != replacementCategoryId) { "A category cannot replace itself" }
         database.withTransaction {
             val category = categoryDao.findById(categoryId) ?: return@withTransaction
@@ -35,8 +37,11 @@ class CategoryRepositoryImpl @Inject constructor(
             categoryDao.moveExpenses(categoryId, replacementCategoryId)
             categoryDao.moveIncome(categoryId, replacementCategoryId)
             categoryDao.moveRecurringTransactions(categoryId, replacementCategoryId)
-            categoryDao.addBudgetAmounts(categoryId, replacementCategoryId)
-            categoryDao.moveBudgets(categoryId, replacementCategoryId)
+            // Budgets left with the category are removed along with it
+            if (combineBudgets) {
+                categoryDao.addBudgetAmounts(categoryId, replacementCategoryId)
+                categoryDao.moveBudgets(categoryId, replacementCategoryId)
+            }
             categoryDao.delete(category)
         }
     }
@@ -77,10 +82,8 @@ class CategoryRepositoryImpl @Inject constructor(
         return others != null
     }
 
-    override suspend fun isCategoryNameUnique(name: String): Boolean {
-        val existing = categoryDao.getCategoryByName(name)
-        return existing == null
-    }
+    override suspend fun isCategoryNameUnique(name: String, excludingId: Long): Boolean =
+        categoryDao.countNamed(name, excludingId) == 0
 
     private fun CategoryEntity.toDomainModel(): Category {
         return Category(

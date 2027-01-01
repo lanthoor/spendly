@@ -13,6 +13,7 @@ import dev.lanthoor.spendly.core.model.preferences.isOffered
 import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.domain.repository.AccountRepository
 import dev.lanthoor.spendly.domain.repository.BudgetRepository
+import dev.lanthoor.spendly.domain.repository.CategoryRepository
 import dev.lanthoor.spendly.domain.repository.ExpenseRepository
 import dev.lanthoor.spendly.domain.repository.PreferencesRepository
 import dev.lanthoor.spendly.domain.repository.RecurringTransactionRepository
@@ -44,7 +45,8 @@ data class MoneySummary(
     val budgetCount: Int,
     /** Left of the budget for all spending, or null without one. */
     val budgetLeft: Long?,
-    val recurringCount: Int
+    val recurringCount: Int,
+    val categoryCount: Int
 )
 
 @HiltViewModel
@@ -54,6 +56,7 @@ class SettingsViewModel @Inject constructor(
     budgetRepository: BudgetRepository,
     expenseRepository: ExpenseRepository,
     recurringRepository: RecurringTransactionRepository,
+    categoryRepository: CategoryRepository,
     private val buildBudgetList: BuildBudgetListStateUseCase,
     private val screenLock: ScreenLockRepository,
     private val smsScanner: SmsScanner,
@@ -88,8 +91,9 @@ class SettingsViewModel @Inject constructor(
         accountRepository.getAllAccounts(),
         budgetRepository.getAllBudgets(),
         expenseRepository.getAllExpenses(),
-        recurringRepository.getAllRecurringTransactions()
-    ) { accounts, allBudgets, expenses, recurring ->
+        recurringRepository.getAllRecurringTransactions(),
+        categoryRepository.getAllCategories()
+    ) { accounts, allBudgets, expenses, recurring, categories ->
         val month = AppClock.thisMonth()
         val budgets = buildBudgetList.execute(
             BudgetListStateInput(allBudgets, expenses, emptyList(), month.monthValue, month.year)
@@ -98,7 +102,8 @@ class SettingsViewModel @Inject constructor(
             accountCount = accounts.size,
             budgetCount = budgets.size,
             budgetLeft = budgets.find { it.budget.isOverallBudget() }?.let { it.budget.amount - it.currentSpent },
-            recurringCount = recurring.size
+            recurringCount = recurring.size,
+            categoryCount = categories.size
         )
         summary
     }.catch { emit(null) }

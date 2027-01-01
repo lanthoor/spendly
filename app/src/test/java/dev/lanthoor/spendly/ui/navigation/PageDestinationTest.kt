@@ -37,6 +37,7 @@ class PageDestinationTest : ScreenTest() {
             Screen.Dashboard::class, Screen.AllTransactions::class, Screen.AddTransaction::class,
             Screen.EditExpense::class, Screen.EditIncome::class, Screen.Analytics::class, Screen.Settings::class,
             Screen.About::class, Screen.AccountList::class, Screen.BudgetList::class,
+            Screen.CategoryList::class,
             Screen.RecurringTransactionList::class, Screen.DataManagement::class
         )
         assertEquals(screens, screens.filter { screen -> graph.any { it.hasRoute(screen) } })

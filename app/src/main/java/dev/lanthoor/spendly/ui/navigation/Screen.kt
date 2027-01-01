@@ -57,6 +57,9 @@ sealed interface Screen {
     data object AccountList : Screen
 
     @Serializable
+    data object CategoryList : Screen
+
+    @Serializable
     data object BudgetList : Screen
 
     /** Adding and editing happen in sheets on this screen. */

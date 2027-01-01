@@ -58,6 +58,10 @@ interface CategoryDao {
     @Query("SELECT * FROM categories WHERE id = :categoryId")
     suspend fun findById(categoryId: Long): CategoryEntity?
 
+    /** How many categories other than [excludingId] have this name, ignoring capitals. */
+    @Query("SELECT COUNT(*) FROM categories WHERE name = :name COLLATE NOCASE AND id != :excludingId")
+    suspend fun countNamed(name: String, excludingId: Long): Int
+
     @Query("UPDATE expenses SET category_id = :to WHERE category_id = :from")
     suspend fun moveExpenses(from: Long, to: Long)
 

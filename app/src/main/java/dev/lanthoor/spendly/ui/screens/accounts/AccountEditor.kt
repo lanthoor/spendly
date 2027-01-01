@@ -1,17 +1,9 @@
 package dev.lanthoor.spendly.ui.screens.accounts
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,20 +12,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.finance.AccountType
 import dev.lanthoor.spendly.domain.model.Account
 import dev.lanthoor.spendly.ui.components.AccountSheet
+import dev.lanthoor.spendly.ui.components.ColorChoices
 import dev.lanthoor.spendly.ui.components.DeleteDialog
 import dev.lanthoor.spendly.ui.components.FieldLabel
 import dev.lanthoor.spendly.ui.components.FieldSurface
@@ -138,33 +126,12 @@ private fun AccountFields(
             icon = form.type.icon()
         )
         FieldLabel(stringResource(R.string.label_colour))
-        ColorChoices(form.color, onPick = { color -> onEdit { it.copy(color = color) } })
-    }
-}
-
-@Composable
-private fun ColorChoices(selected: Int, onPick: (Int) -> Unit) {
-    val names = stringArrayResource(R.array.account_colour_names)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        ACCOUNT_COLORS.forEachIndexed { index, color ->
-            val isSelected = color == selected
-            val ring = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent
-            Box(
-                Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .selectable(isSelected, role = Role.RadioButton) { onPick(color) }
-                    .semantics { contentDescription = names[index] }
-                    .border(3.dp, ring, CircleShape)
-                    .padding(7.dp)
-                    .background(Color(color), CircleShape)
-            )
-        }
+        ColorChoices(
+            colors = ACCOUNT_COLORS,
+            names = stringArrayResource(R.array.account_colour_names),
+            selected = form.color,
+            onPick = { color -> onEdit { it.copy(color = color) } }
+        )
     }
 }
 

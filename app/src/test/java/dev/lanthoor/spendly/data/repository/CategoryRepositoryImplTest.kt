@@ -2,6 +2,7 @@ package dev.lanthoor.spendly.data.repository
 
 import dev.lanthoor.spendly.data.local.dao.CategoryDao
 import dev.lanthoor.spendly.data.local.entities.CategoryEntity
+import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.testing.RecordingDatabase
 import dev.lanthoor.spendly.testing.unused
 import kotlinx.coroutines.runBlocking
@@ -17,6 +18,8 @@ class CategoryRepositoryImplTest {
     )
     private val calls = mutableListOf<String>()
     private val dao = object : CategoryDao by unused() {
+        override suspend fun countNamed(name: String, excludingId: Long) = if (name == "Taken") 1 else 0
+        override suspend fun update(category: CategoryEntity) { calls += "update ${category.id} ${category.isCustom}" }
         override suspend fun findById(categoryId: Long) = categories.find { it.id == categoryId }
         override suspend fun moveExpenses(from: Long, to: Long) { calls += "expenses $from $to" }
         override suspend fun moveIncome(from: Long, to: Long) { calls += "income $from $to" }
@@ -37,6 +40,30 @@ class CategoryRepositoryImplTest {
             calls,
         )
         assertEquals(listOf("begin", "commit", "end"), database.steps)
+    }
+
+    @Test
+    fun `budgets can be left to go with the category`() = runBlocking {
+        repository.deleteCategory(20, 1, combineBudgets = false)
+
+        assertEquals(listOf("expenses 20 1", "income 20 1", "recurring 20 1", "delete 20"), calls)
+    }
+
+    @Test
+    fun `a name is free when no other category has it`() = runBlocking {
+        assertEquals(true, repository.isCategoryNameUnique("Pets"))
+        assertEquals(false, repository.isCategoryNameUnique("Taken"))
+    }
+
+    @Test
+    fun `only your own categories can be changed`() = runBlocking {
+        repository.updateCategory(Category(20, "Pets", "pets", 0, isCustom = false, sortOrder = 1))
+        repository.updateCategory(Category(99, "Gone", "pets", 0, isCustom = true, sortOrder = 1))
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { repository.updateCategory(Category(1, "Food", "pets", 0, isCustom = true, sortOrder = 1)) }
+        }
+
+        assertEquals(listOf("update 20 true"), calls)
     }
 
     @Test

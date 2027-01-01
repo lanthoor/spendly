@@ -4,13 +4,16 @@ import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.isRoot
 import androidx.lifecycle.SavedStateHandle
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.lanthoor.spendly.R
 import dev.lanthoor.spendly.core.model.preferences.AiModelAvailability
 import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.core.ui.format.startMillis
 import dev.lanthoor.spendly.domain.repository.InitializationState
 import dev.lanthoor.spendly.domain.model.Budget
+import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.domain.model.Expense
 import dev.lanthoor.spendly.domain.model.Income
 import dev.lanthoor.spendly.domain.usecase.analytics.BuildAnalyticsStateUseCase
@@ -37,6 +40,9 @@ import dev.lanthoor.spendly.testing.income
 import dev.lanthoor.spendly.ui.screens.SplashScreen
 import dev.lanthoor.spendly.ui.screens.analytics.AnalyticsScreen
 import dev.lanthoor.spendly.ui.screens.analytics.AnalyticsViewModel
+import dev.lanthoor.spendly.ui.screens.categories.CATEGORY_COLORS
+import dev.lanthoor.spendly.ui.screens.categories.CategoryListScreen
+import dev.lanthoor.spendly.ui.screens.categories.CategoryViewModel
 import dev.lanthoor.spendly.ui.screens.dashboard.DashboardScreen
 import dev.lanthoor.spendly.ui.screens.dashboard.DashboardViewModel
 import dev.lanthoor.spendly.ui.screens.editor.AddTransactionScreen
@@ -192,7 +198,7 @@ abstract class ScreenshotTest(private val size: String) : ScreenTest() {
     @Test
     fun settings() {
         val viewModel = SettingsViewModel(
-            preferences, accounts, budgets, expenses, FakeRecurring(), BuildBudgetListStateUseCase(),
+            preferences, accounts, budgets, expenses, FakeRecurring(), FakeCategories(), BuildBudgetListStateUseCase(),
             FakeScreenLock(), FakeSmsScanner(), fakeEnrichment(FakePreferences())
         )
         picture(
@@ -201,8 +207,45 @@ abstract class ScreenshotTest(private val size: String) : ScreenTest() {
             text(R.string.budget_left_this_month, "₹19,170"),
             text(R.string.none_yet)
         ) {
-            SettingsScreen(SettingsLinks({}, {}, {}, {}, {}), viewModel)
+            SettingsScreen(SettingsLinks({}, {}, {}, {}, {}, {}), viewModel)
         }
+    }
+
+    private fun categoryViewModel(): CategoryViewModel {
+        categories.table.add(Category(200, "Pets", "pets", CATEGORY_COLORS[4], isCustom = true, sortOrder = 20))
+        budgets.table.add(Budget(3, 200, 200_000, TODAY.monthValue, TODAY.year))
+        categories.table.add(Category(201, "Commute", "car", CATEGORY_COLORS[1], isCustom = true, sortOrder = 21))
+        return CategoryViewModel(SavedStateHandle(), categories, expenses, incomes, FakeRecurring(), budgets)
+    }
+
+    @Test
+    fun categories() {
+        val viewModel = categoryViewModel()
+        picture("categories", "Pets", "Commute", "Food") { CategoryListScreen({}, viewModel) }
+    }
+
+    @Test
+    fun categoryEditor() {
+        val viewModel = categoryViewModel()
+        show { CategoryListScreen({}, viewModel) }
+        tap("Pets")
+        popupPicture("category_editor")
+    }
+
+    @Test
+    fun categoryDelete() {
+        val viewModel = categoryViewModel()
+        show { CategoryListScreen({}, viewModel) }
+        tap("Pets")
+        tap(text(R.string.cd_delete_category))
+        popupPicture("category_delete")
+    }
+
+    /** A sheet or dialog is a window of its own, so the whole screen is taken. */
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun popupPicture(name: String) {
+        compose.waitForIdle()
+        captureScreenRoboImage("src/test/screenshots/${name}_$size.png")
     }
 }
 

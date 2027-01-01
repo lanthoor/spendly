@@ -5,20 +5,29 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Airplane
+import com.adamglin.phosphoricons.regular.Baby
 import com.adamglin.phosphoricons.regular.Bank
+import com.adamglin.phosphoricons.regular.Barbell
 import com.adamglin.phosphoricons.regular.Briefcase
+import com.adamglin.phosphoricons.regular.Car
+import com.adamglin.phosphoricons.regular.Coffee
 import com.adamglin.phosphoricons.regular.CreditCard
 import com.adamglin.phosphoricons.regular.CurrencyDollar
+import com.adamglin.phosphoricons.regular.DeviceMobile
 import com.adamglin.phosphoricons.regular.DotsThree
 import com.adamglin.phosphoricons.regular.FilmSlate
 import com.adamglin.phosphoricons.regular.FirstAid
 import com.adamglin.phosphoricons.regular.ForkKnife
+import com.adamglin.phosphoricons.regular.GameController
+import com.adamglin.phosphoricons.regular.GasPump
 import com.adamglin.phosphoricons.regular.Gift
 import com.adamglin.phosphoricons.regular.GraduationCap
+import com.adamglin.phosphoricons.regular.Heart
 import com.adamglin.phosphoricons.regular.House
 import com.adamglin.phosphoricons.regular.Laptop
 import com.adamglin.phosphoricons.regular.Lightbulb
 import com.adamglin.phosphoricons.regular.Money
+import com.adamglin.phosphoricons.regular.PawPrint
 import com.adamglin.phosphoricons.regular.Question
 import com.adamglin.phosphoricons.regular.Receipt
 import com.adamglin.phosphoricons.regular.ShoppingBag
@@ -95,6 +104,17 @@ object IconMapper {
             "wallet" -> PhosphorIcons.Regular.Wallet
             "money" -> PhosphorIcons.Regular.Money
             "trendingup" -> PhosphorIcons.Regular.TrendUp
+
+            // For the user's own categories
+            "car" -> PhosphorIcons.Regular.Car
+            "fuel" -> PhosphorIcons.Regular.GasPump
+            "coffee" -> PhosphorIcons.Regular.Coffee
+            "phone" -> PhosphorIcons.Regular.DeviceMobile
+            "game" -> PhosphorIcons.Regular.GameController
+            "fitness" -> PhosphorIcons.Regular.Barbell
+            "heart" -> PhosphorIcons.Regular.Heart
+            "child" -> PhosphorIcons.Regular.Baby
+            "pets" -> PhosphorIcons.Regular.PawPrint
 
             // Fallback
             else -> PhosphorIcons.Regular.Question

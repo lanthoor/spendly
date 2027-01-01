@@ -62,6 +62,7 @@ private enum class SettingsPopup { SMS_ACCESS, SCREEN_LOCK, LOCK_AFTER, FINANCIA
 /** Where the rows of the Settings screen lead. */
 data class SettingsLinks(
     val onAccounts: () -> Unit,
+    val onCategories: () -> Unit,
     val onBudgets: () -> Unit,
     val onRecurring: () -> Unit,
     val onImportExport: () -> Unit,
@@ -161,6 +162,12 @@ private fun MoneyLinks(viewModel: SettingsViewModel, links: SettingsLinks, onYea
             stringResource(R.string.title_accounts),
             money?.accountCount?.let { pluralStringResource(R.plurals.account_count, it, it) },
             links.onAccounts
+        )
+        LinkRow(
+            SpendlyIcons.Categories,
+            stringResource(R.string.title_categories),
+            money?.categoryCount?.let { pluralStringResource(R.plurals.category_count, it, it) },
+            links.onCategories
         )
         LinkRow(
             SpendlyIcons.Budgets,

@@ -19,21 +19,23 @@ interface CategoryRepository {
     suspend fun insertCategory(category: Category): Long
 
     /**
-     * Updates an existing category in the database.
+     * Updates one of the user's own categories. Nothing happens if it is already gone.
      * @param category The category to update
+     * @throws IllegalArgumentException if it is a predefined category
      */
     suspend fun updateCategory(category: Category)
 
     /**
      * Deletes one of the user's own categories. Its expenses, income, recurring transactions and
      * budgets move to the replacement; where both have a budget for a month, the amounts are added.
+     * Without [combineBudgets] its budgets are deleted instead.
      * Nothing happens if the category is already gone.
      * @param categoryId The ID of the category to delete
      * @param replacementCategoryId The ID of the category that takes over
      * @throws IllegalArgumentException if the category is a predefined one or the replacement is
      * the same category or does not exist
      */
-    suspend fun deleteCategory(categoryId: Long, replacementCategoryId: Long)
+    suspend fun deleteCategory(categoryId: Long, replacementCategoryId: Long, combineBudgets: Boolean = true)
 
     /**
      * Retrieves a category by its ID.
@@ -79,9 +81,10 @@ interface CategoryRepository {
     // Validation
 
     /**
-     * Checks if a category name is unique (not already in use).
+     * Checks that no other category has this name, ignoring capitals.
      * @param name The category name to check
-     * @return true if the name is unique
+     * @param excludingId The category being renamed, which may keep its own name
+     * @return true if the name is free
      */
-    suspend fun isCategoryNameUnique(name: String): Boolean
+    suspend fun isCategoryNameUnique(name: String, excludingId: Long = 0): Boolean
 }
