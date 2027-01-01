@@ -1,4 +1,7 @@
 What's new
 
-- A smaller download
-- Behind-the-scenes cleanup, with no changes to how you use the app
+- Choose when your financial year starts
+- Pick a month with one tap
+- Turn AI details off
+- HDFC card payments get the date you paid
+- Easier to see and tap, with fixes for labels and month names
