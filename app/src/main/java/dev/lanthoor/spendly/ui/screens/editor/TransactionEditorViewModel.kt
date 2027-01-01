@@ -120,12 +120,6 @@ class TransactionEditorViewModel @Inject constructor(
         MutableStateFlow<List<Uri>>(savedState.get<ArrayList<Uri>>(KEY_RECEIPTS).orEmpty())
     val pendingReceipts: StateFlow<List<Uri>> = _pendingReceipts.asStateFlow()
 
-    /** The refunds of the expense being edited. */
-    val refunds: StateFlow<List<Income>> by lazy {
-        choices.map { choices -> choices.refunds.filter { it.linkedExpenseId == expenseId && expenseId != null } }
-            .asState(emptyList())
-    }
-
     val receipts: StateFlow<List<Receipt>> =
         (expenseId?.let(receiptRepository::getReceiptsByExpense) ?: flowOf(emptyList())).asState(emptyList())
 
@@ -140,6 +134,10 @@ class TransactionEditorViewModel @Inject constructor(
         // Loading and sorting every record would hold up the screen
         .flowOn(defaultDispatcher)
         .asState(EditorChoices())
+
+    /** The refunds of the expense being edited. A new one has none, as every refund names a saved one. */
+    val refunds: StateFlow<List<Income>> =
+        choices.map { choices -> choices.refunds.filter { it.linkedExpenseId == expenseId } }.asState(emptyList())
 
     /** What is left of the chosen category's budget, not counting this transaction; null without one. */
     val budgetLeft: StateFlow<Long?> = combine(_form, choices) { form, choices ->
