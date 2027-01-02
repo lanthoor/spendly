@@ -6,6 +6,14 @@ From 2027, versions are dated: year, month and which release of that month it is
 
 ---
 
+## [2027.1.3] - 2027-01-02
+
+### Added
+- Home screen widgets for this month, the financial year and the calendar year ([#265](https://github.com/lanthoor/spendly/pull/265), [#267](https://github.com/lanthoor/spendly/pull/267), [#268](https://github.com/lanthoor/spendly/pull/268))
+- A setting to lock widgets, which hides their amounts. It is on while App lock is on, until you choose ([#266](https://github.com/lanthoor/spendly/pull/266))
+
+---
+
 ## [2027.1.2] - 2027-01-02
 
 ### Added
@@ -356,6 +364,7 @@ From 2027, versions are dated: year, month and which release of that month it is
 
 ---
 
+[2027.1.3]: https://github.com/lanthoor/spendly/releases/tag/v2027.1.3
 [2027.1.2]: https://github.com/lanthoor/spendly/releases/tag/v2027.1.2
 [2027.1.1]: https://github.com/lanthoor/spendly/releases/tag/v2027.1.1
 [1.5.0]: https://github.com/lanthoor/spendly/releases/tag/v1.5.0
