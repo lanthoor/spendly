@@ -86,6 +86,15 @@ abstract class WidgetScreenshotTest(private val size: String) {
     )
 
     @Test
+    fun calendarYear() = capture(
+        "calendar_year",
+        PeriodTotals(income = 24_600_000, expenses = 31_875_000),
+        look = WidgetLook(AppColorScheme.TEAL, AppTheme.DARK),
+        title = "2026",
+        subtitle = "Calendar year"
+    )
+
+    @Test
     fun narrow() = capture("month_small", SPENDING_MORE, WidgetSize(width = 180, height = 110))
 }
 

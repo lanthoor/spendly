@@ -54,4 +54,21 @@ class WidgetTotalsTest {
         assertEquals(60_000L, spentIn(YearType.FINANCIAL))
         assertEquals(40_000L, spentIn(YearType.CALENDAR))
     }
+
+    @Test
+    fun widgetTotals_calendarYear_runsFromJanuaryWhateverTheSetting() {
+        fun on(year: Int, month: Int, day: Int) =
+            LocalDate.of(year, month, day).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val spent = listOf(
+            expense(1, rupees = 100, date = on(2025, 12, 31)),
+            expense(2, rupees = 200, date = on(2026, 1, 1)),
+            expense(3, rupees = 400, date = on(2026, 12, 31))
+        )
+
+        val totals = widgetTotals(
+            spent, emptyList(), WidgetPeriod.CALENDAR_YEAR, YearMonth.of(2026, 3), YearType.FINANCIAL
+        )
+
+        assertEquals(60_000L, totals.expenses)
+    }
 }
