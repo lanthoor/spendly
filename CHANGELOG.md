@@ -6,6 +6,20 @@ From 2027, versions are dated: year, month and which release of that month it is
 
 ---
 
+## [2027.1.2] - 2027-01-02
+
+### Added
+- Add, edit and delete your own categories. Deleting one moves its transactions to Others and asks what to do with its budget ([#256](https://github.com/lanthoor/spendly/pull/256), [#257](https://github.com/lanthoor/spendly/pull/257), [#260](https://github.com/lanthoor/spendly/pull/260))
+- Link a refund to its expense while adding it, and see on the expense what was refunded ([#261](https://github.com/lanthoor/spendly/pull/261))
+
+### Changed
+- A linked refund now lowers what you spent, in the expense's category and month, instead of counting as income ([#263](https://github.com/lanthoor/spendly/pull/263))
+
+### Fixed
+- Category icons are easier to see in dark themes ([#258](https://github.com/lanthoor/spendly/pull/258))
+
+---
+
 ## [2027.1.1] - 2027-01-01
 
 ### Added
@@ -342,6 +356,7 @@ From 2027, versions are dated: year, month and which release of that month it is
 
 ---
 
+[2027.1.2]: https://github.com/lanthoor/spendly/releases/tag/v2027.1.2
 [2027.1.1]: https://github.com/lanthoor/spendly/releases/tag/v2027.1.1
 [1.5.0]: https://github.com/lanthoor/spendly/releases/tag/v1.5.0
 [1.4.0]: https://github.com/lanthoor/spendly/releases/tag/v1.4.0
