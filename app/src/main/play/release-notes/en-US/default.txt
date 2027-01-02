@@ -1,6 +1,4 @@
 What's new
 
-- Add your own categories
-- Link a refund to its expense; it now lowers your spending instead of adding to income
-- Deleting a category moves its entries to Others
-- Category icons are easier to see in dark themes
+- Home screen widgets for this month, the financial year and the calendar year
+- Lock widgets to hide their amounts; they start locked if you use App lock
