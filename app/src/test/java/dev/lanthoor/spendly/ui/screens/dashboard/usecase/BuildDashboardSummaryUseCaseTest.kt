@@ -9,6 +9,9 @@ import dev.lanthoor.spendly.domain.model.Expense
 import dev.lanthoor.spendly.domain.model.Income
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import dev.lanthoor.spendly.core.model.finance.RecentTransaction.ExpenseTransaction
+import dev.lanthoor.spendly.core.model.finance.RecentTransaction.IncomeTransaction
+import java.time.LocalDate
 import java.util.Calendar
 
 class BuildDashboardSummaryUseCaseTest {
@@ -80,6 +83,29 @@ class BuildDashboardSummaryUseCaseTest {
         assertEquals(emptyList<Long>(), limitIn(3))
         assertEquals(listOf(1_000_00L), limitIn(5))
         assertEquals(listOf(2_000_00L), limitIn(12))
+    }
+
+    @Test
+    fun `a refund counts in the month of its expense, and the lists keep what was saved`() {
+        val spent = expense(amount = 500_00L, date = monthDate(2026, 12, 5), categoryId = 1L).copy(id = 1)
+        val refund = income(amount = 500_00L, date = monthDate(2027, 1, 3)).copy(linkedExpenseId = 1)
+        fun show(month: Int, year: Int) = useCase.execute(
+            DashboardSummaryInput(
+                expenses = listOf(spent), incomes = listOf(refund), categories = Category.PREDEFINED,
+                allBudgets = listOf(Budget(amount = 1_000_00L, month = 1, year = 2026, categoryId = null)),
+                selectedMonth = month, selectedYear = year, today = LocalDate.of(2027, 1, 10)
+            )
+        )
+
+        val december = show(12, 2026)
+        val january = show(1, 2027)
+
+        assertEquals(0L, december.overview.month.expenses)
+        assertEquals(0L, december.budgets.single().currentSpent)
+        assertEquals(emptyList<Long>(), december.overview.categoryChanges.map { it.amount })
+        assertEquals(0L, january.overview.month.income)
+        assertEquals(500_00L, (december.recentTransactions.single() as ExpenseTransaction).expense.amount)
+        assertEquals(500_00L, (january.recentTransactions.single() as IncomeTransaction).income.amount)
     }
 
     private fun expense(amount: Long, date: Long, categoryId: Long?) = Expense(

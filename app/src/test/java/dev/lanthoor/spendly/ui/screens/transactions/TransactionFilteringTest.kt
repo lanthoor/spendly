@@ -109,6 +109,17 @@ class TransactionFilteringTest {
     }
 
     @Test
+    fun `a day counts a linked refund against its expense, even one shown on another day`() {
+        val returned = RecentTransaction.IncomeTransaction(refund.income.copy(linkedExpenseId = swiggy.expense.id))
+        val everything = listOf(swiggy, metro, returned)
+
+        val days = TransactionFiltering.groupByDay(everything, zone, TransactionFiltering.countedAmounts(everything))
+
+        assertEquals(1_340_50L, days[0].spent)
+        assertEquals(379_00L, days[1].received)
+    }
+
+    @Test
     fun `keys tell an expense from an income with the same id`() {
         assertEquals("EXPENSE:1", swiggy.key)
         assertEquals("INCOME:1", refund.key)

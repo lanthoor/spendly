@@ -89,7 +89,7 @@ class TransactionEditorScreensTest : ScreenTest() {
             incomeRepository = incomes,
             receiptRepository = receipts,
             receiptStore = ReceiptStore(phone, receipts),
-            budgetNotificationService = BudgetNotificationService(phone, FakeBudgets(), expenses, FakeCategories()),
+            budgetNotificationService = BudgetNotificationService(phone, FakeBudgets(), expenses, incomes, FakeCategories()),
             appScope = appScope,
             categoryRepository = FakeCategories(),
             accountRepository = accounts,

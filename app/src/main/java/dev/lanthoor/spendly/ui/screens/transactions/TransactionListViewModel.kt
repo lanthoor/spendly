@@ -167,7 +167,11 @@ class TransactionListViewModel @Inject constructor(
                 namesOf = TransactionFiltering.categoryAndAccount(current.categories, current.accounts)
             )
             TransactionListUiState.Success(
-                days = TransactionFiltering.groupByDay(shown),
+                // From everything, as a refund and its expense may be on different days
+                days = TransactionFiltering.groupByDay(
+                    shown,
+                    counted = TransactionFiltering.countedAmounts(current.transactions)
+                ),
                 transactions = shown,
                 allTransactions = current.transactions,
                 allCategories = current.categories,

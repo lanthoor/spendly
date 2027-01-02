@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.domain.usecase.dashboard
 
+import dev.lanthoor.spendly.domain.usecase.spending.netOfRefunds
 import dev.lanthoor.spendly.core.model.preferences.YearType
 import dev.lanthoor.spendly.core.model.finance.BudgetWithProgress
 import dev.lanthoor.spendly.core.model.finance.RecentTransaction
@@ -34,6 +35,10 @@ class BuildDashboardSummaryUseCase {
         val monthStart = DashboardDateUtils.getMonthStartMillis(input.selectedYear, input.selectedMonth)
         val monthEnd = DashboardDateUtils.getMonthEndMillis(input.selectedYear, input.selectedMonth)
 
+        // Lists show what was saved, and everything worked out from them counts refunds
+        val net = netOfRefunds(input.expenses, input.incomes)
+        val counted = input.copy(expenses = net.expenses, incomes = net.incomes)
+
         val monthExpenses = input.expenses.filter { it.date in monthStart..monthEnd }
         val monthIncome = input.incomes.filter { it.date in monthStart..monthEnd }
 
@@ -43,7 +48,7 @@ class BuildDashboardSummaryUseCase {
             selectedMonth = input.selectedMonth,
             selectedYear = input.selectedYear,
             categories = input.categories,
-            monthExpenses = monthExpenses
+            monthExpenses = net.expenses.filter { it.date in monthStart..monthEnd }
         )
 
         return DashboardSummaryResult(
@@ -52,7 +57,7 @@ class BuildDashboardSummaryUseCase {
                 monthIncome
             ).take(5),
             budgets = budgets,
-            overview = buildOverview(input, selected, budgets)
+            overview = buildOverview(counted, selected, budgets)
         )
     }
 

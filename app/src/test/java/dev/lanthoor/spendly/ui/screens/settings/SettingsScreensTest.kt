@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.ui.screens.settings
 
+import dev.lanthoor.spendly.testing.FakeIncomes
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.ui.test.assertIsEnabled
@@ -49,7 +50,7 @@ class SettingsScreensTest : ScreenTest() {
 
     private fun open(budgets: FakeBudgets = FakeBudgets(), recurring: FakeRecurring = FakeRecurring()) {
         val viewModel = SettingsViewModel(
-            preferences, FakeAccounts(), budgets, FakeExpenses(expense(1, 300)), recurring, FakeCategories(),
+            preferences, FakeAccounts(), budgets, FakeExpenses(expense(1, 300)), FakeIncomes(), recurring, FakeCategories(),
             BuildBudgetListStateUseCase(), screenLock, scanner, fakeEnrichment(preferences, ai)
         )
         val links = SettingsLinks(

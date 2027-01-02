@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.ui.screens.settings
 
+import dev.lanthoor.spendly.domain.repository.IncomeRepository
 import dev.lanthoor.spendly.di.DefaultDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
 import androidx.lifecycle.ViewModel
@@ -55,6 +56,7 @@ class SettingsViewModel @Inject constructor(
     accountRepository: AccountRepository,
     budgetRepository: BudgetRepository,
     expenseRepository: ExpenseRepository,
+    incomeRepository: IncomeRepository,
     recurringRepository: RecurringTransactionRepository,
     categoryRepository: CategoryRepository,
     private val buildBudgetList: BuildBudgetListStateUseCase,
@@ -92,11 +94,11 @@ class SettingsViewModel @Inject constructor(
         budgetRepository.getAllBudgets(),
         expenseRepository.getAllExpenses(),
         recurringRepository.getAllRecurringTransactions(),
-        categoryRepository.getAllCategories()
-    ) { accounts, allBudgets, expenses, recurring, categories ->
+        combine(categoryRepository.getAllCategories(), incomeRepository.getAllIncome(), ::Pair)
+    ) { accounts, allBudgets, expenses, recurring, (categories, incomes) ->
         val month = AppClock.thisMonth()
         val budgets = buildBudgetList.execute(
-            BudgetListStateInput(allBudgets, expenses, emptyList(), month.monthValue, month.year)
+            BudgetListStateInput(allBudgets, expenses, emptyList(), month.monthValue, month.year, incomes)
         ).budgets
         val summary: MoneySummary? = MoneySummary(
             accountCount = accounts.size,

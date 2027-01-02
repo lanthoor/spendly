@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.ui.screens.transactions
 
+import dev.lanthoor.spendly.domain.usecase.spending.netOfRefunds
 import dev.lanthoor.spendly.core.model.finance.RecentTransaction
 import dev.lanthoor.spendly.core.ui.format.amountInputText
 import dev.lanthoor.spendly.core.ui.format.toLocalDate
@@ -117,18 +118,32 @@ object TransactionFiltering {
         return { listOfNotNull(categoryNames[it.categoryId], accountNames[it.accountId]) }
     }
 
-    /** Groups an already sorted list by day. */
+    /**
+     * What each transaction adds to its day's total, by key: a linked refund comes off its
+     * expense instead of counting as received.
+     */
+    fun countedAmounts(transactions: List<RecentTransaction>): Map<String, Long> {
+        val expenses = transactions.filterIsInstance<RecentTransaction.ExpenseTransaction>()
+        val incomes = transactions.filterIsInstance<RecentTransaction.IncomeTransaction>()
+        val net = netOfRefunds(expenses.map { it.expense }, incomes.map { it.income })
+        val counted = net.expenses.map { RecentTransaction.ExpenseTransaction(it) } +
+            net.incomes.map { RecentTransaction.IncomeTransaction(it) }
+        return transactions.associate { it.key to 0L } + counted.associate { it.key to it.amount }
+    }
+
+    /** Groups an already sorted list by day, totalling [counted] where a transaction is in it. */
     fun groupByDay(
         transactions: List<RecentTransaction>,
-        zone: ZoneId = ZoneId.systemDefault()
+        zone: ZoneId = ZoneId.systemDefault(),
+        counted: Map<String, Long> = emptyMap()
     ): List<TransactionDay> = transactions
         .groupBy { it.date.toLocalDate(zone) }
         .map { (day, ofDay) ->
             TransactionDay(
                 date = day,
                 transactions = ofDay,
-                spent = ofDay.filterNot { it.isIncome }.sumOf { it.amount },
-                received = ofDay.filter { it.isIncome }.sumOf { it.amount }
+                spent = ofDay.filterNot { it.isIncome }.sumOf { counted[it.key] ?: it.amount },
+                received = ofDay.filter { it.isIncome }.sumOf { counted[it.key] ?: it.amount }
             )
         }
 

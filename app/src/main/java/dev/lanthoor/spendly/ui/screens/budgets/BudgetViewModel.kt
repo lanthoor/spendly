@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.ui.screens.budgets
 
+import dev.lanthoor.spendly.domain.repository.IncomeRepository
 import dev.lanthoor.spendly.di.DefaultDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
 import android.util.Log
@@ -66,6 +67,7 @@ class BudgetViewModel @Inject constructor(
     private val budgetRepository: BudgetRepository,
     categoryRepository: CategoryRepository,
     expenseRepository: ExpenseRepository,
+    incomeRepository: IncomeRepository,
     private val buildBudgetList: BuildBudgetListStateUseCase,
     @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
@@ -76,12 +78,13 @@ class BudgetViewModel @Inject constructor(
         combine(
             budgetRepository.getAllBudgets(),
             expenseRepository.getAllExpenses(),
-            categoryRepository.getAllCategories()
-        ) { budgets, expenses, categories ->
+            categoryRepository.getAllCategories(),
+            incomeRepository.getAllIncome()
+        ) { budgets, expenses, categories, incomes ->
             val today = AppClock.today()
             val month = YearMonth.from(today)
             val list = buildBudgetList.execute(
-                BudgetListStateInput(budgets, expenses, categories, month.monthValue, month.year)
+                BudgetListStateInput(budgets, expenses, categories, month.monthValue, month.year, incomes)
             ).budgets
             val overall = list.find { it.budget.isOverallBudget() }
             BudgetListState.Success(

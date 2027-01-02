@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.utils
 
+import dev.lanthoor.spendly.domain.usecase.spending.netOfRefunds
+import dev.lanthoor.spendly.domain.repository.IncomeRepository
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -31,6 +33,7 @@ class BudgetNotificationService @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val budgetRepository: BudgetRepository,
     private val expenseRepository: ExpenseRepository,
+    private val incomeRepository: IncomeRepository,
     private val categoryRepository: CategoryRepository
 ) {
     companion object {
@@ -114,21 +117,14 @@ class BudgetNotificationService @Inject constructor(
     ): Long {
         val (startTimestamp, endTimestamp) = monthRangeMillis(year, month)
 
-        return if (budget.categoryId != null) {
-            // Category-specific budget - filter by category
-            expenseRepository.getExpensesByDateRange(
-                startTimestamp,
-                endTimestamp
-            ).first()
-                .filter { it.categoryId == budget.categoryId }
-                .sumOf { it.amount }
-        } else {
-            // Overall budget (all categories)
-            expenseRepository.getExpensesByDateRange(
-                startTimestamp,
-                endTimestamp
-            ).first().sumOf { it.amount }
-        }
+        val expenses = expenseRepository.getExpensesByDateRange(startTimestamp, endTimestamp).first()
+        // A refund can arrive in a later month than its expense, so all of them are looked at
+        val counted = netOfRefunds(expenses, incomeRepository.getAllIncome().first()).expenses
+
+        // A budget with no category is for all spending
+        return counted
+            .filter { budget.categoryId == null || it.categoryId == budget.categoryId }
+            .sumOf { it.amount }
     }
 
     /**

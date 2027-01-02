@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.ui.screens.budgets
 
+import dev.lanthoor.spendly.testing.FakeIncomes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
@@ -41,7 +42,7 @@ class BudgetListScreenTest : ScreenTest() {
     private fun open(budgets: FakeBudgets = this.budgets, isNarrowWithLargeText: Boolean = false) {
         val viewModel = BudgetViewModel(
             SavedStateHandle(),
-            budgets, FakeCategories(), FakeExpenses(expense(1, 400), expense(2, 260, categoryId = 2)),
+            budgets, FakeCategories(), FakeExpenses(expense(1, 400), expense(2, 260, categoryId = 2)), FakeIncomes(),
             BuildBudgetListStateUseCase()
         )
         show {
