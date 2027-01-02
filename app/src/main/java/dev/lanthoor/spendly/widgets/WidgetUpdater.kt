@@ -11,6 +11,7 @@ import android.util.SizeF
 import android.widget.RemoteViews
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.core.model.preferences.YearType
 import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.core.ui.format.formatMonthYear
 import dev.lanthoor.spendly.core.ui.format.startMillis
@@ -20,7 +21,10 @@ import dev.lanthoor.spendly.domain.model.Income
 import dev.lanthoor.spendly.domain.repository.ExpenseRepository
 import dev.lanthoor.spendly.domain.repository.IncomeRepository
 import dev.lanthoor.spendly.domain.repository.PreferencesRepository
-import dev.lanthoor.spendly.domain.usecase.widgets.monthWidgetTotals
+import dev.lanthoor.spendly.domain.usecase.dashboard.DashboardOverviewCalculator
+import dev.lanthoor.spendly.domain.usecase.widgets.WidgetPeriod
+import dev.lanthoor.spendly.domain.usecase.widgets.widgetTotals
+import java.time.YearMonth
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -39,10 +43,21 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 private const val TAG = "WidgetUpdater"
+private const val YEARS_IN_CENTURY = 100
 private val UNKNOWN_SIZE = WidgetSize(width = 250, height = 180)
 
+/** The widgets on offer, each with the receiver that stands for it. */
+private enum class CardWidget(val period: WidgetPeriod, val provider: Class<out CardWidgetProvider>) {
+    MONTH(WidgetPeriod.MONTH, MonthWidgetProvider::class.java),
+    FINANCIAL_YEAR(WidgetPeriod.FINANCIAL_YEAR, FinancialYearWidgetProvider::class.java)
+}
+
 /** What the widgets are drawn from. The records are null while the widgets hide their amounts. */
-private data class WidgetData(val look: WidgetLook, val records: Pair<List<Expense>, List<Income>>?)
+private data class WidgetData(
+    val look: WidgetLook,
+    val yearType: YearType,
+    val records: Pair<List<Expense>, List<Income>>?
+)
 
 /**
  * Draws the home screen widgets, and draws them again when what they show changes: the records or the
@@ -65,7 +80,7 @@ class WidgetUpdater @Inject constructor(
     fun refresh(done: () -> Unit = {}) {
         scope.launch {
             try {
-                if (ids().isEmpty()) return@launch
+                if (!hasWidgets()) return@launch
                 logFailure { drawing.withLock { draw(data().first()) } }
                 watch()
             } finally {
@@ -77,7 +92,7 @@ class WidgetUpdater @Inject constructor(
     /** Called when the last widget may have been taken off the home screen. */
     @Synchronized
     fun stopIfNone() {
-        if (ids().isNotEmpty()) return
+        if (hasWidgets()) return
         watching?.cancel()
         watching = null
         context.getSystemService(AlarmManager::class.java).cancel(midnightRefresh())
@@ -94,41 +109,67 @@ class WidgetUpdater @Inject constructor(
     private fun data(): Flow<WidgetData> = combine(
         preferences.getColorScheme(),
         preferences.getTheme(),
+        preferences.getYearType(),
         preferences.getWidgetsLocked()
-    ) { scheme, theme, isLocked -> WidgetLook(scheme, theme) to isLocked }
-        .flatMapLatest { (look, isLocked) ->
-            if (isLocked) {
-                flowOf(WidgetData(look, records = null))
-            } else {
-                combine(expenses.getAllExpenses(), incomes.getAllIncome()) { spent, received ->
-                    WidgetData(look, spent to received)
-                }
+    ) { scheme, theme, yearType, isLocked ->
+        WidgetData(WidgetLook(scheme, theme), yearType, records = null) to isLocked
+    }.flatMapLatest { (data, isLocked) ->
+        if (isLocked) {
+            flowOf(data)
+        } else {
+            combine(expenses.getAllExpenses(), incomes.getAllIncome()) { spent, received ->
+                data.copy(records = spent to received)
             }
         }
+    }
 
     private fun draw(data: WidgetData) {
         val manager = manager ?: return
         val month = AppClock.thisMonth()
-        val card = WidgetCard(
-            title = formatMonthYear(month),
-            subtitle = context.getString(R.string.label_this_month),
-            totals = data.records?.let { (spent, received) -> monthWidgetTotals(spent, received, month) }
-        )
-        ids().forEach { id ->
-            val (portrait, landscape) = sizes(manager, id)
-            manager.updateAppWidget(
-                id,
-                RemoteViews(
-                    cardViews(context, card, data.look, landscape),
-                    cardViews(context, card, data.look, portrait)
+        CardWidget.entries.forEach { widget ->
+            val ids = ids(widget)
+            if (ids.isEmpty()) return@forEach
+            val card = card(widget.period, data, month)
+            ids.forEach { id ->
+                val (portrait, landscape) = sizes(manager, id)
+                manager.updateAppWidget(
+                    id,
+                    RemoteViews(
+                        cardViews(context, card, data.look, landscape),
+                        cardViews(context, card, data.look, portrait)
+                    )
                 )
-            )
+            }
         }
         drawAgainAfterMidnight()
     }
 
-    private fun ids(): IntArray =
-        manager?.getAppWidgetIds(ComponentName(context, MonthWidgetProvider::class.java)) ?: IntArray(0)
+    private fun card(period: WidgetPeriod, data: WidgetData, month: YearMonth): WidgetCard {
+        val totals = data.records?.let { (spent, received) ->
+            widgetTotals(spent, received, period, month, data.yearType)
+        }
+        return when (period) {
+            WidgetPeriod.MONTH ->
+                WidgetCard(formatMonthYear(month), context.getString(R.string.label_this_month), totals)
+            WidgetPeriod.FINANCIAL_YEAR -> WidgetCard(
+                financialYearName(month, data.yearType),
+                context.getString(R.string.label_financial_year),
+                totals
+            )
+        }
+    }
+
+    /** "2026-27", or just the year where the financial year runs from January. */
+    private fun financialYearName(month: YearMonth, yearType: YearType): String {
+        val start = DashboardOverviewCalculator.financialYearStart(month, yearType)
+        if (yearType == YearType.CALENDAR) return start.toString()
+        return context.getString(R.string.financial_year_span, start, (start + 1) % YEARS_IN_CENTURY)
+    }
+
+    private fun hasWidgets(): Boolean = CardWidget.entries.any { ids(it).isNotEmpty() }
+
+    private fun ids(widget: CardWidget): IntArray =
+        manager?.getAppWidgetIds(ComponentName(context, widget.provider)) ?: IntArray(0)
 
     /** The room a widget has with the phone upright and on its side. */
     private fun sizes(manager: AppWidgetManager, id: Int): Pair<WidgetSize, WidgetSize> {

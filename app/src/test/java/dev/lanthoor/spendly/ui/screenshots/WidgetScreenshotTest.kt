@@ -49,9 +49,11 @@ abstract class WidgetScreenshotTest(private val size: String) {
         name: String,
         totals: PeriodTotals?,
         room: WidgetSize = USUAL,
-        look: WidgetLook = WidgetLook(AppColorScheme.INDIGO, AppTheme.LIGHT)
+        look: WidgetLook = WidgetLook(AppColorScheme.INDIGO, AppTheme.LIGHT),
+        title: String = "March 2026",
+        subtitle: String = "This month"
     ) {
-        val widget = cardViews(context, WidgetCard("March 2026", "This month", totals), look, room)
+        val widget = cardViews(context, WidgetCard(title, subtitle, totals), look, room)
             .apply(context, FrameLayout(context))
         val density = context.resources.displayMetrics.density
         fun exactly(dp: Int) =
@@ -74,6 +76,14 @@ abstract class WidgetScreenshotTest(private val size: String) {
 
     @Test
     fun locked() = capture("month_locked", totals = null, look = WidgetLook(AppColorScheme.PLUM, AppTheme.DARK))
+
+    @Test
+    fun financialYear() = capture(
+        "financial_year",
+        PeriodTotals(income = 98_400_000, expenses = 41_250_000),
+        title = "2025-26",
+        subtitle = "Financial year"
+    )
 
     @Test
     fun narrow() = capture("month_small", SPENDING_MORE, WidgetSize(width = 180, height = 110))

@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import dev.lanthoor.spendly.R
+import dev.lanthoor.spendly.core.model.preferences.YearType
 import dev.lanthoor.spendly.core.time.AppClock
 import dev.lanthoor.spendly.testing.FakeExpenses
 import dev.lanthoor.spendly.testing.FakeIncomes
@@ -63,9 +64,12 @@ class WidgetUpdaterTest {
         AppClock.stopped = null
     }
 
-    private fun addWidget(id: Int = 7): Int {
+    private fun addWidget(
+        id: Int = 7,
+        provider: Class<out CardWidgetProvider> = MonthWidgetProvider::class.java
+    ): Int {
         shadowOf(manager).setAllowedToBindAppWidgets(true)
-        manager.bindAppWidgetIdIfAllowed(id, ComponentName(context, MonthWidgetProvider::class.java))
+        manager.bindAppWidgetIdIfAllowed(id, ComponentName(context, provider))
         return id
     }
 
@@ -120,6 +124,31 @@ class WidgetUpdaterTest {
 
         assertEquals("April 2026", shown(id, R.id.widget_title))
         assertEquals("₹0", shown(id, R.id.widget_balance))
+    }
+
+    @Test
+    fun refresh_financialYearWidget_showsTheYearTheSettingAsksFor() {
+        val id = addWidget(provider = FinancialYearWidgetProvider::class.java)
+
+        updater.refresh()
+        assertEquals("2025-26", shown(id, R.id.widget_title))
+        assertEquals("Financial year", shown(id, R.id.widget_subtitle))
+        assertEquals("₹6,000", shown(id, R.id.widget_balance))
+
+        preferences.year.value = YearType.CALENDAR
+        assertEquals("2026", shown(id, R.id.widget_title))
+    }
+
+    @Test
+    fun refresh_bothWidgets_drawsEachWithItsOwnPeriod() {
+        val month = addWidget()
+        val year = addWidget(8, FinancialYearWidgetProvider::class.java)
+        incomes.table.add(income(3, rupees = 500, date = at(NOW.minusMonths(2))))
+
+        FinancialYearWidgetProvider { updater }.onUpdate(context, manager, intArrayOf(year))
+
+        assertEquals("₹6,000", shown(month, R.id.widget_balance))
+        assertEquals("₹6,500", shown(year, R.id.widget_balance))
     }
 
     @Test

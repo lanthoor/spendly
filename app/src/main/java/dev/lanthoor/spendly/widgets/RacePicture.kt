@@ -27,7 +27,7 @@ private const val NARROWEST = 100
 private const val WIDEST = 420
 
 /** Room above the lane for what reaches out of it, such as ears and hearts, which the card lets hang over. */
-private const val HEADROOM = 34f
+private const val HEADROOM = 44f
 
 /** The race as the dashboard draws it when it stands still. */
 internal fun racePicture(context: Context, totals: PeriodTotals, hero: Color, widgetWidth: Int): Bitmap {
