@@ -720,4 +720,16 @@
     <string name="cd_scene_umbrella">The tortoise holds an umbrella while it rains only on the hare.</string>
     <string name="cd_scene_board_game">They play a board game. The tortoise takes ages, and the hare taps its foot.</string>
     <string name="cd_scene_carrot_tower">The hare stacks carrots into a tower, and it falls.</string>
+
+    <!-- Home screen widgets -->
+    <string name="widget_month_name">This month</string>
+    <string name="widget_month_description">Balance, income and expenses of the current month</string>
+    <string name="widget_income">▲ Income</string>
+    <string name="widget_expenses">▼ Expenses</string>
+    <string name="widget_locked">Amounts hidden. Tap to open Spendly.</string>
+    <string name="widget_speech">%1$s, %2$s. Balance %3$s</string>
+    <string name="widget_speech_amounts">Income %1$s. Expenses %2$s</string>
+    <string name="widget_speech_locked">%1$s, %2$s. Amounts hidden. Opens Spendly.</string>
+    <string name="widget_preview_balance" translatable="false">₹42,500</string>
+    <string name="widget_preview_amounts" translatable="false">▲ ₹80,000   ▼ ₹37,500</string>
 </resources>

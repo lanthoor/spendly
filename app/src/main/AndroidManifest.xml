@@ -70,6 +70,23 @@
             </intent-filter>
         </receiver>
 
+        <!-- The current month on the home screen. The system sends it the broadcasts below. -->
+        <receiver
+            android:name=".widgets.MonthWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_month_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_month_info" />
+        </receiver>
+
         <!-- Keeps a backup or restore going when the app is left -->
         <service
             android:name=".workers.BackupService"

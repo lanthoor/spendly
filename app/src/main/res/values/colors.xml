@@ -2,4 +2,13 @@
 <resources>
     <!-- The background of the default colour scheme, so the start screen follows without a jump. -->
     <color name="launch_background">#F2F3FB</color>
+
+    <!-- The amounts on a widget sit on white boxes, in light and dark alike, as on the dashboard card. -->
+    <color name="widget_income">#1F6B3A</color>
+    <color name="widget_expense">#B3261E</color>
+    <color name="widget_label">#4B5070</color>
+
+    <!-- The default colour scheme, for the picture in the widget picker. -->
+    <color name="widget_preview_hero">#2E3A87</color>
+    <color name="widget_preview_text">#FFFFFF</color>
 </resources>

@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -58,7 +59,7 @@ import dev.lanthoor.spendly.ui.theme.spendlyColors
 import kotlin.math.roundToInt
 
 private const val LANE_TOP = 48f
-private const val LANE_HEIGHT = 78f
+internal const val LANE_HEIGHT = 78f
 private const val TORTOISE_HEAD = 34f
 private const val HARE_HEAD = 28f
 private const val HARE_HEAD_TURNED = 18f
@@ -113,16 +114,7 @@ fun RaceScene(
     val positions = remember(income, expenses) { racePositions(income, expenses) }
     val clock = rememberRaceClock(isActive)
     val hero = MaterialTheme.spendlyColors.hero
-    val sceneColors = remember(hero) {
-        SceneColors(
-            background = hero,
-            hills = lerp(hero, Color.White, 0.11f),
-            ground = lerp(hero, Color.White, 0.3f),
-            grass = lerp(hero, Color.White, 0.36f),
-            pebbles = lerp(hero, Color.White, 0.24f),
-            dust = lerp(hero, Color.White, 0.7f)
-        )
-    }
+    val sceneColors = remember(hero) { sceneColors(hero) }
     val description = when (mood) {
         RaceMood.FRIENDS -> stringResource(R.string.cd_race_friends)
         RaceMood.COMFORTABLE ->
@@ -152,19 +144,7 @@ fun RaceScene(
                     .fillMaxWidth()
                     .height(unit * LANE_HEIGHT)
             ) {
-                val scale = size.width / LANE_WIDTH
-                withTransform({
-                    // The hills are wider than the lane, so cut them off at the sides
-                    clipRect(0f, -size.height, size.width, size.height * 2)
-                    scale(scale, scale, Offset.Zero)
-                    translate(0f, -LANE_TOP)
-                }) {
-                    if (mood == RaceMood.FRIENDS) {
-                        drawFriends(sceneColors, clock.value)
-                    } else {
-                        drawRace(mood, positions, sceneColors, clock.value)
-                    }
-                }
+                drawScene(mood, positions, sceneColors, clock.value)
             }
             if (mood == RaceMood.EXPENSES_AHEAD) {
                 TeaseBubble(
@@ -172,6 +152,33 @@ fun RaceScene(
                     modifier = Modifier.offset(x = unit * (positions.hare - 76f), y = unit * 5f)
                 )
             }
+        }
+    }
+}
+
+/** The colours of the scene on a card of the colour [hero]. */
+internal fun sceneColors(hero: Color) = SceneColors(
+    background = hero,
+    hills = lerp(hero, Color.White, 0.11f),
+    ground = lerp(hero, Color.White, 0.3f),
+    grass = lerp(hero, Color.White, 0.36f),
+    pebbles = lerp(hero, Color.White, 0.24f),
+    dust = lerp(hero, Color.White, 0.7f)
+)
+
+/** The lane across the whole width, at [seconds] into the race or standing still. */
+internal fun DrawScope.drawScene(mood: RaceMood, positions: RacePositions, colors: SceneColors, seconds: Float?) {
+    val scale = size.width / LANE_WIDTH
+    withTransform({
+        // The hills are wider than the lane, so cut them off at the sides
+        clipRect(0f, -size.height, size.width, size.height * 2)
+        scale(scale, scale, Offset.Zero)
+        translate(0f, -LANE_TOP)
+    }) {
+        if (mood == RaceMood.FRIENDS) {
+            drawFriends(colors, seconds)
+        } else {
+            drawRace(mood, positions, colors, seconds)
         }
     }
 }

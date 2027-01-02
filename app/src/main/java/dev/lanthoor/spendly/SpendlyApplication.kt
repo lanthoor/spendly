@@ -9,6 +9,8 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import dagger.hilt.android.HiltAndroidApp
+import android.content.res.Configuration as PhoneConfiguration
+import dev.lanthoor.spendly.widgets.WidgetUpdater
 import dev.lanthoor.spendly.workers.BudgetNotificationWorker
 import dev.lanthoor.spendly.workers.RecurringTransactionWorker
 import java.util.Calendar
@@ -31,6 +33,9 @@ class SpendlyApplication : Application(), Configuration.Provider {
     @Inject
     lateinit var workerFactory: HiltWorkerFactory
 
+    @Inject
+    lateinit var widgets: WidgetUpdater
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
@@ -48,6 +53,15 @@ class SpendlyApplication : Application(), Configuration.Provider {
         // Note: Initialization is now handled by InitializationViewModel
         scheduleRecurringTransactionWorker()
         scheduleBudgetNotificationWorker()
+
+        // Keeps home screen widgets, if there are any, up to date with what changes while the app runs
+        widgets.refresh()
+    }
+
+    /** Widgets follow the phone's dark theme and text size, which can change while the app runs. */
+    override fun onConfigurationChanged(newConfig: PhoneConfiguration) {
+        super.onConfigurationChanged(newConfig)
+        widgets.refresh()
     }
 
     /**
