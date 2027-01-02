@@ -62,3 +62,7 @@ class MonthWidgetProvider(updater: (Context) -> WidgetUpdater = ::widgetUpdater)
 /** The current financial year's card. */
 class FinancialYearWidgetProvider(updater: (Context) -> WidgetUpdater = ::widgetUpdater) :
     CardWidgetProvider(updater)
+
+/** The current calendar year's card. */
+class CalendarYearWidgetProvider(updater: (Context) -> WidgetUpdater = ::widgetUpdater) :
+    CardWidgetProvider(updater)

@@ -9,7 +9,7 @@ import dev.lanthoor.spendly.domain.usecase.spending.netOfRefunds
 import java.time.YearMonth
 
 /** The stretch of time a card widget covers. */
-enum class WidgetPeriod { MONTH, FINANCIAL_YEAR }
+enum class WidgetPeriod { MONTH, FINANCIAL_YEAR, CALENDAR_YEAR }
 
 /**
  * What a widget shows for the [period] that [month] is in: the same totals as that period's card on the
@@ -27,5 +27,7 @@ fun widgetTotals(
         WidgetPeriod.MONTH -> DashboardOverviewCalculator.totals(net.expenses, net.incomes, month, month)
         WidgetPeriod.FINANCIAL_YEAR ->
             DashboardOverviewCalculator.financialYearTotals(net.expenses, net.incomes, month, yearType)
+        WidgetPeriod.CALENDAR_YEAR ->
+            DashboardOverviewCalculator.calendarYearTotals(net.expenses, net.incomes, month)
     }
 }

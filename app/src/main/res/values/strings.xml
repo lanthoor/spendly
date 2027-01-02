@@ -727,6 +727,7 @@
     <string name="widget_month_name">This month</string>
     <string name="widget_month_description">Balance, income and expenses of the current month</string>
     <string name="widget_financial_year_description">Balance, income and expenses of the current financial year</string>
+    <string name="widget_calendar_year_description">Balance, income and expenses of the current calendar year</string>
     <string name="widget_income">▲ Income</string>
     <string name="widget_expenses">▼ Expenses</string>
     <string name="widget_locked">Amounts hidden. Tap to open Spendly.</string>

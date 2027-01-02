@@ -49,7 +49,8 @@ private val UNKNOWN_SIZE = WidgetSize(width = 250, height = 180)
 /** The widgets on offer, each with the receiver that stands for it. */
 private enum class CardWidget(val period: WidgetPeriod, val provider: Class<out CardWidgetProvider>) {
     MONTH(WidgetPeriod.MONTH, MonthWidgetProvider::class.java),
-    FINANCIAL_YEAR(WidgetPeriod.FINANCIAL_YEAR, FinancialYearWidgetProvider::class.java)
+    FINANCIAL_YEAR(WidgetPeriod.FINANCIAL_YEAR, FinancialYearWidgetProvider::class.java),
+    CALENDAR_YEAR(WidgetPeriod.CALENDAR_YEAR, CalendarYearWidgetProvider::class.java)
 }
 
 /** What the widgets are drawn from. The records are null while the widgets hide their amounts. */
@@ -156,6 +157,8 @@ class WidgetUpdater @Inject constructor(
                 context.getString(R.string.label_financial_year),
                 totals
             )
+            WidgetPeriod.CALENDAR_YEAR ->
+                WidgetCard(month.year.toString(), context.getString(R.string.label_calendar_year), totals)
         }
     }
 

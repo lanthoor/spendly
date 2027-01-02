@@ -140,6 +140,19 @@ class WidgetUpdaterTest {
     }
 
     @Test
+    fun refresh_calendarYearWidget_showsTheYearWhateverTheSetting() {
+        val id = addWidget(provider = CalendarYearWidgetProvider::class.java)
+        incomes.table.add(income(3, rupees = 500, date = at(NOW.minusMonths(3))))
+
+        CalendarYearWidgetProvider { updater }.onUpdate(context, manager, intArrayOf(id))
+
+        assertEquals("2026", shown(id, R.id.widget_title))
+        assertEquals("Calendar year", shown(id, R.id.widget_subtitle))
+        // The income of December 2025 belongs to the year before
+        assertEquals("₹6,000", shown(id, R.id.widget_balance))
+    }
+
+    @Test
     fun refresh_bothWidgets_drawsEachWithItsOwnPeriod() {
         val month = addWidget()
         val year = addWidget(8, FinancialYearWidgetProvider::class.java)
