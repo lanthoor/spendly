@@ -30,10 +30,8 @@ interface WidgetEntryPoint {
 internal fun widgetUpdater(context: Context): WidgetUpdater =
     EntryPointAccessors.fromApplication(context, WidgetEntryPoint::class.java).widgetUpdater()
 
-/** The current month's dashboard card on the home screen. */
-class MonthWidgetProvider(
-    private val updater: (Context) -> WidgetUpdater = ::widgetUpdater
-) : AppWidgetProvider() {
+/** A dashboard card on the home screen. Every widget is drawn by the one updater, whichever asks. */
+abstract class CardWidgetProvider(private val updater: (Context) -> WidgetUpdater) : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action in REDRAW_ON) redraw(context) else super.onReceive(context, intent)
@@ -57,3 +55,10 @@ class MonthWidgetProvider(
         updater(context).refresh { pending?.finish() }
     }
 }
+
+/** The current month's card. */
+class MonthWidgetProvider(updater: (Context) -> WidgetUpdater = ::widgetUpdater) : CardWidgetProvider(updater)
+
+/** The current financial year's card. */
+class FinancialYearWidgetProvider(updater: (Context) -> WidgetUpdater = ::widgetUpdater) :
+    CardWidgetProvider(updater)
