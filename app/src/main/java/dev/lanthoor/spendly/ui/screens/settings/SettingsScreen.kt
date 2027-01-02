@@ -271,6 +271,7 @@ private fun LockSettings(viewModel: SettingsViewModel, onOpen: (SettingsPopup) -
     val hasScreenLock by viewModel.hasScreenLock.collectAsStateWithLifecycle()
     val isLockOn by viewModel.isLockOn.collectAsStateWithLifecycle()
     val timeout by viewModel.lockTimeout.collectAsStateWithLifecycle()
+    val areWidgetsLocked by viewModel.areWidgetsLocked.collectAsStateWithLifecycle()
 
     SectionLabel(stringResource(R.string.section_security))
     GroupCard {
@@ -290,6 +291,13 @@ private fun LockSettings(viewModel: SettingsViewModel, onOpen: (SettingsPopup) -
                 onOpen(SettingsPopup.LOCK_AFTER)
             }
         }
+        SwitchRow(
+            icon = SpendlyIcons.Hide,
+            title = stringResource(R.string.settings_lock_widgets),
+            subtitle = stringResource(R.string.settings_lock_widgets_desc),
+            isOn = areWidgetsLocked,
+            onChange = viewModel::setWidgetsLocked
+        )
     }
 }
 

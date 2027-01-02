@@ -35,6 +35,7 @@ class PreferencesRepositoryImpl @Inject constructor(
         private val COLOR_SCHEME_KEY = stringPreferencesKey("color_scheme")
         private val SMS_AUTO_DETECTION_KEY = booleanPreferencesKey("sms_auto_detection")
         private val YEAR_TYPE_KEY = stringPreferencesKey("financial_year_type")
+        private val WIDGETS_LOCKED_KEY = booleanPreferencesKey("widgets_locked")
         private val LOCK_TIMEOUT_KEY = stringPreferencesKey("lock_timeout")
         private val ANALYTICS_TIME_PERIOD_KEY = stringPreferencesKey("analytics_time_period")
         private val AI_ENRICHMENT_ENABLED_KEY = booleanPreferencesKey("ai_enrichment_enabled")
@@ -111,7 +112,16 @@ class PreferencesRepositoryImpl @Inject constructor(
     override suspend fun setAppLockEnabled(enabled: Boolean) {
         save { preferences ->
             preferences[APP_LOCK_ENABLED_KEY] = enabled
+            // Someone who turns the lock on does not expect amounts on the home screen
+            if (enabled) preferences.remove(WIDGETS_LOCKED_KEY)
         }
+    }
+
+    override fun getWidgetsLocked(): Flow<Boolean> =
+        settings.map { it[WIDGETS_LOCKED_KEY] ?: it[APP_LOCK_ENABLED_KEY] ?: false }
+
+    override suspend fun setWidgetsLocked(locked: Boolean) {
+        save { it[WIDGETS_LOCKED_KEY] = locked }
     }
 
     override fun getLockTimeout(): Flow<LockTimeout> {

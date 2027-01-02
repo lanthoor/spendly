@@ -94,7 +94,7 @@ class WidgetUpdater @Inject constructor(
     private fun data(): Flow<WidgetData> = combine(
         preferences.getColorScheme(),
         preferences.getTheme(),
-        preferences.getAppLockEnabled()
+        preferences.getWidgetsLocked()
     ) { scheme, theme, isLocked -> WidgetLook(scheme, theme) to isLocked }
         .flatMapLatest { (look, isLocked) ->
             if (isLocked) {
