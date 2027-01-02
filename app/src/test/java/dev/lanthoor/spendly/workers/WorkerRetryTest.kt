@@ -105,7 +105,7 @@ class WorkerRetryTest {
 
     @Test
     fun `budget alerts are given up too`() {
-        val service = BudgetNotificationService(context, unused(), unused(), unused())
+        val service = BudgetNotificationService(context, unused(), unused(), unused(), unused())
         fun attempt(number: Int) = run(BudgetNotificationWorker(context, parameters(number), service))
 
         assertEquals(Result.retry(), attempt(0))

@@ -82,6 +82,7 @@ object SpendingComparison {
                     CategoryChange(category, group.sumOf { it.amount }, previousAmount, group.size)
                 }
             }
+            .filter { it.amount > 0 }
             .sortedByDescending { it.amount }
     }
 

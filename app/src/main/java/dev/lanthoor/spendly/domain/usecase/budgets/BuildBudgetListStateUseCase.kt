@@ -1,5 +1,7 @@
 package dev.lanthoor.spendly.domain.usecase.budgets
 
+import dev.lanthoor.spendly.domain.usecase.spending.netOfRefunds
+import dev.lanthoor.spendly.domain.model.Income
 import dev.lanthoor.spendly.core.model.finance.BudgetWithProgress
 import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.domain.model.Category
@@ -11,7 +13,8 @@ data class BudgetListStateInput(
     val expenses: List<Expense>,
     val categories: List<Category>,
     val currentMonth: Int,
-    val currentYear: Int
+    val currentYear: Int,
+    val incomes: List<Income> = emptyList()
 )
 
 data class BudgetListStateResult(
@@ -40,7 +43,7 @@ class BuildBudgetListStateUseCase {
         }
 
         val (monthStart, monthEnd) = currentMonthRange(input.currentYear, input.currentMonth)
-        val currentMonthExpenses = input.expenses.filter { it.date in monthStart..monthEnd }
+        val currentMonthExpenses = netOfRefunds(input.expenses, input.incomes).expenses.filter { it.date in monthStart..monthEnd }
 
         val budgetsWithProgress = activeBudgets.map { budget ->
             val spent = calculateSpentForBudget(budget, currentMonthExpenses)

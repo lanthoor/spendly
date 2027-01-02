@@ -186,7 +186,7 @@ abstract class ScreenshotTest(private val size: String) : ScreenTest() {
             incomeRepository = incomes,
             receiptRepository = receipts,
             receiptStore = ReceiptStore(phone, receipts),
-            budgetNotificationService = BudgetNotificationService(phone, FakeBudgets(), expenses, categories),
+            budgetNotificationService = BudgetNotificationService(phone, FakeBudgets(), expenses, FakeIncomes(), categories),
             appScope = CoroutineScope(Dispatchers.Unconfined),
             categoryRepository = categories,
             accountRepository = accounts,
@@ -226,7 +226,7 @@ abstract class ScreenshotTest(private val size: String) : ScreenTest() {
     @Test
     fun settings() {
         val viewModel = SettingsViewModel(
-            preferences, accounts, budgets, expenses, FakeRecurring(), FakeCategories(), BuildBudgetListStateUseCase(),
+            preferences, accounts, budgets, expenses, FakeIncomes(), FakeRecurring(), FakeCategories(), BuildBudgetListStateUseCase(),
             FakeScreenLock(), FakeSmsScanner(), fakeEnrichment(FakePreferences())
         )
         picture(

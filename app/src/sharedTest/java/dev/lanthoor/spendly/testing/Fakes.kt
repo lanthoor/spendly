@@ -89,6 +89,8 @@ class Table<T>(rows: List<T>, private val idOf: (T) -> Long) {
 class FakeExpenses(vararg rows: Expense) : ExpenseRepository by unused() {
     val table = Table(rows.toList()) { it.id }
     override fun getAllExpenses() = table.flow
+    override fun getExpensesByDateRange(startDate: Long, endDate: Long) =
+        table.flow.map { list -> list.filter { it.date in startDate..endDate } }
     override fun getExpenseById(id: Long) = table.find(id)
     override suspend fun insertExpense(expense: Expense): Long {
         table.add(expense.copy(id = NEW_ID))

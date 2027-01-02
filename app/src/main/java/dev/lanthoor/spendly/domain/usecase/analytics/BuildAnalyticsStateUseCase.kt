@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.domain.usecase.analytics
 
+import dev.lanthoor.spendly.domain.usecase.spending.netOfRefunds
 import dev.lanthoor.spendly.domain.model.LineChartEntry
 import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.domain.model.Category
@@ -63,7 +64,9 @@ data class AnalyticsStateResult(
 }
 
 class BuildAnalyticsStateUseCase {
-    fun execute(input: AnalyticsStateInput): AnalyticsStateResult {
+    fun execute(saved: AnalyticsStateInput): AnalyticsStateResult {
+        val net = netOfRefunds(saved.expenses, saved.incomes)
+        val input = saved.copy(expenses = net.expenses, incomes = net.incomes)
         // A month that is over is shown as it stood on its last day
         val isPastMonth = input.period == AnalyticsPeriod.MONTH && input.month < YearMonth.from(input.today)
         val today = if (isPastMonth) input.month.atEndOfMonth() else input.today

@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.ui.screens.settings
 
+import dev.lanthoor.spendly.testing.FakeIncomes
 import dev.lanthoor.spendly.core.model.preferences.AppColorScheme
 import dev.lanthoor.spendly.core.model.preferences.AppTheme
 import dev.lanthoor.spendly.core.model.preferences.LockTimeout
@@ -50,6 +51,7 @@ class SettingsViewModelTest {
                 Budget(2, 1, 50_000, today.monthValue, today.year)
             ),
             expenses,
+            FakeIncomes(),
             FakeRecurring(recurring(1)),
             FakeCategories(),
             BuildBudgetListStateUseCase(),

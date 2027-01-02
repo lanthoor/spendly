@@ -64,7 +64,7 @@ class TransactionEditorViewModelTest {
             incomeRepository = incomes,
             receiptRepository = receipts,
             receiptStore = ReceiptStore(context, receipts),
-            budgetNotificationService = BudgetNotificationService(context, budgets, expenses, FakeCategories()),
+            budgetNotificationService = BudgetNotificationService(context, budgets, expenses, incomes, FakeCategories()),
             appScope = appScope,
             categoryRepository = FakeCategories(),
             accountRepository = FakeAccounts(),

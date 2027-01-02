@@ -37,7 +37,7 @@ class PdfReceiptTest : ScreenTest() {
             incomeRepository = FakeIncomes(),
             receiptRepository = receipts,
             receiptStore = ReceiptStore(phone, receipts),
-            budgetNotificationService = BudgetNotificationService(phone, FakeBudgets(), expenses, FakeCategories()),
+            budgetNotificationService = BudgetNotificationService(phone, FakeBudgets(), expenses, FakeIncomes(), FakeCategories()),
             appScope = appScope,
             categoryRepository = FakeCategories(),
             accountRepository = FakeAccounts(),

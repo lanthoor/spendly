@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.ui.screens.budgets
 
+import dev.lanthoor.spendly.testing.FakeIncomes
 import androidx.lifecycle.SavedStateHandle
 import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.domain.usecase.budgets.BuildBudgetListStateUseCase
@@ -35,7 +36,7 @@ class BudgetViewModelTest {
             state,
             budgets,
             FakeCategories(),
-            FakeExpenses(expense(1, 500), expense(2, 300, categoryId = 2)),
+            FakeExpenses(expense(1, 500), expense(2, 300, categoryId = 2)), FakeIncomes(),
             BuildBudgetListStateUseCase()
         )
 

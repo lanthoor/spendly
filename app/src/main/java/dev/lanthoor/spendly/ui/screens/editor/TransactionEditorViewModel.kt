@@ -1,5 +1,6 @@
 package dev.lanthoor.spendly.ui.screens.editor
 
+import dev.lanthoor.spendly.domain.usecase.spending.netOfRefunds
 import dev.lanthoor.spendly.di.DefaultDispatcher
 import dev.lanthoor.spendly.di.IoDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
@@ -313,7 +314,7 @@ class TransactionEditorViewModel @Inject constructor(
 /** [editedId] is left out of the spending, because the form still shows its amount. */
 internal fun EditorChoices.budgetLeft(form: TransactionForm, editedId: Long?): Long? {
     val month = YearMonth.from(form.date.toLocalDate())
-    val spent = expenses.filter { it.id != editedId && YearMonth.from(it.date.toLocalDate()) == month }
+    val spent = netOfRefunds(expenses, refunds).expenses.filter { it.id != editedId && YearMonth.from(it.date.toLocalDate()) == month }
     return DashboardCalculators.toBudgetsWithProgress(budgets, month.monthValue, month.year, categories, spent)
         .find { !it.budget.isOverallBudget() && it.budget.categoryId == form.categoryId }
         ?.let { it.budget.amount - it.currentSpent }

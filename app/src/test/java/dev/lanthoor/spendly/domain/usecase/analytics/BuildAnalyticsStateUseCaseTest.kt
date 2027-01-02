@@ -5,6 +5,7 @@ import dev.lanthoor.spendly.domain.model.Budget
 import dev.lanthoor.spendly.domain.model.Category
 import dev.lanthoor.spendly.domain.model.Expense
 import dev.lanthoor.spendly.testing.expense
+import dev.lanthoor.spendly.testing.income
 import java.time.LocalDate
 import java.time.YearMonth
 import org.junit.Assert.assertEquals
@@ -35,6 +36,24 @@ class BuildAnalyticsStateUseCaseTest {
         assertEquals(40_000L, result.spent)
         assertEquals(30_000L, result.previousSpent)
         assertFalse(result.isFinished)
+    }
+
+    @Test
+    fun `a linked refund lowers spending and is not income`() {
+        val result = BuildAnalyticsStateUseCase().execute(
+            AnalyticsStateInput(
+                expenses = listOf(on(12, 5, 400, 1)),
+                incomes = listOf(income(2, 150, date = today.startMillis()).copy(linkedExpenseId = 1)),
+                categories = Category.PREDEFINED,
+                budgets = emptyList(),
+                period = AnalyticsPeriod.MONTH,
+                today = today
+            )
+        )
+
+        assertEquals(25_000L, result.spent)
+        assertEquals(25_000L, result.categoryChanges.single().amount)
+        assertTrue(result.incomeTrend.isEmpty())
     }
 
     private fun show(month: YearMonth, expenses: List<Expense>, budgets: List<Budget> = emptyList()) =
