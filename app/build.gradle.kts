@@ -26,8 +26,8 @@ configure<ApplicationExtension> {
         minSdk = 26
         targetSdk = 37
         ndkVersion = "30.0.14904198"
-        versionCode = 108
-        versionName = "2027.1.1"
+        versionCode = 109
+        versionName = "2027.1.2"
 
         val localProperties = Properties().apply {
             val localPropsFile = rootProject.file("local.properties")

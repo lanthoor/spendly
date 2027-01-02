@@ -1,7 +1,6 @@
 What's new
 
-- Choose when your financial year starts
-- Pick a month with one tap
-- Turn AI details off
-- HDFC card payments get the date you paid
-- Easier to see and tap, with fixes for labels and month names
+- Add your own categories
+- Link a refund to its expense; it now lowers your spending instead of adding to income
+- Deleting a category moves its entries to Others
+- Category icons are easier to see in dark themes
