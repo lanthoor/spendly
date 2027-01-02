@@ -18,6 +18,7 @@ import dev.lanthoor.spendly.testing.income
 import java.time.Clock
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.TimeZone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
@@ -46,13 +47,19 @@ class WidgetUpdaterTest {
     private val updater =
         WidgetUpdater(context, expenses, incomes, preferences, CoroutineScope(Dispatchers.Unconfined))
 
+    private lateinit var zone: TimeZone
+
     @Before
     fun stopTheClock() {
+        // Midnight is the phone's midnight, which on another machine would be another moment
+        zone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone(ZONE))
         AppClock.stopped = Clock.fixed(NOW.toInstant(), ZONE)
     }
 
     @After
     fun startTheClock() {
+        TimeZone.setDefault(zone)
         AppClock.stopped = null
     }
 
