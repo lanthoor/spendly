@@ -194,6 +194,18 @@ class SettingsScreensTest : ScreenTest() {
     }
 
     @Test
+    fun widgets_areLockedByTheAppLock_andCanBeUnlocked() {
+        open()
+        val row = text(R.string.settings_lock_widgets)
+        button(row).assertIsOff()
+        tap(text(R.string.settings_app_lock))
+        button(row).assertIsOn()
+        tap(row)
+        button(row).assertIsOff()
+        assertEquals(false, preferences.widgetsLocked.value)
+    }
+
+    @Test
     fun theLockTimeout_canBeChosenWhileTheLockIsOn() {
         preferences.isLockOn.value = true
         open()

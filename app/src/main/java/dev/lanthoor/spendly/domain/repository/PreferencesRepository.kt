@@ -62,8 +62,16 @@ interface PreferencesRepository {
     /**
      * Set app lock enabled state.
      * @param enabled Whether app lock is enabled
+     * Turning it on forgets an earlier choice about widgets, so that they are locked again.
      */
     suspend fun setAppLockEnabled(enabled: Boolean)
+
+    /**
+     * Whether home screen widgets hide their amounts. Until it is chosen, they do while the app lock is on.
+     */
+    fun getWidgetsLocked(): Flow<Boolean>
+
+    suspend fun setWidgetsLocked(locked: Boolean)
 
     /**
      * Get lock timeout preference as a Flow.

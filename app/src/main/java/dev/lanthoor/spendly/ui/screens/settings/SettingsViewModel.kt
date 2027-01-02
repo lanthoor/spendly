@@ -85,6 +85,7 @@ class SettingsViewModel @Inject constructor(
     val isLockOn: StateFlow<Boolean> =
         combine(preferences.getAppLockEnabled(), _hasScreenLock) { isOn, canLock -> isOn && canLock }.asState(false)
     val lockTimeout: StateFlow<LockTimeout> = preferences.getLockTimeout().asState(LockTimeout.IMMEDIATELY)
+    val areWidgetsLocked: StateFlow<Boolean> = preferences.getWidgetsLocked().asState(false)
 
     val yearType: StateFlow<YearType> = preferences.getYearType().asState(YearType.FINANCIAL)
 
@@ -156,6 +157,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setLockOn(isOn: Boolean) {
         viewModelScope.launch { preferences.setAppLockEnabled(isOn) }
+    }
+
+    fun setWidgetsLocked(isLocked: Boolean) {
+        viewModelScope.launch { preferences.setWidgetsLocked(isLocked) }
     }
 
     fun setLockTimeout(timeout: LockTimeout) {

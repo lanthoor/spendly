@@ -351,6 +351,8 @@ class EnrichSmsTransactionsUseCaseTest {
         override suspend fun setYearType(yearType: dev.lanthoor.spendly.core.model.preferences.YearType) = Unit
         override fun getAppLockEnabled() = flowOf(false)
         override suspend fun setAppLockEnabled(enabled: Boolean) = Unit
+        override fun getWidgetsLocked() = flowOf(false)
+        override suspend fun setWidgetsLocked(locked: Boolean) = Unit
         override fun getLockTimeout() = flowOf(dev.lanthoor.spendly.core.model.preferences.LockTimeout.IMMEDIATELY)
         override suspend fun setLockTimeout(timeout: dev.lanthoor.spendly.core.model.preferences.LockTimeout) = Unit
         override fun getAnalyticsTimePeriod() = flowOf(dev.lanthoor.spendly.core.model.preferences.TimePeriod.ThisMonth)

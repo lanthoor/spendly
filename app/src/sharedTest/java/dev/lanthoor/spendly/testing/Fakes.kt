@@ -34,6 +34,7 @@ import dev.lanthoor.spendly.domain.repository.TransactionAiEnrichmentRepository
 import dev.lanthoor.spendly.domain.repository.TransactionAiModelGateway
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -191,7 +192,15 @@ class FakePreferences : PreferencesRepository by unused() {
     override fun getSmsAutoDetectionEnabled() = readsSms
     override suspend fun setSmsAutoDetectionEnabled(enabled: Boolean) { readsSms.value = enabled }
     override fun getAppLockEnabled() = isLockOn
-    override suspend fun setAppLockEnabled(enabled: Boolean) { isLockOn.value = enabled }
+    override suspend fun setAppLockEnabled(enabled: Boolean) {
+        isLockOn.value = enabled
+        if (enabled) widgetsLocked.value = null
+    }
+
+    /** What was chosen about widgets, or null to follow the app lock. */
+    val widgetsLocked = MutableStateFlow<Boolean?>(null)
+    override fun getWidgetsLocked() = combine(widgetsLocked, isLockOn) { chosen, isOn -> chosen ?: isOn }
+    override suspend fun setWidgetsLocked(locked: Boolean) { widgetsLocked.value = locked }
     override fun getLockTimeout() = timeout
     override suspend fun setLockTimeout(timeout: LockTimeout) { this.timeout.value = timeout }
     override fun getAiEnrichmentSettings() = ai
